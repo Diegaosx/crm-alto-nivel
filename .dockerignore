@@ -1,0 +1,14 @@
+node_modules
+.git
+.github
+.data
+.env
+.env.*
+!.env.example
+apps/api/build
+apps/admin/dist
+apps/web/dist
+apps/web/build
+docs
+*.log
+*.md
