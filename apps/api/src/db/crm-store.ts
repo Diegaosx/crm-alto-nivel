@@ -913,14 +913,88 @@ export class CrmMultiTenantStore {
   }
 
   public toggleLocationPin(locationId: string, userId: string, pinned: boolean): CrmLocationMember | null {
-    const member = this.state.locationMembers.find(
+    let member = this.state.locationMembers.find(
       (m) => m.locationId === locationId && m.userId === userId
     );
-    if (!member) return null;
+    if (!member) {
+      const loc = this.state.locations.find((l) => l.id === locationId);
+      if (!loc) return null;
+      const nowIso = new Date().toISOString();
+      member = {
+        id: generateId('lm'),
+        locationId,
+        userId,
+        role: 'ACCOUNT_ADMIN',
+        permissions: buildDefaultLocationPermissions('ACCOUNT_ADMIN'),
+        onlyAssignedData: false,
+        extension: null,
+        workingHours: {},
+        emailSignature: '',
+        isDefaultLocation: false,
+        isPinned: pinned,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      this.state.locationMembers.push(member);
+      this.schedulePersist();
+      return { ...member };
+    }
     member.isPinned = pinned;
     member.updatedAt = new Date().toISOString();
     this.schedulePersist();
     return { ...member };
+  }
+
+  public setDefaultLocation(locationId: string, userId: string): CrmLocationMember | null {
+    const loc = this.state.locations.find((l) => l.id === locationId && l.status !== 'deleted');
+    if (!loc) return null;
+    const nowIso = new Date().toISOString();
+    for (const m of this.state.locationMembers) {
+      if (m.userId === userId && m.isDefaultLocation) {
+        m.isDefaultLocation = false;
+        m.updatedAt = nowIso;
+      }
+    }
+    let member = this.state.locationMembers.find(
+      (m) => m.locationId === locationId && m.userId === userId
+    );
+    if (!member) {
+      member = {
+        id: generateId('lm'),
+        locationId,
+        userId,
+        role: 'ACCOUNT_ADMIN',
+        permissions: buildDefaultLocationPermissions('ACCOUNT_ADMIN'),
+        onlyAssignedData: false,
+        extension: null,
+        workingHours: {},
+        emailSignature: '',
+        isDefaultLocation: true,
+        isPinned: false,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      this.state.locationMembers.push(member);
+    } else {
+      member.isDefaultLocation = true;
+      member.updatedAt = nowIso;
+    }
+    this.schedulePersist();
+    return { ...member };
+  }
+
+  public getUserLocationPreferences(userId: string): {
+    pinnedLocationIds: string[];
+    defaultLocationId: string | null;
+  } {
+    const pinnedLocationIds: string[] = [];
+    let defaultLocationId: string | null = null;
+    for (const m of this.state.locationMembers) {
+      if (m.userId !== userId) continue;
+      if (m.isPinned) pinnedLocationIds.push(m.locationId);
+      if (m.isDefaultLocation) defaultLocationId = m.locationId;
+    }
+    return { pinnedLocationIds, defaultLocationId };
   }
 
   // ==========================================================================

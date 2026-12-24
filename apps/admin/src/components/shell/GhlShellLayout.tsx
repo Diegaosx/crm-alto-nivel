@@ -1,0 +1,740 @@
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AGENCY_NAV_MODULES,
+  AGENCY_SETTINGS_NAV,
+  AgencySettingsKey,
+  CrmAgency,
+  CrmAgencyModuleKey,
+  CrmLocation,
+  CrmModuleKey,
+  CrmOnboardingState,
+  CrmWallet,
+  Locale,
+  SUB_ACCOUNT_NAV_MODULES,
+  SUB_ACCOUNT_SETTINGS_NAV,
+  ShellViewMode,
+  SubAccountSettingsKey,
+  User,
+  UserRole,
+  getCrmShellTranslations,
+} from '@kore-base/shared';
+import { ShieldAlert } from 'lucide-react';
+import { apiFetch } from '../../api';
+import { CommandPaletteModal } from './CommandPaletteModal';
+import { CrmModulePlaceholder } from './CrmModulePlaceholder';
+import { GhlHeader } from './GhlHeader';
+import { GhlSidebar } from './GhlSidebar';
+import { QuickActionsPopover } from './QuickActionsPopover';
+import {
+  ShellActiveOverlay,
+  ShellChangelogEntry,
+  ShellDrawers,
+  ShellNotification,
+} from './ShellDrawers';
+
+const DashboardView = React.lazy(() =>
+  import('../DashboardView').then((m) => ({ default: m.DashboardView }))
+);
+const WorkspaceView = React.lazy(() =>
+  import('../WorkspaceView').then((m) => ({ default: m.WorkspaceView }))
+);
+const UsersManagementView = React.lazy(() =>
+  import('../UsersManagementView').then((m) => ({ default: m.UsersManagementView }))
+);
+const SettingsView = React.lazy(() =>
+  import('../SettingsView').then((m) => ({ default: m.SettingsView }))
+);
+const ProfileView = React.lazy(() =>
+  import('../ProfileView').then((m) => ({ default: m.ProfileView }))
+);
+
+const SIDEBAR_STORAGE_KEY = 'crm_alto_nivel_sidebar_collapsed';
+
+interface GhlShellLayoutProps {
+  token: string;
+  user: User;
+  locale: Locale;
+  requireAdminMfaSetup: boolean;
+  onLocaleChange: (loc: Locale) => void;
+  onUserUpdated: (user: User) => void;
+  onTokenUpdated: (token: string) => void;
+  onSignOut: () => void;
+}
+
+function formatWalletPill(wallet: CrmWallet | null): string {
+  const cents = wallet?.balanceCents ?? 200;
+  const currency = wallet?.currency || 'USD';
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
+    }).format(cents / 100);
+  } catch {
+    return `$${(cents / 100).toFixed(0)}`;
+  }
+}
+
+export function GhlShellLayout({
+  token,
+  user,
+  locale,
+  requireAdminMfaSetup,
+  onLocaleChange,
+  onUserUpdated,
+  onTokenUpdated,
+  onSignOut,
+}: GhlShellLayoutProps) {
+  const t = getCrmShellTranslations(locale);
+  const isSystemAdmin = user.role === UserRole.ADMIN;
+
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const [mode, setMode] = useState<ShellViewMode>('sub_account');
+  const [activeSubModule, setActiveSubModule] = useState<CrmModuleKey>('dashboard');
+  const [activeSubSetting, setActiveSubSetting] = useState<SubAccountSettingsKey>('business_profile');
+  const [activeAgencyModule, setActiveAgencyModule] = useState<CrmAgencyModuleKey>('agency_dashboard');
+  const [activeAgencySetting, setActiveAgencySetting] = useState<AgencySettingsKey>('my_profile');
+  const [activeSubPath, setActiveSubPath] = useState<string>('/dashboard');
+
+  const [agencies, setAgencies] = useState<CrmAgency[]>([]);
+  const [locations, setLocations] = useState<CrmLocation[]>([]);
+  const [activeLocationId, setActiveLocationId] = useState<string | null>(null);
+  const [pinnedLocationIds, setPinnedLocationIds] = useState<string[]>([]);
+  const [defaultLocationId, setDefaultLocationId] = useState<string | null>(null);
+  const [wallet, setWallet] = useState<CrmWallet | null>(null);
+  const [onboarding, setOnboarding] = useState<CrmOnboardingState | null>(null);
+
+  const [notifications, setNotifications] = useState<ShellNotification[]>([]);
+  const [changelog, setChangelog] = useState<ShellChangelogEntry[]>([]);
+
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [quickActionsOpen, setQuickActionsOpen] = useState(false);
+  const [activeOverlay, setActiveOverlay] = useState<ShellActiveOverlay>(null);
+
+  const [impersonationState, setImpersonationState] = useState<{
+    restoreToken: string;
+    impersonatorName: string;
+  } | null>(null);
+
+  const activeLocation = useMemo(
+    () => locations.find((l) => l.id === activeLocationId) ?? locations[0] ?? null,
+    [locations, activeLocationId]
+  );
+
+  const activeAgency = useMemo(() => {
+    if (activeLocation) {
+      return agencies.find((a) => a.id === activeLocation.agencyId) ?? agencies[0] ?? null;
+    }
+    return agencies[0] ?? null;
+  }, [agencies, activeLocation]);
+
+  const canAccessAgency = isSystemAdmin || agencies.length > 0;
+
+  const pushBrowserUrl = useCallback((fullPath: string) => {
+    if (typeof window === 'undefined') return;
+    if (window.location.pathname !== fullPath) {
+      window.history.pushState(null, '', fullPath);
+    }
+  }, []);
+
+  const syncFromPathname = useCallback(
+    (pathname: string) => {
+      const normalized = pathname.replace(/\/+$/, '') || '/';
+      if (normalized.startsWith('/v2/agency/settings') || normalized === '/v2/agency/reselling') {
+        const sub = normalized.replace('/v2/agency', '') || '/settings/profile';
+        setMode('agency_settings');
+        setActiveSubPath(sub);
+        const match = AGENCY_SETTINGS_NAV.find((item) => item.path === sub);
+        if (match) setActiveAgencySetting(match.key);
+        return;
+      }
+      if (normalized.startsWith('/v2/agency')) {
+        const sub = normalized.replace('/v2/agency', '') || '/dashboard';
+        setMode('agency');
+        setActiveSubPath(sub);
+        const match = AGENCY_NAV_MODULES.find(
+          (m) => sub === m.path || sub.startsWith(`${m.path}/`) || m.tabs.some((tb) => tb.path === sub)
+        );
+        if (match) setActiveAgencyModule(match.key);
+        return;
+      }
+      const locMatch = normalized.match(/^\/v2\/location\/([^/]+)(\/.*)?$/);
+      if (locMatch) {
+        const locId = locMatch[1];
+        const sub = locMatch[2] || '/dashboard';
+        setActiveLocationId(locId);
+        setActiveSubPath(sub);
+        if (sub.startsWith('/settings/') || sub === '/crm-settings') {
+          setMode('sub_account_settings');
+          const sMatch = SUB_ACCOUNT_SETTINGS_NAV.find((s) => s.path === sub);
+          if (sMatch) setActiveSubSetting(sMatch.key);
+          return;
+        }
+        setMode('sub_account');
+        const mMatch = SUB_ACCOUNT_NAV_MODULES.find(
+          (m) =>
+            m.key !== 'settings' &&
+            (sub === m.path || sub.startsWith(`${m.path}/`) || m.tabs.some((tb) => tb.path === sub))
+        );
+        if (mMatch) setActiveSubModule(mMatch.key);
+      }
+    },
+    []
+  );
+
+  // Persist sidebar collapsed state
+  const handleToggleCollapse = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  // Global Ctrl+K / Cmd+K shortcut
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Sync browser back/forward
+  useEffect(() => {
+    const onPopState = () => syncFromPathname(window.location.pathname);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [syncFromPathname]);
+
+  // Initial MFA redirect if enforced
+  useEffect(() => {
+    if (requireAdminMfaSetup && activeLocation?.id) {
+      setMode('sub_account_settings');
+      setActiveSubSetting('my_profile');
+      setActiveSubPath('/settings/profile');
+    }
+  }, [requireAdminMfaSetup, activeLocation?.id]);
+
+  // Load agencies, locations, preferences
+  useEffect(() => {
+    let cancelled = false;
+    const headers = { Authorization: `Bearer ${token}` };
+
+    void Promise.all([
+      apiFetch('/api/v1/agencies', { headers }).then((r) => (r.ok ? r.json() : { agencies: [] })),
+      apiFetch('/api/v1/locations', { headers }).then((r) => (r.ok ? r.json() : { locations: [] })),
+      apiFetch('/api/v1/locations/preferences', { headers }).then((r) =>
+        r.ok ? r.json() : { pinnedLocationIds: [], defaultLocationId: null }
+      ),
+    ])
+      .then(([agData, locData, prefData]) => {
+        if (cancelled) return;
+        const agList = (agData?.agencies ?? []) as CrmAgency[];
+        const locList = (locData?.locations ?? []) as CrmLocation[];
+        const pinned = (prefData?.pinnedLocationIds ?? []) as string[];
+        const defId = (prefData?.defaultLocationId ?? null) as string | null;
+
+        setAgencies(agList);
+        setLocations(locList);
+        setPinnedLocationIds(pinned);
+        setDefaultLocationId(defId);
+
+        const pathMatch = window.location.pathname.match(/^\/v2\/location\/([^/]+)/);
+        const preferred =
+          (pathMatch && locList.find((l) => l.id === pathMatch[1])?.id) ||
+          (defId && locList.find((l) => l.id === defId)?.id) ||
+          locList[0]?.id ||
+          null;
+        setActiveLocationId(preferred);
+
+        if (window.location.pathname.startsWith('/v2/')) {
+          syncFromPathname(window.location.pathname);
+        } else if (preferred) {
+          pushBrowserUrl(`/v2/location/${preferred}/dashboard`);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token, syncFromPathname, pushBrowserUrl]);
+
+  // Load wallet & onboarding for active location
+  useEffect(() => {
+    if (!activeLocationId) return;
+    let cancelled = false;
+    const headers = { Authorization: `Bearer ${token}` };
+    void apiFetch(`/api/v1/locations/${encodeURIComponent(activeLocationId)}`, { headers })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setWallet(data.wallet ?? null);
+        setOnboarding(data.onboarding ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [token, activeLocationId]);
+
+  // Load notifications & changelog
+  useEffect(() => {
+    let cancelled = false;
+    const headers = { Authorization: `Bearer ${token}` };
+    void Promise.all([
+      apiFetch(`/api/v1/notifications?locale=${encodeURIComponent(locale)}`, { headers }).then((r) =>
+        r.ok ? r.json() : { notifications: [] }
+      ),
+      apiFetch(`/api/v1/changelog?locale=${encodeURIComponent(locale)}`, { headers }).then((r) =>
+        r.ok ? r.json() : { entries: [] }
+      ),
+    ])
+      .then(([nData, cData]) => {
+        if (cancelled) return;
+        setNotifications(nData?.notifications ?? []);
+        setChangelog(cData?.entries ?? []);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [token, locale]);
+
+  const handleTogglePin = (locationId: string, pinned: boolean) => {
+    setPinnedLocationIds((prev) =>
+      pinned ? Array.from(new Set([...prev, locationId])) : prev.filter((id) => id !== locationId)
+    );
+    void apiFetch(`/api/v1/locations/${encodeURIComponent(locationId)}/pin`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ pinned }),
+    }).catch(() => undefined);
+  };
+
+  const handleSetDefaultHome = (locationId: string) => {
+    setDefaultLocationId(locationId);
+    void apiFetch(`/api/v1/locations/${encodeURIComponent(locationId)}/default`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${token}` },
+    }).catch(() => undefined);
+  };
+
+  const handleSelectLocation = (locationId: string) => {
+    setActiveLocationId(locationId);
+    setMode('sub_account');
+    setActiveSubModule('dashboard');
+    setActiveSubPath('/dashboard');
+    setMobileOpen(false);
+    pushBrowserUrl(`/v2/location/${locationId}/dashboard`);
+  };
+
+  const handleSwitchToAgency = () => {
+    setMode('agency');
+    setActiveAgencyModule('agency_dashboard');
+    setActiveSubPath('/dashboard');
+    setMobileOpen(false);
+    pushBrowserUrl('/v2/agency/dashboard');
+  };
+
+  const handleSelectSubModule = (key: CrmModuleKey) => {
+    const locId = activeLocation?.id || 'default';
+    if (key === 'settings') {
+      setMode('sub_account_settings');
+      setActiveSubSetting('business_profile');
+      setActiveSubPath('/settings/company');
+      setMobileOpen(false);
+      pushBrowserUrl(`/v2/location/${locId}/settings/company`);
+      return;
+    }
+    const mod = SUB_ACCOUNT_NAV_MODULES.find((m) => m.key === key);
+    const nextPath = mod?.path || '/dashboard';
+    setMode('sub_account');
+    setActiveSubModule(key);
+    setActiveSubPath(nextPath);
+    setMobileOpen(false);
+    pushBrowserUrl(`/v2/location/${locId}${nextPath}`);
+  };
+
+  const handleSelectSubSetting = (key: SubAccountSettingsKey) => {
+    const locId = activeLocation?.id || 'default';
+    const item = SUB_ACCOUNT_SETTINGS_NAV.find((s) => s.key === key);
+    const nextPath = item?.path || '/settings/company';
+    setMode('sub_account_settings');
+    setActiveSubSetting(key);
+    setActiveSubPath(nextPath);
+    setMobileOpen(false);
+    pushBrowserUrl(`/v2/location/${locId}${nextPath}`);
+  };
+
+  const handleSelectAgencyModule = (key: CrmAgencyModuleKey) => {
+    const mod = AGENCY_NAV_MODULES.find((m) => m.key === key);
+    const nextPath = mod?.path || '/dashboard';
+    setMode('agency');
+    setActiveAgencyModule(key);
+    setActiveSubPath(nextPath);
+    setMobileOpen(false);
+    pushBrowserUrl(`/v2/agency${nextPath}`);
+  };
+
+  const handleSelectAgencySetting = (key: AgencySettingsKey) => {
+    const item = AGENCY_SETTINGS_NAV.find((s) => s.key === key);
+    const nextPath = item?.path || '/settings/profile';
+    setMode('agency_settings');
+    setActiveAgencySetting(key);
+    setActiveSubPath(nextPath);
+    setMobileOpen(false);
+    pushBrowserUrl(`/v2/agency${nextPath}`);
+  };
+
+  const handleGoBackFromSettings = () => {
+    if (mode === 'agency_settings') {
+      handleSelectAgencyModule('agency_dashboard');
+    } else {
+      handleSelectSubModule('dashboard');
+    }
+  };
+
+  const handleNavigateFullPath = (fullPath: string) => {
+    pushBrowserUrl(fullPath);
+    syncFromPathname(fullPath);
+  };
+
+  const handleNavigateSubPath = (subPath: string) => {
+    if (mode === 'agency' || mode === 'agency_settings') {
+      handleNavigateFullPath(`/v2/agency${subPath}`);
+    } else {
+      const locId = activeLocation?.id || 'default';
+      handleNavigateFullPath(`/v2/location/${locId}${subPath}`);
+    }
+  };
+
+  const handleMarkAllRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    void apiFetch('/api/v1/notifications/read-all', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    }).catch(() => undefined);
+  };
+
+  const handleExitImpersonation = async () => {
+    if (!impersonationState) return;
+    try {
+      const res = await apiFetch('/api/v1/auth/impersonate/exit', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ restoreToken: impersonationState.restoreToken }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { token: string; user: User };
+      setImpersonationState(null);
+      onTokenUpdated(data.token);
+      onUserUpdated(data.user);
+    } catch {
+      // ignore network error
+    }
+  };
+
+  // Compute header title & Top Sub-Nav tabs
+  const headerMeta = useMemo(() => {
+    if (mode === 'sub_account') {
+      const mod = SUB_ACCOUNT_NAV_MODULES.find((m) => m.key === activeSubModule);
+      return {
+        title: t.subAccountModules[activeSubModule],
+        tabs: mod?.tabs ?? [],
+      };
+    }
+    if (mode === 'sub_account_settings') {
+      return {
+        title: t.subAccountSettings[activeSubSetting],
+        tabs: [],
+      };
+    }
+    if (mode === 'agency') {
+      const mod = AGENCY_NAV_MODULES.find((m) => m.key === activeAgencyModule);
+      return {
+        title: t.agencyModules[activeAgencyModule],
+        tabs: mod?.tabs ?? [],
+      };
+    }
+    return {
+      title: t.agencySettings[activeAgencySetting],
+      tabs: [],
+    };
+  }, [mode, activeSubModule, activeSubSetting, activeAgencyModule, activeAgencySetting, t]);
+
+  const userInitials = (user.name || user.email || 'U')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p.charAt(0).toUpperCase())
+    .join('');
+
+  const unreadNotifications = notifications.filter((n) => !n.read).length;
+  const onboardingIncomplete = onboarding ? onboarding.completedAt === null : true;
+
+  // Render active main content, preserving all existing Kore-Base views!
+  const renderMainContent = () => {
+    if (
+      (mode === 'sub_account' &&
+        activeSubModule === 'dashboard' &&
+        activeSubPath === '/dashboard') ||
+      (mode === 'sub_account' &&
+        activeSubModule === 'dashboard' &&
+        activeSubPath === '/dashboard/system')
+    ) {
+      return <DashboardView token={token} user={user} locale={locale} />;
+    }
+
+    if (mode === 'sub_account_settings') {
+      const item = SUB_ACCOUNT_SETTINGS_NAV.find((s) => s.key === activeSubSetting);
+      if (item?.koreView === 'profile') {
+        return (
+          <ProfileView
+            token={token}
+            user={user}
+            locale={locale}
+            requireAdminMfaSetup={requireAdminMfaSetup}
+            onUserUpdated={onUserUpdated}
+            onLocaleChange={onLocaleChange}
+            onTokenUpdated={onTokenUpdated}
+          />
+        );
+      }
+      if (item?.koreView === 'users' && isSystemAdmin) {
+        return <UsersManagementView token={token} currentUser={user} locale={locale} />;
+      }
+      if (item?.koreView === 'workspace') {
+        return <WorkspaceView token={token} user={user} locale={locale} />;
+      }
+      if (item?.koreView === 'settings' && isSystemAdmin) {
+        return <SettingsView token={token} locale={locale} />;
+      }
+    }
+
+    if (mode === 'agency_settings') {
+      const item = AGENCY_SETTINGS_NAV.find((s) => s.key === activeAgencySetting);
+      if (item?.koreView === 'profile') {
+        return (
+          <ProfileView
+            token={token}
+            user={user}
+            locale={locale}
+            requireAdminMfaSetup={requireAdminMfaSetup}
+            onUserUpdated={onUserUpdated}
+            onLocaleChange={onLocaleChange}
+            onTokenUpdated={onTokenUpdated}
+          />
+        );
+      }
+      if (item?.koreView === 'users' && isSystemAdmin) {
+        return <UsersManagementView token={token} currentUser={user} locale={locale} />;
+      }
+      if (item?.koreView === 'workspace') {
+        return <WorkspaceView token={token} user={user} locale={locale} />;
+      }
+      if (item?.koreView === 'settings' && isSystemAdmin) {
+        return <SettingsView token={token} locale={locale} />;
+      }
+    }
+
+    const activeTabDef = headerMeta.tabs.find((tb) => tb.path === activeSubPath);
+    const activeTabLabel = activeTabDef
+      ? t.subNav[activeTabDef.labelKey] || activeTabDef.fallbackLabel
+      : undefined;
+
+    const fullPathDisplay =
+      mode === 'agency' || mode === 'agency_settings'
+        ? `/v2/agency${activeSubPath}`
+        : `/v2/location/${activeLocation?.id || 'default'}${activeSubPath}`;
+
+    return (
+      <CrmModulePlaceholder
+        locale={locale}
+        title={headerMeta.title}
+        activeTabLabel={activeTabLabel}
+        activePath={fullPathDisplay}
+        scopeLabel={
+          mode === 'agency' || mode === 'agency_settings'
+            ? activeAgency?.name || t.agencyView
+            : activeLocation?.friendlyName || activeAgency?.name || t.brandName
+        }
+        onOpenSettings={
+          mode === 'sub_account'
+            ? () => handleSelectSubModule('settings')
+            : mode === 'agency'
+              ? () => {
+                  setMode('agency_settings');
+                  setActiveAgencySetting('company');
+                  setActiveSubPath('/settings/company');
+                  pushBrowserUrl('/v2/agency/settings/company');
+                }
+              : undefined
+        }
+        onOpenKoreDashboard={() => handleSelectSubModule('dashboard')}
+      />
+    );
+  };
+
+  return (
+    <div className="h-dvh w-full overflow-hidden flex bg-slate-50 text-slate-900">
+      <GhlSidebar
+        mode={mode}
+        collapsed={collapsed}
+        mobileOpen={mobileOpen}
+        locale={locale}
+        agencyName={activeAgency?.name || t.brandName}
+        locations={locations}
+        activeLocation={activeLocation}
+        pinnedLocationIds={pinnedLocationIds}
+        defaultLocationId={defaultLocationId}
+        canAccessAgency={canAccessAgency}
+        onboardingIncomplete={onboardingIncomplete}
+        activeSubModule={activeSubModule}
+        activeSubSetting={activeSubSetting}
+        activeAgencyModule={activeAgencyModule}
+        activeAgencySetting={activeAgencySetting}
+        onToggleCollapse={handleToggleCollapse}
+        onCloseMobile={() => setMobileOpen(false)}
+        onSelectLocation={handleSelectLocation}
+        onTogglePin={handleTogglePin}
+        onSetDefaultHome={handleSetDefaultHome}
+        onSwitchToAgency={handleSwitchToAgency}
+        onOpenSearch={() => setSearchOpen(true)}
+        onOpenQuickActions={() => setQuickActionsOpen((prev) => !prev)}
+        onSelectSubModule={handleSelectSubModule}
+        onSelectSubSetting={handleSelectSubSetting}
+        onSelectAgencyModule={handleSelectAgencyModule}
+        onSelectAgencySetting={handleSelectAgencySetting}
+        onGoBackFromSettings={handleGoBackFromSettings}
+        onEnterAgencySettings={() => {
+          setMode('agency_settings');
+          setActiveAgencySetting('my_profile');
+          setActiveSubPath('/settings/profile');
+          setMobileOpen(false);
+          pushBrowserUrl('/v2/agency/settings/profile');
+        }}
+      />
+
+      <div className="flex-1 flex flex-col min-w-0 h-dvh overflow-hidden">
+        {impersonationState && (
+          <div className="px-4 py-1.5 bg-amber-500 text-slate-950 text-xs font-semibold flex items-center justify-between gap-2 shrink-0 z-40">
+            <div className="flex items-center gap-2 truncate">
+              <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">
+                {t.profileMenu.impersonatingBanner} {user.email}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleExitImpersonation()}
+              className="px-2.5 py-0.5 rounded bg-slate-950 text-white hover:bg-slate-800 text-[11px] font-semibold cursor-pointer shrink-0"
+            >
+              {t.profileMenu.switchBack}
+            </button>
+          </div>
+        )}
+
+        <GhlHeader
+          locale={locale}
+          title={headerMeta.title}
+          tabs={headerMeta.tabs}
+          activeSubPath={activeSubPath}
+          walletBalanceFormatted={formatWalletPill(wallet)}
+          unreadNotifications={unreadNotifications}
+          userInitials={userInitials}
+          onOpenMobileMenu={() => setMobileOpen(true)}
+          onSelectTabPath={handleNavigateSubPath}
+          onOpenWallet={() => setActiveOverlay((p) => (p === 'wallet' ? null : 'wallet'))}
+          onOpenDialer={() => setActiveOverlay((p) => (p === 'dialer' ? null : 'dialer'))}
+          onOpenAskAi={() => setActiveOverlay((p) => (p === 'ask_ai' ? null : 'ask_ai'))}
+          onOpenChangelog={() => setActiveOverlay((p) => (p === 'changelog' ? null : 'changelog'))}
+          onOpenNotifications={() =>
+            setActiveOverlay((p) => (p === 'notifications' ? null : 'notifications'))
+          }
+          onOpenProfileMenu={() => setActiveOverlay((p) => (p === 'profile' ? null : 'profile'))}
+        />
+
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
+          <div className="max-w-7xl w-full mx-auto">
+            <Suspense
+              fallback={
+                <div className="py-16 text-center text-xs font-mono text-slate-500">
+                  Loading workspace module...
+                </div>
+              }
+            >
+              {renderMainContent()}
+            </Suspense>
+          </div>
+        </main>
+      </div>
+
+      <CommandPaletteModal
+        open={searchOpen}
+        token={token}
+        locationId={activeLocation?.id || ''}
+        locale={locale}
+        onClose={() => setSearchOpen(false)}
+        onNavigate={handleNavigateFullPath}
+      />
+
+      <QuickActionsPopover
+        open={quickActionsOpen}
+        locale={locale}
+        locationName={activeLocation?.friendlyName || t.brandName}
+        onClose={() => setQuickActionsOpen(false)}
+      />
+
+      <ShellDrawers
+        activeOverlay={activeOverlay}
+        locale={locale}
+        token={token}
+        user={user}
+        locationId={activeLocation?.id || null}
+        wallet={wallet}
+        canImpersonate={canAccessAgency}
+        notifications={notifications}
+        changelog={changelog}
+        onClose={() => setActiveOverlay(null)}
+        onLocaleChange={onLocaleChange}
+        onMarkAllRead={handleMarkAllRead}
+        onOpenFullWallet={() => handleSelectSubSetting('billing')}
+        onOpenFullAskAi={() => handleSelectSubModule('launchpad')}
+        onOpenKoreProfile={() => handleSelectSubSetting('my_profile')}
+        onOpenKoreDashboard={() => handleSelectSubModule('dashboard')}
+        onNavigateSubPath={handleNavigateSubPath}
+        onImpersonated={(data) => {
+          setImpersonationState({
+            restoreToken: data.restoreToken,
+            impersonatorName: data.impersonator.name,
+          });
+          onTokenUpdated(data.token);
+          onUserUpdated(data.user);
+        }}
+        onSignOut={onSignOut}
+      />
+    </div>
+  );
+}

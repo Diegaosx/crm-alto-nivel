@@ -44,6 +44,7 @@ import {
   createCrmFoundationRouter,
   createTurboStaticWebhookRouter,
 } from './routes/crm-foundation';
+import { createCrmShellRouter } from './routes/crm-shell';
 import { queueCacheManager } from './infra/queue-cache';
 import { executeLlmPrompt } from './services/llm-gateway';
 import { mailService } from './services/mail-service';
@@ -67,6 +68,7 @@ import {
   ApiKeyView,
   OrganizationPlan,
   OrganizationRole,
+  isValidAdminSpaRoute,
 } from '@kore-base/shared';
 
 interface AuthenticatedRequest extends Request {
@@ -3179,8 +3181,9 @@ async function startServer() {
     res.json({ received: true });
   });
 
-  // CRM Alto Nivel — Sprint 01 Multi-Tenant Foundation & Turbo-Static Webhook Receiver
+  // CRM Alto Nivel — Sprint 01 Multi-Tenant Foundation, Sprint 02 Shell & Turbo-Static Webhook Receiver
   app.use('/api/v1/webhooks', createTurboStaticWebhookRouter());
+  app.use('/api/v1', createCrmShellRouter(requireAuth));
   app.use('/api/v1', createCrmFoundationRouter(requireAuth));
 
   app.use('/api', (_req: Request, res: Response) => {
@@ -3213,7 +3216,7 @@ async function startServer() {
     );
     app.get('*', (req: Request, res: Response) => {
       const normalized = req.path.length > 1 ? req.path.replace(/\/+$/, '') : req.path;
-      if (!VALID_ADMIN_SPA_PATHS.has(normalized)) {
+      if (!VALID_ADMIN_SPA_PATHS.has(normalized) && !isValidAdminSpaRoute(normalized)) {
         res.status(404).type('html').send(renderNotFoundHtml(req.path));
         return;
       }
