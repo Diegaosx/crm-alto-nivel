@@ -17,9 +17,9 @@
       "id": "QA-01-SHELL-NAV-ROUTES",
       "order": 1,
       "title": "Shell Global, Abas Unicas sem Duplicacao, Full-Width, Posicao Collapse/Switcher GHL, Rotas/Aliases e Botoes sem Duplo +",
-      "status": "pending",
-      "commit": null,
-      "completedAt": null
+      "status": "completed",
+      "commit": "468976a",
+      "completedAt": "2026-12-24T19:14:13Z"
     },
     {
       "id": "QA-02-I18N-DIACRITICS-CLEANUP",

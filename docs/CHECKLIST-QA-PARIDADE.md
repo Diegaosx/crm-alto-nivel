@@ -9,7 +9,7 @@
 
 | Etapa | Descricao | Status | Commit SHA | Concluido em (UTC) |
 | :--- | :--- | :--- | :--- | :--- |
-| `QA-01` | Shell Global, Abas Unicas, Full-Width, Rotas/Aliases e Botoes | `pending` | — | — |
+| `QA-01` | Shell Global, Abas Unicas, Full-Width, Rotas/Aliases e Botoes | `completed` | `468976a` | `2026-12-24T19:14:13Z` |
 | `QA-02` | i18n 100% (`pt-BR` com acentuacao nativa, `es`, `en`) — Zero Ingles Vazando | `pending` | — | — |
 | `QA-03` | Paridade GoHighLevel: Onboarding Ask AI (`/ask-ai`) + Dashboard (`/dashboard`) | `pending` | — | — |
 | `QA-04` | QA Profundo: Conversas (3 Colunas), Calendarios, Contatos (Ficha 360) e Oportunidades | `pending` | — | — |
@@ -23,14 +23,14 @@
 ## Checklist Detalhado por Etapa
 
 ### `QA-01` — Shell Global, Navegacao Unica, Largura Full-Width, Rotas/Aliases e Botoes
-- [ ] Remover barra interna duplicada de abas nos 10 modulos que ja possuem abas no `GhlHeader`
-- [ ] Remover sub-nav redundante em telas de aba unica (`Dashboard`, `Ask AI`, `AI Studio`, `Media Storage`)
-- [ ] Mover botao verde de colapsar sidebar para a borda inferior direita (paridade GHL)
-- [ ] Exibir `Nome + Cidade/Estado` (ou dominio) no Location Switcher em vez de `loc_...`
-- [ ] Ajustar espacamento e badges do `GhlHeader` e expandir containers de modulo para `w-full`
-- [ ] Corrigir `syncFromPathname` com aliases e prefixos (`/ai-studio`, `/ai-agents/*`, `/memberships/client-portal*`) para eliminar fallbacks indevidos ao placeholder
-- [ ] Eliminar `+ +` duplicado em todos os botoes de criacao
-- [ ] Validar `npm run lint && npm test && npm run build`
+- [x] Remover barra interna duplicada de abas nos 10 modulos que ja possuem abas no `GhlHeader`
+- [x] Remover sub-nav redundante em telas de aba unica (`Dashboard`, `Ask AI`, `AI Studio`, `Media Storage`)
+- [x] Mover botao verde de colapsar sidebar para a borda inferior direita (paridade GHL)
+- [x] Exibir `Nome + Cidade/Estado` (ou dominio) no Location Switcher em vez de `loc_...`
+- [x] Ajustar espacamento e badges do `GhlHeader` e expandir containers de modulo para `w-full`
+- [x] Corrigir `syncFromPathname` com aliases e prefixos (`/ai-studio`, `/ai-agents/*`, `/memberships/client-portal*`) para eliminar fallbacks indevidos ao placeholder
+- [x] Eliminar `+ +` duplicado em todos os botoes de criacao
+- [x] Validar `npm run lint && npm test && npm run build`
 
 ### `QA-02` — Padronizacao 100% i18n (`pt-BR`, `es`, `en`)
 - [ ] Restaurar acentuacao completa em `pt-BR` (`packages/shared` + `apps/admin`)
