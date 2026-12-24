@@ -24,11 +24,11 @@
       },
       "desktopAppConfig": {},
       "mobileAppConfig": {},
-      "createdAt": "2026-12-24T21:07:34.707Z",
-      "updatedAt": "2026-12-24T21:07:34.707Z"
+      "createdAt": "2026-12-24T21:40:34.643Z",
+      "updatedAt": "2026-12-24T21:40:34.643Z"
     },
     {
-      "id": "agn_b572ee539804c86c",
+      "id": "agn_83cd482c871300d4",
       "name": "S12 Agency A",
       "slug": "s12-agency-a",
       "ownerUserId": "usr-s12-a",
@@ -46,11 +46,11 @@
       },
       "desktopAppConfig": {},
       "mobileAppConfig": {},
-      "createdAt": "2026-12-24T21:07:34.724Z",
-      "updatedAt": "2026-12-24T21:07:34.724Z"
+      "createdAt": "2026-12-24T21:40:34.659Z",
+      "updatedAt": "2026-12-24T21:40:34.659Z"
     },
     {
-      "id": "agn_8cae552b31e6b212",
+      "id": "agn_fc63a64406d01829",
       "name": "S12 Agency B",
       "slug": "s12-agency-b",
       "ownerUserId": "usr-s12-b",
@@ -68,8 +68,8 @@
       },
       "desktopAppConfig": {},
       "mobileAppConfig": {},
-      "createdAt": "2026-12-24T21:07:34.727Z",
-      "updatedAt": "2026-12-24T21:07:34.727Z"
+      "createdAt": "2026-12-24T21:40:34.661Z",
+      "updatedAt": "2026-12-24T21:40:34.661Z"
     }
   ],
   "agencyMembers": [
@@ -78,32 +78,32 @@
       "agencyId": "agn_default_01",
       "userId": "usr_admin_01",
       "role": "agency_owner",
-      "createdAt": "2026-12-24T21:07:34.707Z",
-      "updatedAt": "2026-12-24T21:07:34.707Z"
+      "createdAt": "2026-12-24T21:40:34.643Z",
+      "updatedAt": "2026-12-24T21:40:34.643Z"
     },
     {
       "id": "agm_default_02",
       "agencyId": "agn_default_01",
       "userId": "usr_admin_02",
       "role": "agency_admin",
-      "createdAt": "2026-12-24T21:07:34.707Z",
-      "updatedAt": "2026-12-24T21:07:34.707Z"
+      "createdAt": "2026-12-24T21:40:34.643Z",
+      "updatedAt": "2026-12-24T21:40:34.643Z"
     },
     {
-      "id": "agm_7359ee76bd944c17",
-      "agencyId": "agn_b572ee539804c86c",
+      "id": "agm_5b530cd2b090dce0",
+      "agencyId": "agn_83cd482c871300d4",
       "userId": "usr-s12-a",
       "role": "agency_owner",
-      "createdAt": "2026-12-24T21:07:34.724Z",
-      "updatedAt": "2026-12-24T21:07:34.724Z"
+      "createdAt": "2026-12-24T21:40:34.659Z",
+      "updatedAt": "2026-12-24T21:40:34.659Z"
     },
     {
-      "id": "agm_0725b5edd7b15de9",
-      "agencyId": "agn_8cae552b31e6b212",
+      "id": "agm_f6bd1db3deb1ef1a",
+      "agencyId": "agn_fc63a64406d01829",
       "userId": "usr-s12-b",
       "role": "agency_owner",
-      "createdAt": "2026-12-24T21:07:34.727Z",
-      "updatedAt": "2026-12-24T21:07:34.727Z"
+      "createdAt": "2026-12-24T21:40:34.661Z",
+      "updatedAt": "2026-12-24T21:40:34.661Z"
     }
   ],
   "locations": [
@@ -144,12 +144,12 @@
       },
       "turboStaticSiteId": null,
       "status": "active",
-      "createdAt": "2026-12-24T21:07:34.707Z",
-      "updatedAt": "2026-12-24T21:07:34.707Z"
+      "createdAt": "2026-12-24T21:40:34.643Z",
+      "updatedAt": "2026-12-24T21:40:34.643Z"
     },
     {
-      "id": "loc_f13fdc16cb68367f",
-      "agencyId": "agn_b572ee539804c86c",
+      "id": "loc_92b1e4d41ed5e403",
+      "agencyId": "agn_83cd482c871300d4",
       "friendlyName": "S12 Location A",
       "legalName": "S12 Location A",
       "email": "",
@@ -178,12 +178,12 @@
       },
       "turboStaticSiteId": null,
       "status": "active",
-      "createdAt": "2026-12-24T21:07:34.726Z",
-      "updatedAt": "2026-12-24T21:07:34.726Z"
+      "createdAt": "2026-12-24T21:40:34.660Z",
+      "updatedAt": "2026-12-24T21:40:34.660Z"
     },
     {
-      "id": "loc_a64b969fb0ab7a48",
-      "agencyId": "agn_8cae552b31e6b212",
+      "id": "loc_b6ea9ebc33a67f5c",
+      "agencyId": "agn_fc63a64406d01829",
       "friendlyName": "S12 Location B",
       "legalName": "S12 Location B",
       "email": "",
@@ -212,8 +212,8 @@
       },
       "turboStaticSiteId": null,
       "status": "active",
-      "createdAt": "2026-12-24T21:07:34.727Z",
-      "updatedAt": "2026-12-24T21:07:34.727Z"
+      "createdAt": "2026-12-24T21:40:34.661Z",
+      "updatedAt": "2026-12-24T21:40:34.661Z"
     }
   ],
   "locationMembers": [
@@ -320,8 +320,8 @@
       "emailSignature": "",
       "isDefaultLocation": true,
       "isPinned": true,
-      "createdAt": "2026-12-24T21:07:34.707Z",
-      "updatedAt": "2026-12-24T21:07:34.707Z"
+      "createdAt": "2026-12-24T21:40:34.643Z",
+      "updatedAt": "2026-12-24T21:40:34.643Z"
     },
     {
       "id": "lcm_default_02",
@@ -426,12 +426,12 @@
       "emailSignature": "",
       "isDefaultLocation": true,
       "isPinned": false,
-      "createdAt": "2026-12-24T21:07:34.707Z",
-      "updatedAt": "2026-12-24T21:07:34.707Z"
+      "createdAt": "2026-12-24T21:40:34.643Z",
+      "updatedAt": "2026-12-24T21:40:34.643Z"
     },
     {
-      "id": "lcm_a5251aa6adc66e58",
-      "locationId": "loc_f13fdc16cb68367f",
+      "id": "lcm_842f5ed349970497",
+      "locationId": "loc_92b1e4d41ed5e403",
       "userId": "usr-s12-a",
       "role": "ACCOUNT_ADMIN",
       "permissions": {
@@ -532,12 +532,12 @@
       "emailSignature": "",
       "isDefaultLocation": false,
       "isPinned": false,
-      "createdAt": "2026-12-24T21:07:34.726Z",
-      "updatedAt": "2026-12-24T21:07:34.726Z"
+      "createdAt": "2026-12-24T21:40:34.660Z",
+      "updatedAt": "2026-12-24T21:40:34.660Z"
     },
     {
-      "id": "lcm_25919ba56433e0b7",
-      "locationId": "loc_a64b969fb0ab7a48",
+      "id": "lcm_679cbde873c5be22",
+      "locationId": "loc_b6ea9ebc33a67f5c",
       "userId": "usr-s12-b",
       "role": "ACCOUNT_ADMIN",
       "permissions": {
@@ -638,8 +638,8 @@
       "emailSignature": "",
       "isDefaultLocation": false,
       "isPinned": false,
-      "createdAt": "2026-12-24T21:07:34.727Z",
-      "updatedAt": "2026-12-24T21:07:34.727Z"
+      "createdAt": "2026-12-24T21:40:34.661Z",
+      "updatedAt": "2026-12-24T21:40:34.661Z"
     }
   ],
   "wallets": [
@@ -655,12 +655,12 @@
       "aiSpendingLimitCents": 15000,
       "aiSpentMonthCents": 0,
       "aiPlan": "pay_per_use",
-      "createdAt": "2026-12-24T21:07:34.707Z",
-      "updatedAt": "2026-12-24T21:07:34.707Z"
+      "createdAt": "2026-12-24T21:40:34.643Z",
+      "updatedAt": "2026-12-24T21:40:34.643Z"
     },
     {
-      "id": "wal_56f0d5ea2c3234f2",
-      "agencyId": "agn_b572ee539804c86c",
+      "id": "wal_687229ce0acbe874",
+      "agencyId": "agn_83cd482c871300d4",
       "locationId": null,
       "balanceCents": 0,
       "currency": "USD",
@@ -670,13 +670,13 @@
       "aiSpendingLimitCents": 15000,
       "aiSpentMonthCents": 0,
       "aiPlan": "pay_per_use",
-      "createdAt": "2026-12-24T21:07:34.724Z",
-      "updatedAt": "2026-12-24T21:07:34.724Z"
+      "createdAt": "2026-12-24T21:40:34.659Z",
+      "updatedAt": "2026-12-24T21:40:34.659Z"
     },
     {
-      "id": "wal_5edc6cb55d92040f",
-      "agencyId": "agn_b572ee539804c86c",
-      "locationId": "loc_f13fdc16cb68367f",
+      "id": "wal_3cf99dbfdb806cd0",
+      "agencyId": "agn_83cd482c871300d4",
+      "locationId": "loc_92b1e4d41ed5e403",
       "balanceCents": 200,
       "currency": "USD",
       "autoRechargeEnabled": false,
@@ -685,12 +685,12 @@
       "aiSpendingLimitCents": 15000,
       "aiSpentMonthCents": 0,
       "aiPlan": "pay_per_use",
-      "createdAt": "2026-12-24T21:07:34.726Z",
-      "updatedAt": "2026-12-24T21:07:34.726Z"
+      "createdAt": "2026-12-24T21:40:34.660Z",
+      "updatedAt": "2026-12-24T21:40:34.660Z"
     },
     {
-      "id": "wal_07d07255ed24dc2a",
-      "agencyId": "agn_8cae552b31e6b212",
+      "id": "wal_41a3865fe2e8b20d",
+      "agencyId": "agn_fc63a64406d01829",
       "locationId": null,
       "balanceCents": 0,
       "currency": "USD",
@@ -700,13 +700,13 @@
       "aiSpendingLimitCents": 15000,
       "aiSpentMonthCents": 0,
       "aiPlan": "pay_per_use",
-      "createdAt": "2026-12-24T21:07:34.727Z",
-      "updatedAt": "2026-12-24T21:07:34.727Z"
+      "createdAt": "2026-12-24T21:40:34.661Z",
+      "updatedAt": "2026-12-24T21:40:34.661Z"
     },
     {
-      "id": "wal_9c19e1db35b30f10",
-      "agencyId": "agn_8cae552b31e6b212",
-      "locationId": "loc_a64b969fb0ab7a48",
+      "id": "wal_3d73de6835b89162",
+      "agencyId": "agn_fc63a64406d01829",
+      "locationId": "loc_b6ea9ebc33a67f5c",
       "balanceCents": 200,
       "currency": "USD",
       "autoRechargeEnabled": false,
@@ -715,16 +715,16 @@
       "aiSpendingLimitCents": 15000,
       "aiSpentMonthCents": 0,
       "aiPlan": "pay_per_use",
-      "createdAt": "2026-12-24T21:07:34.727Z",
-      "updatedAt": "2026-12-24T21:07:34.727Z"
+      "createdAt": "2026-12-24T21:40:34.661Z",
+      "updatedAt": "2026-12-24T21:40:34.661Z"
     }
   ],
   "walletTransactions": [
     {
-      "id": "wtx_b8dd9dbfb2c62379",
-      "walletId": "wal_9c19e1db35b30f10",
-      "agencyId": "agn_8cae552b31e6b212",
-      "locationId": "loc_a64b969fb0ab7a48",
+      "id": "wtx_3e35b8cbc4d0f2d1",
+      "walletId": "wal_3d73de6835b89162",
+      "agencyId": "agn_fc63a64406d01829",
+      "locationId": "loc_b6ea9ebc33a67f5c",
       "type": "welcome_credit",
       "amountCents": 200,
       "markupCents": 0,
@@ -732,13 +732,13 @@
       "metadata": {
         "source": "location_create"
       },
-      "createdAt": "2026-12-24T21:07:34.727Z"
+      "createdAt": "2026-12-24T21:40:34.661Z"
     },
     {
-      "id": "wtx_62385db97f404f5c",
-      "walletId": "wal_5edc6cb55d92040f",
-      "agencyId": "agn_b572ee539804c86c",
-      "locationId": "loc_f13fdc16cb68367f",
+      "id": "wtx_17f394115dbb5f68",
+      "walletId": "wal_3cf99dbfdb806cd0",
+      "agencyId": "agn_83cd482c871300d4",
+      "locationId": "loc_92b1e4d41ed5e403",
       "type": "welcome_credit",
       "amountCents": 200,
       "markupCents": 0,
@@ -746,7 +746,7 @@
       "metadata": {
         "source": "location_create"
       },
-      "createdAt": "2026-12-24T21:07:34.726Z"
+      "createdAt": "2026-12-24T21:40:34.660Z"
     },
     {
       "id": "wtx_default_01",
@@ -760,7 +760,7 @@
       "metadata": {
         "source": "onboarding_seed"
       },
-      "createdAt": "2026-12-24T21:07:34.707Z"
+      "createdAt": "2026-12-24T21:40:34.643Z"
     }
   ],
   "onboardingStates": [
@@ -777,10 +777,10 @@
         ]
       },
       "completedAt": null,
-      "updatedAt": "2026-12-24T21:07:34.707Z"
+      "updatedAt": "2026-12-24T21:40:34.643Z"
     },
     {
-      "locationId": "loc_f13fdc16cb68367f",
+      "locationId": "loc_92b1e4d41ed5e403",
       "answers": {},
       "provisionedAssets": {},
       "quickWins": {
@@ -792,10 +792,10 @@
         ]
       },
       "completedAt": null,
-      "updatedAt": "2026-12-24T21:07:34.726Z"
+      "updatedAt": "2026-12-24T21:40:34.660Z"
     },
     {
-      "locationId": "loc_a64b969fb0ab7a48",
+      "locationId": "loc_b6ea9ebc33a67f5c",
       "answers": {},
       "provisionedAssets": {},
       "quickWins": {
@@ -807,7 +807,7 @@
         ]
       },
       "completedAt": null,
-      "updatedAt": "2026-12-24T21:07:34.727Z"
+      "updatedAt": "2026-12-24T21:40:34.661Z"
     }
   ],
   "snapshots": [],
