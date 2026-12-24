@@ -53,9 +53,9 @@
       "id": "S05-OPPORTUNITIES-CALENDARS",
       "order": 5,
       "title": "Opportunities (Kanban Drag-and-Drop, List, Forecast, Pipelines, Bulk Actions) + Calendars (Calendar View, Appointment List, Calendar Settings com Meetings/Services/Rentals/Connections e Widget Publico de Booking)",
-      "status": "pending",
-      "commit": null,
-      "completedAt": null
+      "status": "completed",
+      "commit": "0088c7b",
+      "completedAt": "2026-12-24T09:05:50Z"
     },
     {
       "id": "S06-CONVERSATIONS-OMNICHANNEL",
