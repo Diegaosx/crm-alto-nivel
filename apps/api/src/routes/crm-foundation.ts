@@ -12,6 +12,7 @@ import {
 import { env } from '../config/env';
 import { crmStore } from '../db/crm-store';
 import { crmS06Store } from '../db/crm-s06-store';
+import { crmS07Store } from '../db/crm-s07-store';
 import { dbRepo } from '../db/repository';
 import { queueCacheManager } from '../infra/queue-cache';
 import { ReplayGuard, sanitizeInput } from '../security/crypto-shield';
@@ -187,6 +188,15 @@ export function createTurboStaticWebhookRouter(options: { secret?: string } = {}
 
     if (eventTypeRaw === 'chat.thread_message' && locationId) {
       crmS06Store.ingestLiveChatWebhook(locationId, payloadData);
+    }
+
+    if (
+      (eventTypeRaw === 'checkout.step1_captured' ||
+        eventTypeRaw === 'checkout.order_requested' ||
+        eventTypeRaw === 'upsell.accepted') &&
+      locationId
+    ) {
+      crmS07Store.ingestTurboStaticCheckoutWebhook(locationId, eventTypeRaw, payloadData);
     }
 
     const job = queueCacheManager.enqueueJob({

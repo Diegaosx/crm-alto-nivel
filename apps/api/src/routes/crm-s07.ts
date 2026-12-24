@@ -1,0 +1,765 @@
+import { Request, RequestHandler, Response, Router } from 'express';
+import {
+  DOCUMENT_STATUSES,
+  DocumentStatus,
+  PaymentGatewayProvider,
+  SubscriptionStatus,
+} from '@kore-base/shared';
+import { crmS07Store } from '../db/crm-s07-store';
+import { dbRepo } from '../db/repository';
+import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
+import { turboStaticBridge } from '../services/turbo-static-bridge';
+
+const DOC_STATUS_SET = new Set<string>(DOCUMENT_STATUSES);
+const SUB_STATUS_SET = new Set<string>([
+  'active',
+  'trialing',
+  'past_due',
+  'paused',
+  'cancelled',
+  'expired',
+]);
+
+function auditS07(
+  req: CrmAuthenticatedRequest,
+  start: number,
+  action: string,
+  resource: string,
+  metadata: Record<string, string | number | boolean | null> = {}
+): void {
+  dbRepo.appendAuditLog({
+    actorId: req.auth?.sub ?? null,
+    actorEmail: req.auth?.email ?? 'unknown',
+    actorRole: req.auth?.role ?? 'unknown',
+    action,
+    category: 'crm',
+    resource,
+    status: 'success',
+    ipAddress: req.ip || req.socket.remoteAddress || '127.0.0.1',
+    latencyMs: Math.max(1, Date.now() - start),
+    metadata,
+  });
+}
+
+export function createCrmS07Router(requireAuth: RequestHandler): Router {
+  const router = Router();
+  router.use('/locations/:locationId/payments', requireAuth);
+
+  // ==========================================================================
+  // INVOICES & ESTIMATES
+  // ==========================================================================
+  router.get(
+    '/locations/:locationId/payments/invoices/kpis',
+    requireLocationAccess('payments', 'read'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      res.json({ kpis: crmS07Store.getInvoicesKpi(req.crmLocation!.id) });
+    }
+  );
+
+  router.get(
+    '/locations/:locationId/payments/invoices/export',
+    requireLocationAccess('payments', 'read'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const csv = crmS07Store.exportInvoicesCsv(req.crmLocation!.id);
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="invoices.csv"');
+      res.send(csv);
+    }
+  );
+
+  router.get(
+    '/locations/:locationId/payments/invoices',
+    requireLocationAccess('payments', 'read'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const invoices = crmS07Store.listInvoices(req.crmLocation!.id, {
+        kind: typeof req.query.kind === 'string' ? req.query.kind : undefined,
+        status: typeof req.query.status === 'string' ? req.query.status : undefined,
+        search: typeof req.query.search === 'string' ? req.query.search : undefined,
+      });
+      res.json({
+        invoices,
+        kpis: crmS07Store.getInvoicesKpi(req.crmLocation!.id),
+      });
+    }
+  );
+
+  router.post(
+    '/locations/:locationId/payments/invoices',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const title = String(req.body?.title || '').trim();
+      const contactName = String(req.body?.contactName || '').trim();
+      if (!title || !contactName) {
+        res.status(400).json({ error: 'title and contactName are required' });
+        return;
+      }
+      const invoice = crmS07Store.createInvoice(req.crmLocation!.id, req.body ?? {});
+      auditS07(req, start, 'PAYMENT_INVOICE_CREATED', req.originalUrl, {
+        invoiceId: invoice.id,
+        kind: invoice.kind,
+        amountCents: invoice.amountCents,
+      });
+      res.status(201).json({ invoice });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/payments/invoices/:id',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const updated = crmS07Store.updateInvoice(req.crmLocation!.id, req.params.id, req.body ?? {});
+      if (!updated) {
+        res.status(404).json({ error: 'Invoice not found' });
+        return;
+      }
+      res.json({ invoice: updated });
+    }
+  );
+
+  router.post(
+    '/locations/:locationId/payments/invoices/:id/record-payment',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const result = crmS07Store.recordInvoicePayment(
+        req.crmLocation!.id,
+        req.params.id,
+        typeof req.body?.amountCents === 'number' ? req.body.amountCents : undefined,
+        typeof req.body?.method === 'string' ? req.body.method : 'manual'
+      );
+      if (!result) {
+        res.status(404).json({ error: 'Invoice not found' });
+        return;
+      }
+      auditS07(req, start, 'PAYMENT_INVOICE_PAID', req.originalUrl, {
+        invoiceId: result.invoice.id,
+        amountCents: result.transaction.amountCents,
+      });
+      res.json(result);
+    }
+  );
+
+  router.post(
+    '/locations/:locationId/payments/invoices/:id/convert',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const invoice = crmS07Store.convertEstimateToInvoice(req.crmLocation!.id, req.params.id);
+      if (!invoice) {
+        res.status(404).json({ error: 'Estimate not found' });
+        return;
+      }
+      res.status(201).json({ invoice });
+    }
+  );
+
+  router.post(
+    '/locations/:locationId/payments/invoices/:id/duplicate',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const invoice = crmS07Store.duplicateInvoice(req.crmLocation!.id, req.params.id);
+      if (!invoice) {
+        res.status(404).json({ error: 'Invoice not found' });
+        return;
+      }
+      res.status(201).json({ invoice });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/payments/invoices/:id',
+    requireLocationAccess('payments', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      if (!crmS07Store.deleteInvoice(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Invoice not found' });
+        return;
+      }
+      res.json({ deleted: true });
+    }
+  );
+
+  // ==========================================================================
+  // DOCUMENTS & CONTRACTS
+  // ==========================================================================
+  router.get(
+    '/locations/:locationId/payments/documents',
+    requireLocationAccess('payments', 'read'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const documents = crmS07Store.listDocuments(req.crmLocation!.id, {
+        status: typeof req.query.status === 'string' ? req.query.status : undefined,
+        templatesOnly: req.query.templatesOnly === 'true',
+        search: typeof req.query.search === 'string' ? req.query.search : undefined,
+      });
+      const allNonTpl = crmS07Store.listDocuments(req.crmLocation!.id, { templatesOnly: false });
+      res.json({
+        documents,
+        counts: {
+          draft: allNonTpl.filter((d) => d.status === 'draft').length,
+          waiting_for_others: allNonTpl.filter((d) => d.status === 'waiting_for_others').length,
+          completed: allNonTpl.filter((d) => d.status === 'completed').length,
+          declined_void: allNonTpl.filter((d) => d.status === 'declined_void').length,
+          archived: allNonTpl.filter((d) => d.status === 'archived').length,
+        },
+      });
+    }
+  );
+
+  router.post(
+    '/locations/:locationId/payments/documents',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const title = String(req.body?.title || '').trim();
+      if (!title) {
+        res.status(400).json({ error: 'title is required' });
+        return;
+      }
+      const doc = crmS07Store.createDocument(req.crmLocation!.id, req.body ?? {});
+      res.status(201).json({ document: doc });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/payments/documents/:id/status',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const status = String(req.body?.status || '');
+      if (!DOC_STATUS_SET.has(status)) {
+        res.status(400).json({ error: 'Invalid document status' });
+        return;
+      }
+      const updated = crmS07Store.updateDocumentStatus(
+        req.crmLocation!.id,
+        req.params.id,
+        status as DocumentStatus
+      );
+      if (!updated) {
+        res.status(404).json({ error: 'Document not found' });
+        return;
+      }
+      res.json({ document: updated });
+    }
+  );
+
+  router.post(
+    '/locations/:locationId/payments/documents/:id/sign',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const signerName = String(req.body?.signerName || '').trim();
+      const signerEmail = String(req.body?.signerEmail || '').trim();
+      const signatureText = String(req.body?.signatureText || signerName).trim();
+      if (!signerName || !signerEmail) {
+        res.status(400).json({ error: 'signerName and signerEmail are required' });
+        return;
+      }
+      const signed = crmS07Store.signDocument(req.crmLocation!.id, req.params.id, {
+        signerName,
+        signerEmail,
+        signatureText,
+        ipAddress: req.ip || req.socket.remoteAddress || '127.0.0.1',
+      });
+      if (!signed) {
+        res.status(404).json({ error: 'Document not found' });
+        return;
+      }
+      auditS07(req, start, 'PAYMENT_DOCUMENT_SIGNED', req.originalUrl, {
+        documentId: signed.id,
+        sha256Hash: signed.sha256Hash,
+      });
+      res.json({ document: signed });
+    }
+  );
+
+  // ==========================================================================
+  // ORDERS & ABANDONED CHECKOUTS
+  // ==========================================================================
+  router.get(
+    '/locations/:locationId/payments/orders',
+    requireLocationAccess('payments', 'read'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      res.json({
+        orders: crmS07Store.listOrders(req.crmLocation!.id),
+        abandonedCheckouts: crmS07Store.listAbandonedCheckouts(req.crmLocation!.id),
+      });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/payments/orders/:id',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const updated = crmS07Store.updateOrder(req.crmLocation!.id, req.params.id, req.body ?? {});
+      if (!updated) {
+        res.status(404).json({ error: 'Order not found' });
+        return;
+      }
+      res.json({ order: updated });
+    }
+  );
+
+  router.post(
+    '/locations/:locationId/payments/abandoned-checkouts/:id/recover',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const row = crmS07Store.markAbandonedRecovered(req.crmLocation!.id, req.params.id);
+      if (!row) {
+        res.status(404).json({ error: 'Abandoned checkout not found' });
+        return;
+      }
+      res.json({ abandonedCheckout: row });
+    }
+  );
+
+  // ==========================================================================
+  // SUBSCRIPTIONS, PAYMENT LINKS, TRANSACTIONS
+  // ==========================================================================
+  router.get(
+    '/locations/:locationId/payments/subscriptions',
+    requireLocationAccess('payments', 'read'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      res.json({ subscriptions: crmS07Store.listSubscriptions(req.crmLocation!.id) });
+    }
+  );
+
+  router.post(
+    '/locations/:locationId/payments/subscriptions',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const customerName = String(req.body?.customerName || '').trim();
+      const planName = String(req.body?.planName || '').trim();
+      if (!customerName || !planName) {
+        res.status(400).json({ error: 'customerName and planName are required' });
+        return;
+      }
+      const subscription = crmS07Store.createSubscription(req.crmLocation!.id, req.body ?? {});
+      res.status(201).json({ subscription });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/payments/subscriptions/:id/status',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const status = String(req.body?.status || '');
+      if (!SUB_STATUS_SET.has(status)) {
+        res.status(400).json({ error: 'Invalid subscription status' });
+        return;
+      }
+      const updated = crmS07Store.updateSubscriptionStatus(
+        req.crmLocation!.id,
+        req.params.id,
+        status as SubscriptionStatus
+      );
+      if (!updated) {
+        res.status(404).json({ error: 'Subscription not found' });
+        return;
+      }
+      res.json({ subscription: updated });
+    }
+  );
+
+  router.get(
+    '/locations/:locationId/payments/links',
+    requireLocationAccess('payments', 'read'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      res.json({ paymentLinks: crmS07Store.listPaymentLinks(req.crmLocation!.id) });
+    }
+  );
+
+  router.post(
+    '/locations/:locationId/payments/links',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const name = String(req.body?.name || '').trim();
+      if (!name) {
+        res.status(400).json({ error: 'name is required' });
+        return;
+      }
+      const paymentLink = crmS07Store.createPaymentLink(req.crmLocation!.id, req.body ?? {});
+      res.status(201).json({ paymentLink });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/payments/links/:id',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const updated = crmS07Store.updatePaymentLink(req.crmLocation!.id, req.params.id, req.body ?? {});
+      if (!updated) {
+        res.status(404).json({ error: 'Payment link not found' });
+        return;
+      }
+      res.json({ paymentLink: updated });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/payments/links/:id',
+    requireLocationAccess('payments', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      if (!crmS07Store.deletePaymentLink(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Payment link not found' });
+        return;
+      }
+      res.json({ deleted: true });
+    }
+  );
+
+  router.get(
+    '/locations/:locationId/payments/transactions/export',
+    requireLocationAccess('payments', 'read'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const csv = crmS07Store.exportTransactionsCsv(req.crmLocation!.id);
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="transactions.csv"');
+      res.send(csv);
+    }
+  );
+
+  router.get(
+    '/locations/:locationId/payments/transactions',
+    requireLocationAccess('payments', 'read'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      res.json({ transactions: crmS07Store.listTransactions(req.crmLocation!.id) });
+    }
+  );
+
+  router.post(
+    '/locations/:locationId/payments/transactions/import',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+      const imported = crmS07Store.importTransactions(req.crmLocation!.id, rows);
+      res.status(201).json({ imported });
+    }
+  );
+
+  router.post(
+    '/locations/:locationId/payments/transactions/:id/refund',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const refunded = crmS07Store.refundTransaction(req.crmLocation!.id, req.params.id);
+      if (!refunded) {
+        res.status(404).json({ error: 'Transaction not found' });
+        return;
+      }
+      auditS07(req, start, 'PAYMENT_TRANSACTION_REFUNDED', req.originalUrl, {
+        transactionId: refunded.id,
+        amountCents: refunded.amountCents,
+      });
+      res.json({ transaction: refunded });
+    }
+  );
+
+  // ==========================================================================
+  // PRODUCTS, COLLECTIONS, INVENTORY & TURBO-STATIC STORE SYNC
+  // ==========================================================================
+  router.get(
+    '/locations/:locationId/payments/products',
+    requireLocationAccess('payments', 'read'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      res.json({
+        products: crmS07Store.listProducts(req.crmLocation!.id),
+        collections: crmS07Store.listCollections(req.crmLocation!.id),
+      });
+    }
+  );
+
+  router.post(
+    '/locations/:locationId/payments/products',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const title = String(req.body?.title || '').trim();
+      if (!title) {
+        res.status(400).json({ error: 'title is required' });
+        return;
+      }
+      const product = crmS07Store.createProduct(req.crmLocation!.id, req.body ?? {});
+      res.status(201).json({ product });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/payments/products/:id',
+    requireLocationAccess('payments', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      if (!crmS07Store.deleteProduct(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Product not found' });
+        return;
+      }
+      res.json({ deleted: true });
+    }
+  );
+
+  router.post(
+    '/locations/:locationId/payments/collections',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const name = String(req.body?.name || '').trim();
+      if (!name) {
+        res.status(400).json({ error: 'name is required' });
+        return;
+      }
+      const collection = crmS07Store.createCollection(req.crmLocation!.id, name);
+      res.status(201).json({ collection });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/payments/products/:productId/variants/:variantId/stock',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const product = crmS07Store.adjustVariantStock(
+        req.crmLocation!.id,
+        req.params.productId,
+        req.params.variantId,
+        Number(req.body?.stock) || 0
+      );
+      if (!product) {
+        res.status(404).json({ error: 'Product or variant not found' });
+        return;
+      }
+      res.json({ product });
+    }
+  );
+
+  router.post(
+    '/locations/:locationId/payments/products/sync-turbo-static',
+    requireLocationAccess('payments', 'write'),
+    async (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const locId = req.crmLocation!.id;
+      const storeProducts = crmS07Store
+        .listProducts(locId)
+        .filter((p) => p.includeInOnlineStore)
+        .map((p) => ({
+          external_id: p.id,
+          title: p.title,
+          description: p.description,
+          collection: p.collection,
+          prices: p.prices,
+          variants: p.variants,
+        }));
+
+      let remoteStatus: 'synced' | 'queued_local_fallback' = 'synced';
+      try {
+        await turboStaticBridge.syncCommerceCatalog(locId, { products: storeProducts });
+      } catch {
+        remoteStatus = 'queued_local_fallback';
+      }
+      const syncedCount = crmS07Store.markProductsSynced(locId);
+      auditS07(req, start, 'PAYMENT_PRODUCTS_SYNCED_TURBO_STATIC', req.originalUrl, {
+        syncedCount,
+        remoteStatus,
+      });
+      res.json({ syncedCount, remoteStatus });
+    }
+  );
+
+  // ==========================================================================
+  // COUPONS & GIFT CARDS
+  // ==========================================================================
+  router.get(
+    '/locations/:locationId/payments/coupons',
+    requireLocationAccess('payments', 'read'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      res.json({
+        coupons: crmS07Store.listCoupons(
+          req.crmLocation!.id,
+          typeof req.query.status === 'string' ? req.query.status : undefined
+        ),
+      });
+    }
+  );
+
+  router.post(
+    '/locations/:locationId/payments/coupons',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const name = String(req.body?.name || '').trim();
+      const code = String(req.body?.code || '').trim();
+      if (!name || !code) {
+        res.status(400).json({ error: 'name and code are required' });
+        return;
+      }
+      const coupon = crmS07Store.createCoupon(req.crmLocation!.id, req.body ?? {});
+      res.status(201).json({ coupon });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/payments/coupons/:id',
+    requireLocationAccess('payments', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      if (!crmS07Store.deleteCoupon(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Coupon not found' });
+        return;
+      }
+      res.json({ deleted: true });
+    }
+  );
+
+  router.get(
+    '/locations/:locationId/payments/gift-cards',
+    requireLocationAccess('payments', 'read'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      res.json({ giftCards: crmS07Store.listGiftCards(req.crmLocation!.id) });
+    }
+  );
+
+  router.post(
+    '/locations/:locationId/payments/gift-cards',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const name = String(req.body?.name || '').trim();
+      const recipientEmail = String(req.body?.recipientEmail || '').trim();
+      if (!name || !recipientEmail) {
+        res.status(400).json({ error: 'name and recipientEmail are required' });
+        return;
+      }
+      const giftCard = crmS07Store.createGiftCard(req.crmLocation!.id, req.body ?? {});
+      res.status(201).json({ giftCard });
+    }
+  );
+
+  router.post(
+    '/locations/:locationId/payments/gift-cards/:id/redeem',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const card = crmS07Store.redeemGiftCard(
+        req.crmLocation!.id,
+        req.params.id,
+        Number(req.body?.amountCents) || 0,
+        typeof req.body?.note === 'string' ? req.body.note : 'Checkout redemption'
+      );
+      if (!card) {
+        res.status(400).json({ error: 'Insufficient gift card balance or card inactive' });
+        return;
+      }
+      res.json({ giftCard: card });
+    }
+  );
+
+  // ==========================================================================
+  // SETTINGS (ALL 7 SUB-SCREENS) & INTEGRATIONS (AES-256-GCM)
+  // ==========================================================================
+  router.get(
+    '/locations/:locationId/payments/settings',
+    requireLocationAccess('payments', 'read'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      res.json({ settings: crmS07Store.getSettings(req.crmLocation!.id) });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/payments/settings',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const settings = crmS07Store.updateSettings(req.crmLocation!.id, req.body ?? {});
+      auditS07(req, start, 'PAYMENT_SETTINGS_UPDATED', req.originalUrl, {});
+      res.json({ settings });
+    }
+  );
+
+  router.get(
+    '/locations/:locationId/payments/integrations',
+    requireLocationAccess('payments', 'read'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      res.json({ integrations: crmS07Store.listIntegrations(req.crmLocation!.id) });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/payments/integrations/:provider',
+    requireLocationAccess('payments', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const updated = crmS07Store.updateIntegration(
+        req.crmLocation!.id,
+        req.params.provider as PaymentGatewayProvider | 'manual',
+        req.body ?? {}
+      );
+      if (!updated) {
+        res.status(404).json({ error: 'Payment gateway not found' });
+        return;
+      }
+      auditS07(req, start, 'PAYMENT_INTEGRATION_UPDATED', req.originalUrl, {
+        provider: updated.provider,
+        enabled: updated.enabled,
+        mode: updated.mode,
+      });
+      res.json({ integration: updated });
+    }
+  );
+
+  return router;
+}
+
+// Public invoice, document signing & payment link endpoints (/api/public/pay)
+export function createPublicPaymentsRouter(): Router {
+  const router = Router();
+
+  router.get('/invoice/:token', (req: Request, res: Response) => {
+    const inv = crmS07Store.getPublicInvoice(req.params.token);
+    if (!inv) {
+      res.status(404).json({ error: 'Invoice not found' });
+      return;
+    }
+    res.json({ invoice: inv });
+  });
+
+  router.post('/invoice/:token/pay', (req: Request, res: Response) => {
+    const result = crmS07Store.payPublicInvoice(
+      req.params.token,
+      typeof req.body?.method === 'string' ? req.body.method : 'card'
+    );
+    if (!result) {
+      res.status(400).json({ error: 'Invoice cannot be paid' });
+      return;
+    }
+    res.json(result);
+  });
+
+  router.get('/document/:token', (req: Request, res: Response) => {
+    const doc = crmS07Store.getPublicDocument(req.params.token);
+    if (!doc) {
+      res.status(404).json({ error: 'Document not found' });
+      return;
+    }
+    res.json({ document: doc });
+  });
+
+  router.post('/document/:token/sign', (req: Request, res: Response) => {
+    const doc = crmS07Store.getPublicDocument(req.params.token);
+    if (!doc) {
+      res.status(404).json({ error: 'Document not found' });
+      return;
+    }
+    const signerName = String(req.body?.signerName || '').trim();
+    const signerEmail = String(req.body?.signerEmail || '').trim();
+    if (!signerName || !signerEmail) {
+      res.status(400).json({ error: 'signerName and signerEmail are required' });
+      return;
+    }
+    const signed = crmS07Store.signDocument(doc.locationId, doc.id, {
+      signerName,
+      signerEmail,
+      signatureText: String(req.body?.signatureText || signerName),
+      ipAddress: req.ip || req.socket.remoteAddress || '127.0.0.1',
+    });
+    res.json({ document: signed });
+  });
+
+  router.get('/link/:slug', (req: Request, res: Response) => {
+    const link = crmS07Store.getPublicPaymentLink(req.params.slug);
+    if (!link) {
+      res.status(404).json({ error: 'Payment link not found' });
+      return;
+    }
+    res.json({ paymentLink: link });
+  });
+
+  return router;
+}

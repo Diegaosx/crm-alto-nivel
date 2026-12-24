@@ -6,3 +6,4 @@ export * from './crm-onboarding';
 export * from './crm-dashboard-contacts';
 export * from './crm-opportunities-calendars';
 export * from './crm-conversations';
+export * from './crm-payments';
