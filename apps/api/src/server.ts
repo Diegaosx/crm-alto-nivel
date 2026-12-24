@@ -338,15 +338,16 @@ async function startServer() {
       res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
     }
 
-    let turboFrameOrigin = '';
+    const turboFrameOrigins = new Set<string>(['https://turbo-static.hubagy.com']);
     try {
       const parsedTurbo = new URL(env.TURBO_STATIC_BASE_URL);
       if (parsedTurbo.protocol === 'https:' || parsedTurbo.protocol === 'http:') {
-        turboFrameOrigin = ` ${parsedTurbo.origin}`;
+        turboFrameOrigins.add(parsedTurbo.origin);
       }
     } catch {
-      turboFrameOrigin = '';
+      // keep default HubAgy origin
     }
+    const turboFrameOrigin = ` ${Array.from(turboFrameOrigins).join(' ')}`;
 
     res.setHeader(
       'Content-Security-Policy',

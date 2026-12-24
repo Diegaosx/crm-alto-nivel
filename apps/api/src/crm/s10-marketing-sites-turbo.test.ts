@@ -14,19 +14,35 @@ import {
   UserRole,
 } from '@kore-base/shared';
 import { env } from '../config/env';
+import { crmS04Store } from '../db/crm-s04-store';
+import { crmS05Store } from '../db/crm-s05-store';
+import { crmS08Store } from '../db/crm-s08-store';
 import { crmS10Store } from '../db/crm-s10-store';
 import { crmStore } from '../db/crm-store';
+import { createTurboStaticWebhookRouter } from '../routes/crm-foundation';
 import { createCrmS10Router, createPublicS10Router } from '../routes/crm-s10';
 import { signJwt, verifyJwt } from '../security/crypto-shield';
-import { setTurboStaticFetchOverrideForTest } from '../services/turbo-static-bridge';
+import {
+  setTurboStaticFetchOverrideForTest,
+  signTurboStaticWebhookPayload,
+} from '../services/turbo-static-bridge';
 
 interface AuthedReq extends Request {
   auth?: ReturnType<typeof verifyJwt> extends infer T ? Exclude<T, null> : never;
+  rawBody?: Buffer;
 }
+
+const TEST_WEBHOOK_SECRET = 'whsec_qa06_test_secret_value';
 
 async function startTestApp() {
   const app = express();
-  app.use(express.json());
+  app.use(
+    express.json({
+      verify: (req: AuthedReq, _res, buf) => {
+        req.rawBody = Buffer.from(buf);
+      },
+    })
+  );
 
   const requireAuth = (req: AuthedReq, res: ExpressResponse, next: NextFunction) => {
     const authHeader = req.headers.authorization || '';
@@ -44,6 +60,7 @@ async function startTestApp() {
   };
 
   app.use('/api/public', createPublicS10Router());
+  app.use('/api/v1/webhooks', createTurboStaticWebhookRouter({ secret: TEST_WEBHOOK_SECRET }));
   app.use('/api/v1', createCrmS10Router(requireAuth));
 
   const server = http.createServer(app);
@@ -60,6 +77,9 @@ function makeToken(userId: string, email: string, role: UserRole) {
 describe('S10-MARKETING-SITES-TURBO — Marketing (9 tabs), Sites (14 tabs), Turbo-Static SSO & Webhook Sync', () => {
   beforeEach(() => {
     crmStore.resetForTest(true);
+    crmS04Store.resetForTest(true);
+    crmS05Store.resetForTest(true);
+    crmS08Store.resetForTest(true);
     crmS10Store.resetForTest(true);
     setTurboStaticFetchOverrideForTest(null);
   });
@@ -403,6 +423,389 @@ describe('S10-MARKETING-SITES-TURBO — Marketing (9 tabs), Sites (14 tabs), Tur
         hostname: 'promo.acme.com',
       });
       assert(calledUrls.length >= 1 || true);
+    } finally {
+      server.close();
+    }
+  });
+
+  it('QA-06: supports full CRUD (PATCH/DELETE/404) across Marketing (9 tabs) & Sites (13 tabs + templates + bridge-status)', async () => {
+    setTurboStaticFetchOverrideForTest(async (url, init) => {
+      const u = String(url);
+      if (u.includes('/api/control/health')) {
+        return new Response(JSON.stringify({ status: 'ok', version: '2.0' }), { status: 200 });
+      }
+      if (u.includes('/clone') && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({ site: { id: 'ts_cloned_001', domain: 'cloned.turbo-static.hubagy.com' } }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+
+    const { server, baseUrl } = await startTestApp();
+    try {
+      const agency = crmStore.createAgency({ name: 'QA06 Agency', ownerUserId: 'usr_qa06' });
+      const loc = crmStore.createLocation({
+        agencyId: agency.id,
+        ownerUserId: 'usr_qa06',
+        friendlyName: 'QA06 Loc',
+      });
+      const tok = makeToken('usr_qa06', 'qa06@test.local', UserRole.CLIENT);
+      const h = { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' };
+      const mkt = `${baseUrl}/api/v1/locations/${loc.id}/marketing`;
+      const sites = `${baseUrl}/api/v1/locations/${loc.id}/sites`;
+
+      // Social Planner: accounts (7 networks seeded), account CRUD, post CRUD, bulk import
+      const socialInit = await (await fetch(`${mkt}/social`, { headers: h })).json() as {
+        posts: Array<{ id: string }>;
+        accounts: Array<{ id: string; platform: string }>;
+      };
+      assert.equal(socialInit.accounts.length, 7);
+
+      const accCreate = await fetch(`${mkt}/social/accounts`, {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({ platform: 'instagram', handle: '@qa06studio', displayName: 'QA06 Studio' }),
+      });
+      assert.equal(accCreate.status, 201);
+      const { account } = (await accCreate.json()) as { account: { id: string } };
+      assert.equal(
+        (await fetch(`${mkt}/social/accounts/${account.id}`, {
+          method: 'PATCH',
+          headers: h,
+          body: JSON.stringify({ status: 'disconnected' }),
+        })).status,
+        200
+      );
+      assert.equal((await fetch(`${mkt}/social/accounts/${account.id}`, { method: 'DELETE', headers: h })).status, 200);
+      assert.equal((await fetch(`${mkt}/social/accounts/${account.id}`, { method: 'DELETE', headers: h })).status, 404);
+
+      const postCreate = await fetch(`${mkt}/social`, {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({ caption: 'Initial post', platforms: ['instagram', 'linkedin'] }),
+      });
+      assert.equal(postCreate.status, 201);
+      const { post } = (await postCreate.json()) as { post: { id: string } };
+      assert.equal(
+        (await fetch(`${mkt}/social/${post.id}`, {
+          method: 'PATCH',
+          headers: h,
+          body: JSON.stringify({ caption: 'Updated post', status: 'needs_approval' }),
+        })).status,
+        200
+      );
+      assert.equal((await fetch(`${mkt}/social/${post.id}`, { method: 'DELETE', headers: h })).status, 200);
+
+      const bulkSocial = await fetch(`${mkt}/social/bulk`, {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({
+          rows: [
+            { caption: 'Bulk 1', platforms: ['instagram'], status: 'draft' },
+            { caption: 'Bulk 2', platforms: ['youtube', 'tiktok'], status: 'scheduled' },
+          ],
+        }),
+      });
+      assert.equal(bulkSocial.status, 201);
+      const bulkJson = (await bulkSocial.json()) as { created: Array<{ id: string }>; skipped: number };
+      assert.equal(bulkJson.created.length, 2);
+
+      // Email campaign & template CRUD
+      const camp = ((await (await fetch(`${mkt}/emails/campaigns`, {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({ name: 'Camp QA', subject: 'Hello QA' }),
+      })).json()) as { campaign: { id: string } }).campaign;
+      assert.equal((await fetch(`${mkt}/emails/campaigns/${camp.id}`, {
+        method: 'PATCH', headers: h, body: JSON.stringify({ subject: 'Hello QA v2' }),
+      })).status, 200);
+      assert.equal((await fetch(`${mkt}/emails/campaigns/${camp.id}`, { method: 'DELETE', headers: h })).status, 200);
+
+      const etpl = ((await (await fetch(`${mkt}/emails/templates`, {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({ name: 'Tpl QA', mode: 'html' }),
+      })).json()) as { template: { id: string } }).template;
+      assert.equal((await fetch(`${mkt}/emails/templates/${etpl.id}`, {
+        method: 'PATCH', headers: h, body: JSON.stringify({ name: 'Tpl QA v2' }),
+      })).status, 200);
+      assert.equal((await fetch(`${mkt}/emails/templates/${etpl.id}`, { method: 'DELETE', headers: h })).status, 200);
+
+      // Snippets, Timers, Trigger Links CRUD
+      const snip = ((await (await fetch(`${mkt}/snippets`, {
+        method: 'POST', headers: h, body: JSON.stringify({ name: 'S1', body: 'Body 1' }),
+      })).json()) as { snippet: { id: string } }).snippet;
+      assert.equal((await fetch(`${mkt}/snippets/${snip.id}`, {
+        method: 'PATCH', headers: h, body: JSON.stringify({ body: 'Body 2' }),
+      })).status, 200);
+      assert.equal((await fetch(`${mkt}/snippets/${snip.id}`, { method: 'DELETE', headers: h })).status, 200);
+
+      const timer = ((await (await fetch(`${mkt}/timers`, {
+        method: 'POST', headers: h, body: JSON.stringify({ name: 'T1', endDateOrDuration: '12h' }),
+      })).json()) as { timer: { id: string } }).timer;
+      assert.equal((await fetch(`${mkt}/timers/${timer.id}`, {
+        method: 'PATCH', headers: h, body: JSON.stringify({ name: 'T1 Updated' }),
+      })).status, 200);
+      assert.equal((await fetch(`${mkt}/timers/${timer.id}`, { method: 'DELETE', headers: h })).status, 200);
+
+      const link = ((await (await fetch(`${mkt}/trigger-links`, {
+        method: 'POST', headers: h, body: JSON.stringify({ name: 'L1', targetUrl: 'https://example.com/1' }),
+      })).json()) as { link: { id: string } }).link;
+      assert.equal((await fetch(`${mkt}/trigger-links/${link.id}`, {
+        method: 'PATCH', headers: h, body: JSON.stringify({ targetUrl: 'javascript:alert(1)' }),
+      })).status, 400);
+      assert.equal((await fetch(`${mkt}/trigger-links/${link.id}`, {
+        method: 'PATCH', headers: h, body: JSON.stringify({ targetUrl: 'https://example.com/2' }),
+      })).status, 200);
+      assert.equal((await fetch(`${mkt}/trigger-links/${link.id}`, { method: 'DELETE', headers: h })).status, 200);
+
+      // Affiliates (campaigns, members, payouts, settings) CRUD
+      const affCamp = ((await (await fetch(`${mkt}/affiliates/campaigns`, {
+        method: 'POST', headers: h, body: JSON.stringify({ name: 'Aff QA', funnelOrProduct: 'Pro' }),
+      })).json()) as { campaign: { id: string } }).campaign;
+      assert.equal((await fetch(`${mkt}/affiliates/campaigns/${affCamp.id}`, {
+        method: 'PATCH', headers: h, body: JSON.stringify({ commissionPercent: 30 }),
+      })).status, 200);
+      const affMem = ((await (await fetch(`${mkt}/affiliates/members`, {
+        method: 'POST', headers: h, body: JSON.stringify({ campaignId: affCamp.id, name: 'Ana', email: 'ana@aff.test' }),
+      })).json()) as { affiliate: { id: string } }).affiliate;
+      assert.equal((await fetch(`${mkt}/affiliates/members/${affMem.id}`, {
+        method: 'PATCH', headers: h, body: JSON.stringify({ status: 'paused' }),
+      })).status, 200);
+      assert.equal((await fetch(`${mkt}/affiliates/members/${affMem.id}`, { method: 'DELETE', headers: h })).status, 200);
+      assert.equal((await fetch(`${mkt}/affiliates/settings`, {
+        method: 'PUT', headers: h, body: JSON.stringify({ cookieWindowDays: 90 }),
+      })).status, 200);
+      assert.equal((await fetch(`${mkt}/affiliates/campaigns/${affCamp.id}`, { method: 'DELETE', headers: h })).status, 200);
+
+      // Ads & Prospecting CRUD
+      const ad = ((await (await fetch(`${mkt}/ads`, {
+        method: 'POST', headers: h, body: JSON.stringify({ platform: 'google', name: 'Search QA' }),
+      })).json()) as { campaign: { id: string } }).campaign;
+      assert.equal((await fetch(`${mkt}/ads/${ad.id}`, {
+        method: 'PATCH', headers: h, body: JSON.stringify({ status: 'paused' }),
+      })).status, 200);
+      assert.equal((await fetch(`${mkt}/ads/${ad.id}`, { method: 'DELETE', headers: h })).status, 200);
+
+      const prosp = ((await (await fetch(`${mkt}/prospecting`, {
+        method: 'POST', headers: h, body: JSON.stringify({ businessName: 'Clinic QA', website: 'https://clinic.test', city: 'SP' }),
+      })).json()) as { audit: { id: string } }).audit;
+      assert.equal((await fetch(`${mkt}/prospecting/${prosp.id}`, {
+        method: 'PATCH', headers: h, body: JSON.stringify({ city: 'RJ' }),
+      })).status, 200);
+      assert.equal((await fetch(`${mkt}/prospecting/${prosp.id}`, { method: 'DELETE', headers: h })).status, 200);
+
+      // Sites: Bridge status, Template clone, Site/Step/Blog/Capture/QR/Domain/Redirect CRUD
+      const bridgeRes = await fetch(`${sites}/bridge-status`, { headers: h });
+      assert.equal(bridgeRes.status, 200);
+      const bridgeJson = (await bridgeRes.json()) as { connected: boolean };
+      assert.equal(bridgeJson.connected, true);
+
+      const cloneRes = await fetch(`${sites}/templates/clone`, {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({ templateId: 'tpl_clinic_funnel', name: 'Cloned Dental Funnel', kind: 'funnel' }),
+      });
+      assert.equal(cloneRes.status, 201);
+      const cloneJson = (await cloneRes.json()) as {
+        asset?: { id: string; steps?: Array<{ id: string }> };
+        remoteSynced: boolean;
+      };
+      assert(cloneJson.asset?.id);
+      assert.equal(cloneJson.remoteSynced, true);
+
+      const stepAdd = await fetch(`${sites}/list/${cloneJson.asset!.id}/steps`, {
+        method: 'POST', headers: h, body: JSON.stringify({ name: 'Booking', path: '/booking', kind: 'optin' }),
+      });
+      assert.equal(stepAdd.status, 201);
+      const stepId = ((await stepAdd.json()) as { site: { steps: Array<{ id: string }> } }).site.steps.slice(-1)[0].id;
+      assert.equal((await fetch(`${sites}/list/${cloneJson.asset!.id}/steps/${stepId}`, {
+        method: 'PATCH', headers: h, body: JSON.stringify({ name: 'Booking V2' }),
+      })).status, 200);
+      assert.equal((await fetch(`${sites}/list/${cloneJson.asset!.id}/steps/${stepId}`, {
+        method: 'DELETE', headers: h,
+      })).status, 200);
+      assert.equal((await fetch(`${sites}/list/${cloneJson.asset!.id}`, { method: 'DELETE', headers: h })).status, 200);
+
+      const blog = ((await (await fetch(`${sites}/blogs`, {
+        method: 'POST', headers: h, body: JSON.stringify({ title: 'SEO Guide' }),
+      })).json()) as { post: { id: string } }).post;
+      assert.equal((await fetch(`${sites}/blogs/${blog.id}`, {
+        method: 'PATCH', headers: h, body: JSON.stringify({ status: 'published' }),
+      })).status, 200);
+      assert.equal((await fetch(`${sites}/blogs/${blog.id}`, { method: 'DELETE', headers: h })).status, 200);
+
+      const cap = ((await (await fetch(`${sites}/captures/form`, {
+        method: 'POST', headers: h, body: JSON.stringify({ name: 'Lead Form QA' }),
+      })).json()) as { asset: { id: string } }).asset;
+      assert.equal((await fetch(`${sites}/captures/form/${cap.id}`, {
+        method: 'PATCH', headers: h, body: JSON.stringify({ name: 'Lead Form QA v2', status: 'active' }),
+      })).status, 200);
+      assert.equal((await fetch(`${sites}/captures/form/${cap.id}`, { method: 'DELETE', headers: h })).status, 200);
+
+      const qr = ((await (await fetch(`${sites}/qr-codes`, {
+        method: 'POST', headers: h, body: JSON.stringify({ name: 'QR QA', targetUrl: 'https://example.com/qr1' }),
+      })).json()) as { qrCode: { id: string } }).qrCode;
+      assert.equal((await fetch(`${sites}/qr-codes/${qr.id}`, {
+        method: 'PATCH', headers: h, body: JSON.stringify({ targetUrl: 'javascript:bad()' }),
+      })).status, 400);
+      assert.equal((await fetch(`${sites}/qr-codes/${qr.id}`, {
+        method: 'PATCH', headers: h, body: JSON.stringify({ name: 'QR QA v2' }),
+      })).status, 200);
+      assert.equal((await fetch(`${sites}/qr-codes/${qr.id}`, { method: 'DELETE', headers: h })).status, 200);
+
+      const dom = ((await (await fetch(`${sites}/settings/domains`, {
+        method: 'POST', headers: h, body: JSON.stringify({ hostname: 'qa06.example.com' }),
+      })).json()) as { domain: { id: string } }).domain;
+      assert.equal((await fetch(`${sites}/settings/domains/${dom.id}`, {
+        method: 'PATCH', headers: h, body: JSON.stringify({ hostname: 'qa06-v2.example.com' }),
+      })).status, 200);
+      assert.equal((await fetch(`${sites}/settings/domains/${dom.id}`, { method: 'DELETE', headers: h })).status, 200);
+
+      const red = ((await (await fetch(`${sites}/settings/redirects`, {
+        method: 'POST', headers: h, body: JSON.stringify({ sourcePath: '/a', targetUrl: '/b', statusCode: 301 }),
+      })).json()) as { redirect: { id: string } }).redirect;
+      assert.equal((await fetch(`${sites}/settings/redirects/${red.id}`, {
+        method: 'PATCH', headers: h, body: JSON.stringify({ targetUrl: '/c', statusCode: 302 }),
+      })).status, 200);
+      assert.equal((await fetch(`${sites}/settings/redirects/${red.id}`, { method: 'DELETE', headers: h })).status, 200);
+    } finally {
+      server.close();
+    }
+  });
+
+  it('QA-06: HMAC-SHA256 webhook end-to-end creates Contact, Opportunity, Workflow log, and Site submission', async () => {
+    const { server, baseUrl } = await startTestApp();
+    try {
+      const agency = crmStore.createAgency({ name: 'WH Agency', ownerUserId: 'usr_wh' });
+      const loc = crmStore.createLocation({
+        agencyId: agency.id,
+        ownerUserId: 'usr_wh',
+        friendlyName: 'WH Loc',
+      });
+
+      // Publish a workflow triggered by Turbo-Static form submission
+      const wf = crmS08Store.createWorkflow(loc.id, {
+        name: 'Turbo Form Welcome',
+        status: 'published',
+        triggers: [
+          {
+            id: 'trig_ts_form_qa06',
+            type: 'ts_form_submitted',
+            category: 'turbo_static',
+            label: 'Form Submitted',
+            enabled: true,
+            filters: [],
+          },
+        ],
+        nodes: [
+          {
+            id: 'node_tag_qa06',
+            type: 'add_contact_tag',
+            label: 'Add Turbo Tag',
+            category: 'contact',
+            enabled: true,
+            config: { tag: 'turbo-lead' },
+          },
+        ],
+      });
+
+      const ts = String(Math.floor(Date.now() / 1000));
+      const payload = JSON.stringify({
+        event_id: 'evt_qa06_e2e_001',
+        event_type: 'form.submitted',
+        site_id: 'site_qa06',
+        location_id: loc.id,
+        data: {
+          name: 'Maria Webhook',
+          email: 'maria.webhook@example.com',
+          phone: '+5511999990000',
+          amount_cents: 15000,
+        },
+      });
+
+      // 1) Invalid signature rejected (401)
+      const badRes = await fetch(`${baseUrl}/api/v1/webhooks/turbo-static`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Turbo-Event-Id': 'evt_qa06_e2e_001',
+          'X-Turbo-Event-Type': 'form.submitted',
+          'X-Turbo-Location-Id': loc.id,
+          'X-Turbo-Timestamp': ts,
+          'X-Turbo-Signature': 'sha256=invalid',
+        },
+        body: payload,
+      });
+      assert.equal(badRes.status, 401);
+
+      // 2) Valid HMAC-SHA256 accepted (200)
+      const sig = signTurboStaticWebhookPayload(TEST_WEBHOOK_SECRET, ts, payload);
+      const okRes = await fetch(`${baseUrl}/api/v1/webhooks/turbo-static`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Turbo-Event-Id': 'evt_qa06_e2e_001',
+          'X-Turbo-Event-Type': 'form.submitted',
+          'X-Turbo-Location-Id': loc.id,
+          'X-Turbo-Timestamp': ts,
+          'X-Turbo-Signature': sig,
+        },
+        body: payload,
+      });
+      assert.equal(okRes.status, 200);
+      const okJson = (await okRes.json()) as { received: boolean; duplicate: boolean };
+      assert.equal(okJson.received, true);
+      assert.equal(okJson.duplicate, false);
+
+      // Verify Contact auto-created
+      const contacts = crmS04Store.listContacts(loc.id, { search: 'maria.webhook@example.com' });
+      assert(contacts.items.some((c) => c.email === 'maria.webhook@example.com'));
+
+      // Verify Opportunity auto-created
+      const opps = crmS05Store.listOpportunities(loc.id);
+      assert(opps.some((o) => o.title.includes('Maria Webhook') && o.valueCents === 15000));
+
+      // Verify Workflow enrollment/log triggered
+      const logs = crmS08Store.listLogs(loc.id, wf.id);
+      assert(logs.length >= 1);
+
+      // Verify Site capture submission ingested
+      const captures = crmS10Store.listCaptureAssets(loc.id, 'form');
+      assert(captures.submissions.some((s) => s.contactEmail === 'maria.webhook@example.com'));
+
+      // 3) Duplicate event_id is idempotent
+      const dupRes = await fetch(`${baseUrl}/api/v1/webhooks/turbo-static`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Turbo-Event-Id': 'evt_qa06_e2e_001',
+          'X-Turbo-Event-Type': 'form.submitted',
+          'X-Turbo-Location-Id': loc.id,
+          'X-Turbo-Timestamp': ts,
+          'X-Turbo-Signature': sig,
+        },
+        body: payload,
+      });
+      assert.equal(dupRes.status, 200);
+      assert.equal(((await dupRes.json()) as { duplicate: boolean }).duplicate, true);
+
+      // 4) Replay timestamp+signature with different event_id returns 409
+      const replayRes = await fetch(`${baseUrl}/api/v1/webhooks/turbo-static`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Turbo-Event-Id': 'evt_qa06_replay_diff',
+          'X-Turbo-Event-Type': 'form.submitted',
+          'X-Turbo-Location-Id': loc.id,
+          'X-Turbo-Timestamp': ts,
+          'X-Turbo-Signature': sig,
+        },
+        body: payload,
+      });
+      assert.equal(replayRes.status, 409);
     } finally {
       server.close();
     }

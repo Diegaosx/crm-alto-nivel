@@ -11,6 +11,8 @@ import {
 } from '@kore-base/shared';
 import { env } from '../config/env';
 import { crmStore } from '../db/crm-store';
+import { crmS04Store } from '../db/crm-s04-store';
+import { crmS05Store } from '../db/crm-s05-store';
 import { crmS06Store } from '../db/crm-s06-store';
 import { crmS07Store } from '../db/crm-s07-store';
 import { crmS08Store } from '../db/crm-s08-store';
@@ -202,6 +204,78 @@ export function createTurboStaticWebhookRouter(options: { secret?: string } = {}
     }
 
     if (locationId) {
+      // Auto-create/match Contact and Opportunity on lead/capture/checkout/chat events
+      const contactEvents = new Set([
+        'form.submitted',
+        'survey.submitted',
+        'quiz.submitted',
+        'webinar.registered',
+        'chat.thread_message',
+        'checkout.step1_captured',
+        'checkout.order_requested',
+      ]);
+      const opportunityEvents = new Set([
+        'form.submitted',
+        'survey.submitted',
+        'quiz.submitted',
+        'checkout.step1_captured',
+        'checkout.order_requested',
+      ]);
+      if (contactEvents.has(eventTypeRaw)) {
+        const email = String(
+          payloadData.email || payloadData.contactEmail || payloadData.customer_email || ''
+        ).trim();
+        const phone = String(payloadData.phone || payloadData.contactPhone || '').trim();
+        const fullName = String(
+          payloadData.name ||
+            payloadData.contactName ||
+            payloadData.customer_name ||
+            payloadData.first_name ||
+            'Turbo Lead'
+        ).trim();
+        let contactId: string | null = null;
+        if (email) {
+          const existingList = crmS04Store.listContacts(locationId, { search: email, pageSize: 5 });
+          const matched = existingList.items.find(
+            (c) => c.email.toLowerCase() === email.toLowerCase()
+          );
+          if (matched) {
+            contactId = matched.id;
+          }
+        }
+        if (!contactId && (email || phone || fullName)) {
+          const created = crmS04Store.createContact(
+            locationId,
+            {
+              name: fullName,
+              email,
+              phone,
+              source: `turbo-static:${eventTypeRaw}`,
+              tags: ['turbo-static', eventTypeRaw.split('.')[0]],
+            },
+            'turbo-static-webhook'
+          );
+          contactId = created.id;
+        }
+        if (opportunityEvents.has(eventTypeRaw)) {
+          const rawAmount = Number(
+            payloadData.amount_cents ?? payloadData.amountCents ?? payloadData.total_cents ?? 0
+          );
+          crmS05Store.createOpportunity(
+            locationId,
+            {
+              title: `${fullName} — ${eventTypeRaw}`,
+              contactId,
+              contactName: fullName,
+              source: `turbo-static:${eventTypeRaw}`,
+              valueCents: Number.isFinite(rawAmount) && rawAmount > 0 ? Math.round(rawAmount) : 0,
+              tags: ['turbo-static', eventTypeRaw.split('.')[0]],
+            },
+            'turbo-static-webhook'
+          );
+        }
+      }
+
       crmS08Store.ingestTurboStaticTriggerEvent(locationId, eventTypeRaw, payloadData);
       crmS10Store.ingestTurboStaticSiteEvent(locationId, eventTypeRaw, payloadData);
     }

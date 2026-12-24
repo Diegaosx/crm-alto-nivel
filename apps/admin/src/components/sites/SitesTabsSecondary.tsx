@@ -17,12 +17,15 @@ import {
 } from '@kore-base/shared';
 import {
   BarChart3,
+  Check,
   CheckCircle2,
   Copy,
   Download,
   ExternalLink,
   Globe,
+  LayoutTemplate,
   MessageSquare,
+  Pencil,
   Plus,
   QrCode,
   ShieldCheck,
@@ -81,25 +84,19 @@ export const SitesAnalyticsTab: React.FC<{
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2 text-xs font-bold text-slate-800">
           <BarChart3 className="w-4 h-4 text-blue-600" />
-          <span>
-            {L(
-              'Desempenho por Site',
-              'Rendimiento por Sitio',
-              'Site Performance Breakdown'
-            )}
-          </span>
+          <span>{L('Desempenho por Site', 'Rendimiento por Sitio', 'Site Performance Breakdown')}</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead className="bg-slate-50 text-slate-500 uppercase text-[10px]">
               <tr>
-                <th className="px-4 py-2.5">{locale === 'pt-BR' ? 'Nome' : locale === 'es' ? 'Nombre' : 'Name'}</th>
-                <th className="px-4 py-2.5">{locale === 'pt-BR' ? 'Tipo' : locale === 'es' ? 'Tipo' : 'Type'}</th>
-                <th className="px-4 py-2.5">{locale === 'pt-BR' ? 'Domínio' : locale === 'es' ? 'Dominio' : 'Domain'}</th>
-                <th className="px-4 py-2.5">{locale === 'pt-BR' ? 'Visitas' : locale === 'es' ? 'Vistas' : 'Views'}</th>
+                <th className="px-4 py-2.5">{L('Nome', 'Nombre', 'Name')}</th>
+                <th className="px-4 py-2.5">{L('Tipo', 'Tipo', 'Type')}</th>
+                <th className="px-4 py-2.5">{L('Domínio', 'Dominio', 'Domain')}</th>
+                <th className="px-4 py-2.5">{L('Visitas', 'Vistas', 'Views')}</th>
                 <th className="px-4 py-2.5">Opt-Ins</th>
-                <th className="px-4 py-2.5">{locale === 'pt-BR' ? 'Vendas' : locale === 'es' ? 'Ventas' : 'Sales'}</th>
-                <th className="px-4 py-2.5">{locale === 'pt-BR' ? 'Receita' : locale === 'es' ? 'Ingresos' : 'Revenue'}</th>
+                <th className="px-4 py-2.5">{L('Vendas', 'Ventas', 'Sales')}</th>
+                <th className="px-4 py-2.5">{L('Receita', 'Ingresos', 'Revenue')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -126,10 +123,16 @@ export const SitesAnalyticsTab: React.FC<{
 
 export const SitesBlogsTab: React.FC<
   CommonProps & { posts: CrmBlogPost[]; onRefresh: () => void }
-> = ({ apiBase, headers, posts, onRefresh, showToast }) => {
+> = ({ apiBase, headers, locale, posts, onRefresh, showToast }) => {
+  const t = useMemo(() => getCrmS10Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Growth');
   const [excerpt, setExcerpt] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState({ title: '', category: '', excerpt: '', status: 'draft' });
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   return (
     <div className="space-y-4">
@@ -145,10 +148,10 @@ export const SitesBlogsTab: React.FC<
           if (res.ok) {
             setTitle('');
             setExcerpt('');
-            showToast('ok', 'Blog post draft created');
+            showToast('ok', L('Rascunho de post criado', 'Borrador de entrada creado', 'Blog post draft created'));
             onRefresh();
           } else {
-            showToast('error', 'Failed to create blog post');
+            showToast('error', L('Falha ao criar post', 'Error al crear entrada', 'Failed to create blog post'));
           }
         }}
         className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-2"
@@ -157,21 +160,21 @@ export const SitesBlogsTab: React.FC<
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Blog post title"
+          placeholder={L('Título do artigo', 'Título del artículo', 'Blog post title')}
           className="flex-1 min-w-[200px] px-3 py-2 rounded-lg border border-slate-200 text-xs"
         />
         <input
           type="text"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          placeholder="Category"
+          placeholder={L('Categoria', 'Categoría', 'Category')}
           className="w-32 px-3 py-2 rounded-lg border border-slate-200 text-xs"
         />
         <input
           type="text"
           value={excerpt}
           onChange={(e) => setExcerpt(e.target.value)}
-          placeholder="Short excerpt"
+          placeholder={L('Resumo curto', 'Resumen corto', 'Short excerpt')}
           className="flex-1 min-w-[200px] px-3 py-2 rounded-lg border border-slate-200 text-xs"
         />
         <button
@@ -179,30 +182,154 @@ export const SitesBlogsTab: React.FC<
           className="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
-          New Post
+          {L('Novo Post', 'Nueva Entrada', 'New Post')}
         </button>
       </form>
       <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
-        {posts.map((p) => (
-          <div key={p.id} className="p-4 flex items-start justify-between gap-3 text-xs">
-            <div>
-              <div className="font-bold text-slate-900">{p.title}</div>
-              <div className="text-slate-500 mt-0.5">
-                /{p.slug} | {p.category} | {p.author}
-              </div>
-              {p.excerpt && <p className="text-slate-600 mt-1">{p.excerpt}</p>}
+        {posts.map((p) => {
+          const isEditing = editingId === p.id;
+          const isConfirmDelete = confirmDeleteId === p.id;
+          return (
+            <div key={p.id} className="p-4 text-xs">
+              {isEditing ? (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      type="text"
+                      value={editDraft.title}
+                      onChange={(e) => setEditDraft({ ...editDraft, title: e.target.value })}
+                      className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded border border-slate-200"
+                    />
+                    <input
+                      type="text"
+                      value={editDraft.category}
+                      onChange={(e) => setEditDraft({ ...editDraft, category: e.target.value })}
+                      className="w-32 px-2.5 py-1.5 rounded border border-slate-200"
+                    />
+                    <select
+                      value={editDraft.status}
+                      onChange={(e) => setEditDraft({ ...editDraft, status: e.target.value })}
+                      className="px-2.5 py-1.5 rounded border border-slate-200 bg-white"
+                    >
+                      <option value="draft">{L('Rascunho', 'Borrador', 'Draft')}</option>
+                      <option value="published">{L('Publicado', 'Publicado', 'Published')}</option>
+                    </select>
+                  </div>
+                  <input
+                    type="text"
+                    value={editDraft.excerpt}
+                    onChange={(e) => setEditDraft({ ...editDraft, excerpt: e.target.value })}
+                    className="w-full px-2.5 py-1.5 rounded border border-slate-200"
+                  />
+                  <div className="flex justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setEditingId(null)}
+                      className="px-2.5 py-1 rounded border border-slate-200 cursor-pointer"
+                    >
+                      {L('Cancelar', 'Cancelar', 'Cancel')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await apiFetch(`${apiBase}/blogs/${p.id}`, {
+                          method: 'PATCH',
+                          headers,
+                          body: JSON.stringify(editDraft),
+                        });
+                        if (res.ok) {
+                          setEditingId(null);
+                          showToast('ok', L('Post atualizado', 'Entrada actualizada', 'Post updated'));
+                          onRefresh();
+                        } else {
+                          showToast('error', L('Falha ao atualizar post', 'Error al actualizar entrada', 'Failed to update post'));
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded bg-blue-600 text-white font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      {t.common.save}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="font-bold text-slate-900">{p.title}</div>
+                    <div className="text-slate-500 mt-0.5">
+                      /{p.slug} | {p.category} | {p.author}
+                    </div>
+                    {p.excerpt && <p className="text-slate-600 mt-1">{p.excerpt}</p>}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                        p.status === 'published'
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'bg-amber-50 text-amber-700'
+                      }`}
+                    >
+                      {p.status}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingId(p.id);
+                        setEditDraft({
+                          title: p.title,
+                          category: p.category,
+                          excerpt: p.excerpt || '',
+                          status: p.status,
+                        });
+                      }}
+                      className="p-1 text-slate-500 hover:text-blue-600 cursor-pointer"
+                      aria-label={L('Editar', 'Editar', 'Edit')}
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    {isConfirmDelete ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await apiFetch(`${apiBase}/blogs/${p.id}`, {
+                              method: 'DELETE',
+                              headers,
+                            });
+                            if (res.ok) {
+                              setConfirmDeleteId(null);
+                              showToast('ok', L('Post excluído', 'Entrada eliminada', 'Post deleted'));
+                              onRefresh();
+                            }
+                          }}
+                          className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer"
+                        >
+                          {L('Confirmar', 'Confirmar', 'Confirm')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-1.5 py-0.5 rounded border border-slate-200 text-[10px] cursor-pointer"
+                        >
+                          {L('Não', 'No', 'No')}
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(p.id)}
+                        className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                        aria-label={t.common.delete}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
-            <span
-              className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                p.status === 'published'
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-amber-50 text-amber-700'
-              }`}
-            >
-              {p.status}
-            </span>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -259,9 +386,9 @@ export const SitesClientPortalTab: React.FC<
         if (res.ok) {
           const data = (await res.json()) as { config: CrmClientPortalConfig };
           onUpdated(data.config);
-          showToast('ok', 'Client portal settings saved');
+          showToast('ok', L('Portal do cliente salvo', 'Portal del cliente guardado', 'Client portal settings saved'));
         } else {
-          showToast('error', 'Failed to update client portal');
+          showToast('error', L('Falha ao atualizar portal', 'Error al actualizar portal', 'Failed to update client portal'));
         }
       }}
       className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 text-xs"
@@ -286,7 +413,7 @@ export const SitesClientPortalTab: React.FC<
           />
         </label>
         <label className="space-y-1">
-          <span className="font-semibold text-slate-700">Primary Color</span>
+          <span className="font-semibold text-slate-700">{L('Cor Principal', 'Color Principal', 'Primary Color')}</span>
           <div className="flex gap-2">
             <input
               type="color"
@@ -347,12 +474,23 @@ export const SitesCapturesTab: React.FC<
     submissions: CrmCaptureSubmission[];
     onRefresh: () => void;
     onOpenBuilder: (turboSiteId: string, view: string) => void;
+    onOpenTemplates?: () => void;
   }
-> = ({ apiBase, headers, locale, kind, assets, submissions, onRefresh, onOpenBuilder, showToast }) => {
+> = ({ apiBase, headers, locale, kind, assets, submissions, onRefresh, onOpenBuilder, onOpenTemplates, showToast }) => {
   const t = useMemo(() => getCrmS10Translations(locale), [locale]);
   const L = (pt: string, es: string, en: string) =>
     locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [name, setName] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState({ name: '', status: 'active' });
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const kindLabel =
+    kind === 'form'
+      ? L('formulário', 'formulario', 'form')
+      : kind === 'survey'
+        ? L('pesquisa', 'encuesta', 'survey')
+        : L('quiz', 'cuestionario', 'quiz');
 
   return (
     <div className="space-y-4">
@@ -367,66 +505,181 @@ export const SitesCapturesTab: React.FC<
           });
           if (res.ok) {
             setName('');
-            showToast('ok', `Created ${kind}`);
+            showToast('ok', L(`Criado: ${kindLabel}`, `Creado: ${kindLabel}`, `Created ${kind}`));
             onRefresh();
           } else {
-            showToast('error', `Failed to create ${kind}`);
+            showToast('error', L(`Falha ao criar ${kindLabel}`, `Error al crear ${kindLabel}`, `Failed to create ${kind}`));
           }
         }}
-        className="bg-white border border-slate-200 rounded-xl p-4 flex gap-2"
+        className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-2"
       >
         <input
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={`New ${kind} name`}
-          className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-xs"
+          placeholder={L(`Nome: ${kindLabel}`, `Nombre: ${kindLabel}`, `New ${kind} name`)}
+          className="flex-1 min-w-[200px] px-3 py-2 rounded-lg border border-slate-200 text-xs"
         />
+        {onOpenTemplates && (
+          <button
+            type="button"
+            onClick={onOpenTemplates}
+            className="px-3.5 py-2 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-blue-100"
+          >
+            <LayoutTemplate className="w-3.5 h-3.5" />
+            {L('Usar Template', 'Usar Plantilla', 'Use Template')}
+          </button>
+        )}
         <button
           type="submit"
           className="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer"
         >
-          Create {kind}
+          {L(`Criar ${kindLabel}`, `Crear ${kindLabel}`, `Create ${kind}`)}
         </button>
       </form>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {assets.map((asset) => (
-          <div key={asset.id} className="bg-white border border-slate-200 rounded-xl p-4 text-xs space-y-2">
-            <div className="flex items-start justify-between gap-2">
-              <div className="font-bold text-slate-900">{asset.name}</div>
-              <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold uppercase">
-                {asset.status}
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-2 text-slate-600">
-              <div>Views: <span className="font-semibold text-slate-900">{asset.views}</span></div>
-              <div>Subs: <span className="font-semibold text-slate-900">{asset.submissionsCount}</span></div>
-              {kind === 'survey' && (
-                <div>Disqualified: <span className="font-semibold text-rose-600">{asset.disqualifiedCount}</span></div>
+        {assets.map((asset) => {
+          const isEditing = editingId === asset.id;
+          const isConfirmDelete = confirmDeleteId === asset.id;
+          return (
+            <div key={asset.id} className="bg-white border border-slate-200 rounded-xl p-4 text-xs space-y-2">
+              {isEditing ? (
+                <div className="space-y-2">
+                  <input
+                    type="text"
+                    value={editDraft.name}
+                    onChange={(e) => setEditDraft({ ...editDraft, name: e.target.value })}
+                    className="w-full px-2.5 py-1.5 rounded border border-slate-200"
+                  />
+                  <select
+                    value={editDraft.status}
+                    onChange={(e) => setEditDraft({ ...editDraft, status: e.target.value })}
+                    className="w-full px-2.5 py-1.5 rounded border border-slate-200 bg-white"
+                  >
+                    <option value="active">{L('Ativo', 'Activo', 'Active')}</option>
+                    <option value="draft">{L('Rascunho', 'Borrador', 'Draft')}</option>
+                    <option value="archived">{L('Arquivado', 'Archivado', 'Archived')}</option>
+                  </select>
+                  <div className="flex justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setEditingId(null)}
+                      className="px-2.5 py-1 rounded border border-slate-200 cursor-pointer"
+                    >
+                      {L('Cancelar', 'Cancelar', 'Cancel')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await apiFetch(`${apiBase}/captures/${kind}/${asset.id}`, {
+                          method: 'PATCH',
+                          headers,
+                          body: JSON.stringify(editDraft),
+                        });
+                        if (res.ok) {
+                          setEditingId(null);
+                          showToast('ok', L('Atualizado', 'Actualizado', 'Updated'));
+                          onRefresh();
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded bg-blue-600 text-white font-semibold cursor-pointer"
+                    >
+                      {t.common.save}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="font-bold text-slate-900">{asset.name}</div>
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold uppercase">
+                      {asset.status}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-slate-600">
+                    <div>{L('Visitas', 'Vistas', 'Views')}: <span className="font-semibold text-slate-900">{asset.views}</span></div>
+                    <div>{L('Envios', 'Envíos', 'Subs')}: <span className="font-semibold text-slate-900">{asset.submissionsCount}</span></div>
+                    {kind === 'survey' && (
+                      <div>{L('Desqualif.', 'Descalif.', 'Disqualified')}: <span className="font-semibold text-rose-600">{asset.disqualifiedCount}</span></div>
+                    )}
+                    {kind === 'quiz' && (
+                      <div>{L('Média', 'Promedio', 'Avg Score')}: <span className="font-semibold text-blue-600">{asset.avgScore ?? 0}</span></div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onOpenBuilder(asset.turboSiteId, `${kind}-builder`)}
+                      className="flex-1 py-1.5 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 font-semibold flex items-center justify-center gap-1 cursor-pointer hover:bg-blue-100"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      {t.sites.openBuilder}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingId(asset.id);
+                        setEditDraft({ name: asset.name, status: asset.status });
+                      }}
+                      className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                      aria-label={L('Editar', 'Editar', 'Edit')}
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    {isConfirmDelete ? (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await apiFetch(`${apiBase}/captures/${kind}/${asset.id}`, {
+                              method: 'DELETE',
+                              headers,
+                            });
+                            if (res.ok) {
+                              setConfirmDeleteId(null);
+                              showToast('ok', L('Excluído', 'Eliminado', 'Deleted'));
+                              onRefresh();
+                            }
+                          }}
+                          className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer"
+                        >
+                          {L('Confirmar', 'Confirmar', 'Confirm')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-1.5 py-1 rounded border border-slate-200 text-[10px] cursor-pointer"
+                        >
+                          {L('Não', 'No', 'No')}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(asset.id)}
+                        className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 cursor-pointer"
+                        aria-label={t.common.delete}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </>
               )}
-              {kind === 'quiz' && (
-                <div>Avg Score: <span className="font-semibold text-blue-600">{asset.avgScore ?? 0}</span></div>
-              )}
             </div>
-            <button
-              type="button"
-              onClick={() => onOpenBuilder(asset.turboSiteId, `${kind}-builder`)}
-              className="w-full py-1.5 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 font-semibold flex items-center justify-center gap-1 cursor-pointer hover:bg-blue-100"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              {t.sites.openBuilder}
-            </button>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-100 text-xs font-bold text-slate-800">
-          Recent Submissions ({submissions.length})
+          {L('Envios Recentes', 'Envíos Recientes', 'Recent Submissions')} ({submissions.length})
         </div>
         {submissions.length === 0 ? (
-          <div className="p-6 text-center text-xs text-slate-500">No submissions recorded yet.</div>
+          <div className="p-6 text-center text-xs text-slate-500">
+            {L('Nenhum envio registrado ainda.', 'Aún no hay envíos registrados.', 'No submissions recorded yet.')}
+          </div>
         ) : (
           <div className="divide-y divide-slate-100 text-xs">
             {submissions.map((sub) => (
@@ -488,16 +741,16 @@ export const SitesChatWidgetTab: React.FC<
           if (res.ok) {
             const data = (await res.json()) as { widget: CrmChatWidgetConfig };
             onUpdated(data.widget);
-            showToast('ok', 'Chat widget updated');
+            showToast('ok', L('Widget de chat atualizado', 'Widget de chat actualizado', 'Chat widget updated'));
           } else {
-            showToast('error', 'Failed to update chat widget');
+            showToast('error', L('Falha ao atualizar widget', 'Error al actualizar widget', 'Failed to update chat widget'));
           }
         }}
         className="bg-white border border-slate-200 rounded-xl p-5 space-y-4"
       >
         <div className="flex items-center gap-2 font-bold text-slate-900">
           <MessageSquare className="w-4 h-4 text-blue-600" />
-          <span>Widget Mode (5 Modes)</span>
+          <span>{L('Modo do Widget (5 Modos)', 'Modo del Widget (5 Modos)', 'Widget Mode (5 Modes)')}</span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {CHAT_WIDGET_MODES.map((m: ChatWidgetMode) => (
@@ -554,12 +807,8 @@ export const SitesChatWidgetTab: React.FC<
               }
               className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
             >
-              <option value="bottom_right">
-                {L('Inferior Direito', 'Inferior Derecho', 'Bottom Right')}
-              </option>
-              <option value="bottom_left">
-                {L('Inferior Esquerdo', 'Inferior Izquierdo', 'Bottom Left')}
-              </option>
+              <option value="bottom_right">{L('Inferior Direito', 'Inferior Derecho', 'Bottom Right')}</option>
+              <option value="bottom_left">{L('Inferior Esquerdo', 'Inferior Izquierdo', 'Bottom Left')}</option>
             </select>
           </label>
         </div>
@@ -595,7 +844,7 @@ export const SitesChatWidgetTab: React.FC<
             className="px-2.5 py-1 rounded border border-slate-200 flex items-center gap-1 cursor-pointer hover:bg-slate-50"
           >
             <Copy className="w-3.5 h-3.5" />
-            Copy
+            {L('Copiar', 'Copiar', 'Copy')}
           </button>
         </div>
         <pre className="p-3 rounded-lg bg-slate-950 text-emerald-300 text-[11px] overflow-x-auto whitespace-pre-wrap">
@@ -625,11 +874,14 @@ export const SitesQrCodesTab: React.FC<
   const [fgColor, setFgColor] = useState('#0f172a');
   const [csvText, setCsvText] = useState('');
   const [showImport, setShowImport] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState({ name: '', targetUrl: '', fgColor: '#0f172a' });
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const handleExportCsv = async () => {
     const res = await apiFetch(`${apiBase}/qr-codes/export.csv`, { headers });
     if (!res.ok) {
-      showToast('error', 'Failed to export CSV');
+      showToast('error', L('Falha ao exportar CSV', 'Error al exportar CSV', 'Failed to export CSV'));
       return;
     }
     const blob = await res.blob();
@@ -657,12 +909,12 @@ export const SitesQrCodesTab: React.FC<
     });
     if (res.ok) {
       const data = (await res.json()) as { created: QrCodeWithSvg[]; skipped: number };
-      showToast('ok', `Imported ${data.created.length}, skipped ${data.skipped}`);
+      showToast('ok', `Importados: ${data.created.length}, ignorados: ${data.skipped}`);
       setCsvText('');
       setShowImport(false);
       onRefresh();
     } else {
-      showToast('error', 'Bulk import failed');
+      showToast('error', L('Falha na importação em massa', 'Error en la importación masiva', 'Bulk import failed'));
     }
   };
 
@@ -679,12 +931,12 @@ export const SitesQrCodesTab: React.FC<
               body: JSON.stringify({ name: name.trim(), targetUrl: targetUrl.trim(), fgColor }),
             });
             if (!res.ok) {
-              showToast('error', 'Invalid target URL (http/https required)');
+              showToast('error', L('URL inválida (use http/https)', 'URL inválida (use http/https)', 'Invalid target URL (http/https required)'));
               return;
             }
             setName('');
             setTargetUrl('');
-            showToast('ok', 'QR code created');
+            showToast('ok', L('QR code criado', 'Código QR creado', 'QR code created'));
             onRefresh();
           }}
           className="flex flex-wrap gap-2 items-center"
@@ -693,7 +945,7 @@ export const SitesQrCodesTab: React.FC<
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="QR name"
+            placeholder={L('Nome do QR', 'Nombre del QR', 'QR name')}
             className="px-3 py-2 rounded-lg border border-slate-200"
           />
           <input
@@ -713,7 +965,7 @@ export const SitesQrCodesTab: React.FC<
             type="submit"
             className="px-4 py-2 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
           >
-            Create QR
+            {L('Criar QR', 'Crear QR', 'Create QR')}
           </button>
           <button
             type="button"
@@ -747,33 +999,147 @@ export const SitesQrCodesTab: React.FC<
               onClick={() => void handleBulkImport()}
               className="px-4 py-1.5 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer"
             >
-              Run Bulk Import
+              {L('Executar Importação', 'Ejecutar Importación', 'Run Bulk Import')}
             </button>
           </div>
         )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {qrCodes.map((qr) => (
-          <div key={qr.id} className="bg-white border border-slate-200 rounded-xl p-4 flex gap-3 items-start">
-            <img
-              src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(qr.svg)}`}
-              alt={qr.name}
-              className="w-20 h-20 rounded border border-slate-200 bg-white shrink-0"
-            />
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="font-bold text-slate-900 flex items-center gap-1 truncate">
-                <QrCode className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                <span className="truncate">{qr.name}</span>
-              </div>
-              <div className="text-[11px] font-mono text-slate-500 truncate">/api/public/q/{qr.shortCode}</div>
-              <div className="text-[11px] text-slate-500 truncate">{qr.targetUrl}</div>
-              <div className="text-[11px] font-semibold text-slate-700">
-                Scans: {qr.scansTotal} (Unique: {qr.scansUnique})
-              </div>
+        {qrCodes.map((qr) => {
+          const isEditing = editingId === qr.id;
+          const isConfirmDelete = confirmDeleteId === qr.id;
+          return (
+            <div key={qr.id} className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
+              {isEditing ? (
+                <div className="space-y-2">
+                  <input
+                    type="text"
+                    value={editDraft.name}
+                    onChange={(e) => setEditDraft({ ...editDraft, name: e.target.value })}
+                    className="w-full px-2.5 py-1.5 rounded border border-slate-200"
+                  />
+                  <input
+                    type="text"
+                    value={editDraft.targetUrl}
+                    onChange={(e) => setEditDraft({ ...editDraft, targetUrl: e.target.value })}
+                    className="w-full px-2.5 py-1.5 rounded border border-slate-200 font-mono"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <input
+                      type="color"
+                      value={editDraft.fgColor}
+                      onChange={(e) => setEditDraft({ ...editDraft, fgColor: e.target.value })}
+                      className="h-7 w-10 rounded border border-slate-200"
+                    />
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(null)}
+                        className="px-2 py-1 rounded border border-slate-200 cursor-pointer"
+                      >
+                        {L('Cancelar', 'Cancelar', 'Cancel')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await apiFetch(`${apiBase}/qr-codes/${qr.id}`, {
+                            method: 'PATCH',
+                            headers,
+                            body: JSON.stringify(editDraft),
+                          });
+                          if (res.ok) {
+                            setEditingId(null);
+                            showToast('ok', L('QR atualizado', 'QR actualizado', 'QR updated'));
+                            onRefresh();
+                          } else {
+                            showToast('error', L('URL inválida', 'URL inválida', 'Invalid target URL'));
+                          }
+                        }}
+                        className="px-2 py-1 rounded bg-blue-600 text-white font-semibold cursor-pointer"
+                      >
+                        {t.common.save}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex gap-3 items-start">
+                  <img
+                    src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(qr.svg)}`}
+                    alt={qr.name}
+                    className="w-20 h-20 rounded border border-slate-200 bg-white shrink-0"
+                  />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="font-bold text-slate-900 flex items-center gap-1 truncate">
+                      <QrCode className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                      <span className="truncate">{qr.name}</span>
+                    </div>
+                    <div className="text-[11px] font-mono text-slate-500 truncate">/api/public/q/{qr.shortCode}</div>
+                    <div className="text-[11px] text-slate-500 truncate">{qr.targetUrl}</div>
+                    <div className="text-[11px] font-semibold text-slate-700">
+                      Scans: {qr.scansTotal} ({L('Únicos', 'Únicos', 'Unique')}: {qr.scansUnique})
+                    </div>
+                    <div className="flex items-center gap-1 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(qr.id);
+                          setEditDraft({
+                            name: qr.name,
+                            targetUrl: qr.targetUrl,
+                            fgColor: qr.fgColor || '#0f172a',
+                          });
+                        }}
+                        className="p-1 rounded border border-slate-200 text-slate-500 hover:text-blue-600 cursor-pointer"
+                        aria-label={L('Editar', 'Editar', 'Edit')}
+                      >
+                        <Pencil className="w-3 h-3" />
+                      </button>
+                      {isConfirmDelete ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await apiFetch(`${apiBase}/qr-codes/${qr.id}`, {
+                                method: 'DELETE',
+                                headers,
+                              });
+                              if (res.ok) {
+                                setConfirmDeleteId(null);
+                                showToast('ok', L('QR excluído', 'QR eliminado', 'QR deleted'));
+                                onRefresh();
+                              }
+                            }}
+                            className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer"
+                          >
+                            {L('Confirmar', 'Confirmar', 'Confirm')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="px-1.5 py-0.5 rounded border border-slate-200 text-[10px] cursor-pointer"
+                          >
+                            {L('Não', 'No', 'No')}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(qr.id)}
+                          className="p-1 rounded border border-slate-200 text-slate-400 hover:text-rose-600 cursor-pointer"
+                          aria-label={t.common.delete}
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -790,9 +1156,20 @@ export const SitesSettingsTab: React.FC<
   const L = (pt: string, es: string, en: string) =>
     locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [hostname, setHostname] = useState('');
+  const [editingDomainId, setEditingDomainId] = useState<string | null>(null);
+  const [editDomainHostname, setEditDomainHostname] = useState('');
+  const [confirmDeleteDomainId, setConfirmDeleteDomainId] = useState<string | null>(null);
+
   const [sourcePath, setSourcePath] = useState('');
   const [targetUrl, setTargetUrl] = useState('');
   const [statusCode, setStatusCode] = useState<301 | 302>(301);
+  const [editingRedirectId, setEditingRedirectId] = useState<string | null>(null);
+  const [editRedirectDraft, setEditRedirectDraft] = useState<{
+    sourcePath: string;
+    targetUrl: string;
+    statusCode: 301 | 302;
+  }>({ sourcePath: '', targetUrl: '', statusCode: 301 });
+  const [confirmDeleteRedirectId, setConfirmDeleteRedirectId] = useState<string | null>(null);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
@@ -812,10 +1189,10 @@ export const SitesSettingsTab: React.FC<
             });
             if (res.ok) {
               setHostname('');
-              showToast('ok', 'Domain added');
+              showToast('ok', L('Domínio adicionado', 'Dominio añadido', 'Domain added'));
               onRefresh();
             } else {
-              showToast('error', 'Invalid hostname');
+              showToast('error', L('Hostname inválido', 'Hostname inválido', 'Invalid hostname'));
             }
           }}
           className="flex gap-2"
@@ -835,44 +1212,138 @@ export const SitesSettingsTab: React.FC<
           </button>
         </form>
         <div className="divide-y divide-slate-100">
-          {domains.map((d) => (
-            <div key={d.id} className="py-3 flex items-center justify-between gap-2">
-              <div>
-                <div className="font-mono font-semibold text-slate-900">{d.hostname}</div>
-                <div className="text-[11px] text-slate-500">
-                  {d.recordType} &rarr; {d.recordTarget}
-                </div>
+          {domains.map((d) => {
+            const isEditing = editingDomainId === d.id;
+            const isConfirmDelete = confirmDeleteDomainId === d.id;
+            return (
+              <div key={d.id} className="py-3">
+                {isEditing ? (
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={editDomainHostname}
+                      onChange={(e) => setEditDomainHostname(e.target.value)}
+                      className="flex-1 px-2.5 py-1 rounded border border-slate-200 font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await apiFetch(`${apiBase}/settings/domains/${d.id}`, {
+                          method: 'PATCH',
+                          headers,
+                          body: JSON.stringify({ hostname: editDomainHostname.trim() }),
+                        });
+                        if (res.ok) {
+                          setEditingDomainId(null);
+                          showToast('ok', L('Domínio atualizado', 'Dominio actualizado', 'Domain updated'));
+                          onRefresh();
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded bg-blue-600 text-white font-semibold cursor-pointer"
+                    >
+                      {t.common.save}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingDomainId(null)}
+                      className="px-2 py-1 rounded border border-slate-200 cursor-pointer"
+                    >
+                      {L('Cancelar', 'Cancelar', 'Cancel')}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-mono font-semibold text-slate-900">{d.hostname}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {d.recordType} &rarr; {d.recordTarget}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {d.sslStatus === 'verified' ? (
+                        <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold uppercase flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3" />
+                          SSL
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await apiFetch(`${apiBase}/settings/domains/${d.id}/verify`, {
+                              method: 'POST',
+                              headers,
+                            });
+                            if (res.ok) {
+                              showToast('ok', L('DNS verificado e SSL emitido', 'DNS verificado y SSL emitido', 'DNS verified and SSL issued'));
+                              onRefresh();
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded bg-amber-100 text-amber-800 text-[10px] font-bold cursor-pointer"
+                        >
+                          {t.sites.verifyDns}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingDomainId(d.id);
+                          setEditDomainHostname(d.hostname);
+                        }}
+                        className="p-1 text-slate-500 hover:text-blue-600 cursor-pointer"
+                        aria-label={L('Editar', 'Editar', 'Edit')}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      {isConfirmDelete ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await apiFetch(`${apiBase}/settings/domains/${d.id}`, {
+                                method: 'DELETE',
+                                headers,
+                              });
+                              if (res.ok) {
+                                setConfirmDeleteDomainId(null);
+                                showToast('ok', L('Domínio removido', 'Dominio eliminado', 'Domain removed'));
+                                onRefresh();
+                              }
+                            }}
+                            className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer"
+                          >
+                            {L('Confirmar', 'Confirmar', 'Confirm')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteDomainId(null)}
+                            className="px-1.5 py-0.5 rounded border border-slate-200 text-[10px] cursor-pointer"
+                          >
+                            {L('Não', 'No', 'No')}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteDomainId(d.id)}
+                          className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                          aria-label={t.common.delete}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
-              {d.sslStatus === 'verified' ? (
-                <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold uppercase flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" />
-                  SSL Verified
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const res = await apiFetch(`${apiBase}/settings/domains/${d.id}/verify`, {
-                      method: 'POST',
-                      headers,
-                    });
-                    if (res.ok) {
-                      showToast('ok', 'DNS verified and SSL issued');
-                      onRefresh();
-                    }
-                  }}
-                  className="px-2.5 py-1 rounded bg-amber-100 text-amber-800 text-[10px] font-bold cursor-pointer"
-                >
-                  {t.sites.verifyDns}
-                </button>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
-        <div className="font-bold text-slate-900">URL Redirects (301 / 302)</div>
+        <div className="font-bold text-slate-900">
+          {L('Redirecionamentos de URL (301 / 302)', 'Redirecciones de URL (301 / 302)', 'URL Redirects (301 / 302)')}
+        </div>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -887,12 +1358,12 @@ export const SitesSettingsTab: React.FC<
               }),
             });
             if (!res.ok) {
-              showToast('error', 'Invalid redirect target URL');
+              showToast('error', L('URL de destino inválida', 'URL de destino inválida', 'Invalid redirect target URL'));
               return;
             }
             setSourcePath('');
             setTargetUrl('');
-            showToast('ok', 'Redirect added');
+            showToast('ok', L('Redirecionamento criado', 'Redirección creada', 'Redirect added'));
             onRefresh();
           }}
           className="flex flex-wrap gap-2"
@@ -927,32 +1398,136 @@ export const SitesSettingsTab: React.FC<
           </button>
         </form>
         <div className="divide-y divide-slate-100">
-          {redirects.map((r) => (
-            <div key={r.id} className="py-2.5 flex items-center justify-between gap-2">
-              <div className="font-mono text-[11px] truncate">
-                <span className="font-semibold text-slate-900">{r.sourcePath}</span>{' '}
-                <span className="text-slate-400">[{r.statusCode}]</span>{' '}
-                <span className="text-blue-700">{r.targetUrl}</span>
+          {redirects.map((r) => {
+            const isEditing = editingRedirectId === r.id;
+            const isConfirmDelete = confirmDeleteRedirectId === r.id;
+            return (
+              <div key={r.id} className="py-2.5">
+                {isEditing ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={editRedirectDraft.sourcePath}
+                      onChange={(e) =>
+                        setEditRedirectDraft({ ...editRedirectDraft, sourcePath: e.target.value })
+                      }
+                      className="w-24 px-2 py-1 rounded border border-slate-200 font-mono"
+                    />
+                    <input
+                      type="text"
+                      value={editRedirectDraft.targetUrl}
+                      onChange={(e) =>
+                        setEditRedirectDraft({ ...editRedirectDraft, targetUrl: e.target.value })
+                      }
+                      className="flex-1 min-w-[120px] px-2 py-1 rounded border border-slate-200 font-mono"
+                    />
+                    <select
+                      value={editRedirectDraft.statusCode}
+                      onChange={(e) =>
+                        setEditRedirectDraft({
+                          ...editRedirectDraft,
+                          statusCode: e.target.value === '302' ? 302 : 301,
+                        })
+                      }
+                      className="px-2 py-1 rounded border border-slate-200 bg-white"
+                    >
+                      <option value={301}>301</option>
+                      <option value={302}>302</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await apiFetch(`${apiBase}/settings/redirects/${r.id}`, {
+                          method: 'PATCH',
+                          headers,
+                          body: JSON.stringify(editRedirectDraft),
+                        });
+                        if (res.ok) {
+                          setEditingRedirectId(null);
+                          showToast('ok', L('Redirecionamento atualizado', 'Redirección actualizada', 'Redirect updated'));
+                          onRefresh();
+                        } else {
+                          showToast('error', L('URL inválida', 'URL inválida', 'Invalid redirect target URL'));
+                        }
+                      }}
+                      className="px-2 py-1 rounded bg-blue-600 text-white font-semibold cursor-pointer"
+                    >
+                      {t.common.save}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingRedirectId(null)}
+                      className="px-2 py-1 rounded border border-slate-200 cursor-pointer"
+                    >
+                      {L('Cancelar', 'Cancelar', 'Cancel')}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-mono text-[11px] truncate">
+                      <span className="font-semibold text-slate-900">{r.sourcePath}</span>{' '}
+                      <span className="text-slate-400">[{r.statusCode}]</span>{' '}
+                      <span className="text-blue-700">{r.targetUrl}</span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingRedirectId(r.id);
+                          setEditRedirectDraft({
+                            sourcePath: r.sourcePath,
+                            targetUrl: r.targetUrl,
+                            statusCode: r.statusCode,
+                          });
+                        }}
+                        className="p-1 text-slate-500 hover:text-blue-600 cursor-pointer"
+                        aria-label={L('Editar', 'Editar', 'Edit')}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      {isConfirmDelete ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await apiFetch(`${apiBase}/settings/redirects/${r.id}`, {
+                                method: 'DELETE',
+                                headers,
+                              });
+                              if (res.ok) {
+                                setConfirmDeleteRedirectId(null);
+                                showToast('ok', L('Redirecionamento removido', 'Redirección eliminada', 'Redirect removed'));
+                                onRefresh();
+                              }
+                            }}
+                            className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer"
+                          >
+                            {L('Confirmar', 'Confirmar', 'Confirm')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteRedirectId(null)}
+                            className="px-1.5 py-0.5 rounded border border-slate-200 text-[10px] cursor-pointer"
+                          >
+                            {L('Não', 'No', 'No')}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteRedirectId(r.id)}
+                          className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                          aria-label={t.common.delete}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  const res = await apiFetch(`${apiBase}/settings/redirects/${r.id}`, {
-                    method: 'DELETE',
-                    headers,
-                  });
-                  if (res.ok) {
-                    showToast('ok', 'Redirect removed');
-                    onRefresh();
-                  }
-                }}
-                className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
-                aria-label={t.common.delete}
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

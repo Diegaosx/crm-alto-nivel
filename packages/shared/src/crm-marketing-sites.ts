@@ -97,6 +97,26 @@ export type SocialPlatform =
   | 'youtube'
   | 'pinterest';
 
+export const SOCIAL_PLATFORMS: SocialPlatform[] = [
+  'google_business',
+  'facebook',
+  'instagram',
+  'linkedin',
+  'tiktok',
+  'youtube',
+  'pinterest',
+];
+
+export interface CrmSocialAccount {
+  id: string;
+  locationId: string;
+  platform: SocialPlatform;
+  handle: string;
+  displayName: string;
+  status: 'connected' | 'disconnected' | 'error';
+  connectedAt: string;
+}
+
 // Marketing Entities
 export interface CrmSocialPost {
   id: string;
@@ -105,6 +125,7 @@ export interface CrmSocialPost {
   platforms: SocialPlatform[];
   scheduledFor: string;
   firstComment: string;
+  mediaUrl?: string;
   watermarkEnabled: boolean;
   approvalStatus: 'approved' | 'pending' | 'draft';
   status: 'scheduled' | 'published' | 'draft';

@@ -25,10 +25,13 @@ import {
   CrmProspectAudit,
   CrmQrCode,
   CrmSiteAsset,
+  CrmSocialAccount,
   CrmSocialPost,
   CrmUrlRedirect,
   CrmWordpressSite,
   Locale,
+  SOCIAL_PLATFORMS,
+  SocialPlatform,
 } from '@kore-base/shared';
 import { turboStaticBridge } from '../services/turbo-static-bridge';
 
@@ -79,6 +82,7 @@ export function generateSimpleQrSvg(code: string, fgColor = '#0f172a'): string {
 
 interface CrmS10State {
   seededLocations: string[];
+  socialAccounts: CrmSocialAccount[];
   socialPosts: CrmSocialPost[];
   emailStats: Record<string, CrmEmailStats>;
   emailCampaigns: CrmEmailCampaign[];
@@ -107,6 +111,7 @@ interface CrmS10State {
 
 const DEFAULT_STATE = (): CrmS10State => ({
   seededLocations: [],
+  socialAccounts: [],
   socialPosts: [],
   emailStats: {},
   emailCampaigns: [],
@@ -177,9 +182,37 @@ export class CrmS10Store {
   }
 
   private ensureSeeded(locationId: string): void {
-    if (this.state.seededLocations.includes(locationId)) return;
+    if (this.state.seededLocations.includes(locationId)) {
+      if (!Array.isArray(this.state.socialAccounts)) {
+        this.state.socialAccounts = [];
+      }
+      if (!this.state.socialAccounts.some((a) => a.locationId === locationId)) {
+        const now = new Date().toISOString();
+        this.state.socialAccounts.push(
+          { id: makeId('sa'), locationId, platform: 'google_business', handle: '@korebusiness', displayName: 'Google Business Profile', status: 'connected', connectedAt: now },
+          { id: makeId('sa'), locationId, platform: 'facebook', handle: 'korepartner', displayName: 'Facebook Page', status: 'connected', connectedAt: now },
+          { id: makeId('sa'), locationId, platform: 'instagram', handle: '@korepartner', displayName: 'Instagram Business', status: 'connected', connectedAt: now },
+          { id: makeId('sa'), locationId, platform: 'linkedin', handle: 'kore-partner', displayName: 'LinkedIn Company', status: 'connected', connectedAt: now },
+          { id: makeId('sa'), locationId, platform: 'tiktok', handle: '@korepartner', displayName: 'TikTok Business', status: 'disconnected', connectedAt: now },
+          { id: makeId('sa'), locationId, platform: 'youtube', handle: '@korepartner', displayName: 'YouTube Channel', status: 'disconnected', connectedAt: now },
+          { id: makeId('sa'), locationId, platform: 'pinterest', handle: '@korepartner', displayName: 'Pinterest Business', status: 'disconnected', connectedAt: now }
+        );
+        this.flushSync();
+      }
+      return;
+    }
     this.state.seededLocations.push(locationId);
     const now = new Date().toISOString();
+
+    this.state.socialAccounts.push(
+      { id: makeId('sa'), locationId, platform: 'google_business', handle: '@korebusiness', displayName: 'Google Business Profile', status: 'connected', connectedAt: now },
+      { id: makeId('sa'), locationId, platform: 'facebook', handle: 'korepartner', displayName: 'Facebook Page', status: 'connected', connectedAt: now },
+      { id: makeId('sa'), locationId, platform: 'instagram', handle: '@korepartner', displayName: 'Instagram Business', status: 'connected', connectedAt: now },
+      { id: makeId('sa'), locationId, platform: 'linkedin', handle: 'kore-partner', displayName: 'LinkedIn Company', status: 'connected', connectedAt: now },
+      { id: makeId('sa'), locationId, platform: 'tiktok', handle: '@korepartner', displayName: 'TikTok Business', status: 'disconnected', connectedAt: now },
+      { id: makeId('sa'), locationId, platform: 'youtube', handle: '@korepartner', displayName: 'YouTube Channel', status: 'disconnected', connectedAt: now },
+      { id: makeId('sa'), locationId, platform: 'pinterest', handle: '@korepartner', displayName: 'Pinterest Business', status: 'disconnected', connectedAt: now }
+    );
 
     this.state.socialPosts.push({
       id: makeId('sp'),
@@ -673,13 +706,17 @@ export class CrmS10Store {
     input: Partial<CrmSocialPost> & { caption: string }
   ): CrmSocialPost {
     this.ensureSeeded(locationId);
+    const validPlatforms = Array.isArray(input.platforms)
+      ? input.platforms.filter((p): p is SocialPlatform => SOCIAL_PLATFORMS.includes(p))
+      : [];
     const post: CrmSocialPost = {
       id: makeId('sp'),
       locationId,
       caption: input.caption.trim(),
-      platforms: Array.isArray(input.platforms) && input.platforms.length > 0 ? input.platforms : ['instagram'],
+      platforms: validPlatforms.length > 0 ? validPlatforms : ['instagram'],
       scheduledFor: input.scheduledFor || new Date(Date.now() + 86400000).toISOString(),
       firstComment: input.firstComment || '',
+      ...(typeof input.mediaUrl === 'string' && input.mediaUrl.trim() ? { mediaUrl: input.mediaUrl.trim() } : {}),
       watermarkEnabled: Boolean(input.watermarkEnabled),
       approvalStatus: input.approvalStatus || 'draft',
       status: input.status || 'scheduled',
@@ -688,6 +725,129 @@ export class CrmS10Store {
     this.state.socialPosts.unshift(post);
     this.flushSync();
     return post;
+  }
+
+  public updateSocialPost(
+    locationId: string,
+    postId: string,
+    patch: Partial<Pick<CrmSocialPost, 'caption' | 'platforms' | 'scheduledFor' | 'firstComment' | 'mediaUrl' | 'watermarkEnabled' | 'approvalStatus' | 'status'>>
+  ): CrmSocialPost | null {
+    this.ensureSeeded(locationId);
+    const post = this.state.socialPosts.find((p) => p.locationId === locationId && p.id === postId);
+    if (!post) return null;
+    if (typeof patch.caption === 'string' && patch.caption.trim()) post.caption = patch.caption.trim();
+    if (Array.isArray(patch.platforms)) {
+      const valid = patch.platforms.filter((p): p is SocialPlatform => SOCIAL_PLATFORMS.includes(p));
+      if (valid.length > 0) post.platforms = valid;
+    }
+    if (typeof patch.scheduledFor === 'string' && patch.scheduledFor.trim()) post.scheduledFor = patch.scheduledFor.trim();
+    if (typeof patch.firstComment === 'string') post.firstComment = patch.firstComment;
+    if (typeof patch.mediaUrl === 'string') post.mediaUrl = patch.mediaUrl.trim() || undefined;
+    if (typeof patch.watermarkEnabled === 'boolean') post.watermarkEnabled = patch.watermarkEnabled;
+    if (patch.approvalStatus && ['approved', 'pending', 'draft'].includes(patch.approvalStatus)) {
+      post.approvalStatus = patch.approvalStatus;
+    }
+    if (patch.status && ['scheduled', 'published', 'draft'].includes(patch.status)) {
+      post.status = patch.status;
+    }
+    this.flushSync();
+    return post;
+  }
+
+  public deleteSocialPost(locationId: string, postId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.socialPosts.findIndex((p) => p.locationId === locationId && p.id === postId);
+    if (idx === -1) return false;
+    this.state.socialPosts.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
+  public importSocialPostsBulk(
+    locationId: string,
+    rows: Array<{ caption?: string; platforms?: string[] | string; scheduledFor?: string; firstComment?: string; status?: CrmSocialPost['status'] }>
+  ): { created: CrmSocialPost[]; skipped: number } {
+    this.ensureSeeded(locationId);
+    const created: CrmSocialPost[] = [];
+    let skipped = 0;
+    for (const row of rows.slice(0, 100)) {
+      const caption = String(row?.caption || '').trim();
+      if (!caption) {
+        skipped++;
+        continue;
+      }
+      const rawPlatforms = Array.isArray(row.platforms)
+        ? row.platforms
+        : String(row.platforms || '')
+            .split(/[|;,]/)
+            .map((s) => s.trim().toLowerCase())
+            .filter(Boolean);
+      const validPlatforms = rawPlatforms.filter((p): p is SocialPlatform =>
+        SOCIAL_PLATFORMS.includes(p as SocialPlatform)
+      );
+      created.push(
+        this.createSocialPost(locationId, {
+          caption,
+          platforms: validPlatforms.length > 0 ? validPlatforms : ['instagram'],
+          scheduledFor: row.scheduledFor || new Date(Date.now() + 86400000).toISOString(),
+          firstComment: row.firstComment || '',
+          approvalStatus: 'pending',
+          status: row.status && ['scheduled', 'published', 'draft'].includes(row.status) ? row.status : 'draft',
+        })
+      );
+    }
+    return { created, skipped };
+  }
+
+  public listSocialAccounts(locationId: string): CrmSocialAccount[] {
+    this.ensureSeeded(locationId);
+    return this.state.socialAccounts.filter((a) => a.locationId === locationId);
+  }
+
+  public createSocialAccount(
+    locationId: string,
+    input: { platform: SocialPlatform; handle: string; displayName?: string; status?: CrmSocialAccount['status'] }
+  ): CrmSocialAccount {
+    this.ensureSeeded(locationId);
+    const account: CrmSocialAccount = {
+      id: makeId('sa'),
+      locationId,
+      platform: SOCIAL_PLATFORMS.includes(input.platform) ? input.platform : 'instagram',
+      handle: input.handle.trim(),
+      displayName: (input.displayName || input.handle).trim(),
+      status: input.status && ['connected', 'disconnected', 'error'].includes(input.status) ? input.status : 'connected',
+      connectedAt: new Date().toISOString(),
+    };
+    this.state.socialAccounts.push(account);
+    this.flushSync();
+    return account;
+  }
+
+  public updateSocialAccount(
+    locationId: string,
+    accountId: string,
+    patch: Partial<Pick<CrmSocialAccount, 'handle' | 'displayName' | 'status'>>
+  ): CrmSocialAccount | null {
+    this.ensureSeeded(locationId);
+    const acc = this.state.socialAccounts.find((a) => a.locationId === locationId && a.id === accountId);
+    if (!acc) return null;
+    if (typeof patch.handle === 'string' && patch.handle.trim()) acc.handle = patch.handle.trim();
+    if (typeof patch.displayName === 'string' && patch.displayName.trim()) acc.displayName = patch.displayName.trim();
+    if (patch.status && ['connected', 'disconnected', 'error'].includes(patch.status)) {
+      acc.status = patch.status;
+      if (patch.status === 'connected') acc.connectedAt = new Date().toISOString();
+    }
+    this.flushSync();
+    return acc;
+  }
+
+  public deleteSocialAccount(locationId: string, accountId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.socialAccounts.findIndex((a) => a.locationId === locationId && a.id === accountId);
+    if (idx === -1) return false;
+    this.state.socialAccounts.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public getEmailOverview(locationId: string) {
@@ -727,6 +887,35 @@ export class CrmS10Store {
     return camp;
   }
 
+  public updateEmailCampaign(
+    locationId: string,
+    campaignId: string,
+    patch: Partial<Pick<CrmEmailCampaign, 'name' | 'subject' | 'subjectB' | 'scheduleMode' | 'segmentTag' | 'status'>>
+  ): CrmEmailCampaign | null {
+    this.ensureSeeded(locationId);
+    const camp = this.state.emailCampaigns.find((c) => c.locationId === locationId && c.id === campaignId);
+    if (!camp) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) camp.name = patch.name.trim();
+    if (typeof patch.subject === 'string' && patch.subject.trim()) camp.subject = patch.subject.trim();
+    if (typeof patch.subjectB === 'string') camp.subjectB = patch.subjectB.trim();
+    if (patch.scheduleMode && ['now', 'scheduled', 'batch', 'rss'].includes(patch.scheduleMode)) {
+      camp.scheduleMode = patch.scheduleMode;
+    }
+    if (typeof patch.segmentTag === 'string') camp.segmentTag = patch.segmentTag.trim() || 'all';
+    if (patch.status && ['draft', 'scheduled', 'sent'].includes(patch.status)) camp.status = patch.status;
+    this.flushSync();
+    return camp;
+  }
+
+  public deleteEmailCampaign(locationId: string, campaignId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.emailCampaigns.findIndex((c) => c.locationId === locationId && c.id === campaignId);
+    if (idx === -1) return false;
+    this.state.emailCampaigns.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
   public createEmailTemplate(
     locationId: string,
     input: { name: string; subject: string; mode?: 'visual' | 'html'; bodyHtml?: string }
@@ -744,6 +933,32 @@ export class CrmS10Store {
     this.state.emailTemplates.unshift(tpl);
     this.flushSync();
     return tpl;
+  }
+
+  public updateEmailTemplate(
+    locationId: string,
+    templateId: string,
+    patch: Partial<Pick<CrmEmailTemplate, 'name' | 'subject' | 'mode' | 'bodyHtml'>>
+  ): CrmEmailTemplate | null {
+    this.ensureSeeded(locationId);
+    const tpl = this.state.emailTemplates.find((t) => t.locationId === locationId && t.id === templateId);
+    if (!tpl) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) tpl.name = patch.name.trim();
+    if (typeof patch.subject === 'string' && patch.subject.trim()) tpl.subject = patch.subject.trim();
+    if (patch.mode && ['visual', 'html'].includes(patch.mode)) tpl.mode = patch.mode;
+    if (typeof patch.bodyHtml === 'string') tpl.bodyHtml = patch.bodyHtml;
+    tpl.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return tpl;
+  }
+
+  public deleteEmailTemplate(locationId: string, templateId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.emailTemplates.findIndex((t) => t.locationId === locationId && t.id === templateId);
+    if (idx === -1) return false;
+    this.state.emailTemplates.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public listSnippets(locationId: string): CrmMarketingSnippet[] {
@@ -768,6 +983,32 @@ export class CrmS10Store {
     this.state.snippets.unshift(item);
     this.flushSync();
     return item;
+  }
+
+  public updateSnippet(
+    locationId: string,
+    snippetId: string,
+    patch: Partial<Pick<CrmMarketingSnippet, 'name' | 'body' | 'folder' | 'type'>>
+  ): CrmMarketingSnippet | null {
+    this.ensureSeeded(locationId);
+    const item = this.state.snippets.find((s) => s.locationId === locationId && s.id === snippetId);
+    if (!item) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) item.name = patch.name.trim();
+    if (typeof patch.body === 'string' && patch.body.trim()) item.body = patch.body;
+    if (typeof patch.folder === 'string' && patch.folder.trim()) item.folder = patch.folder.trim();
+    if (patch.type && ['text', 'email'].includes(patch.type)) item.type = patch.type;
+    item.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return item;
+  }
+
+  public deleteSnippet(locationId: string, snippetId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.snippets.findIndex((s) => s.locationId === locationId && s.id === snippetId);
+    if (idx === -1) return false;
+    this.state.snippets.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public listTimers(locationId: string): CrmCountdownTimer[] {
@@ -797,6 +1038,37 @@ export class CrmS10Store {
     return item;
   }
 
+  public updateTimer(
+    locationId: string,
+    timerId: string,
+    patch: Partial<Pick<CrmCountdownTimer, 'name' | 'type' | 'endDateOrDuration' | 'primaryColor' | 'expiredAction'>>
+  ): CrmCountdownTimer | null {
+    this.ensureSeeded(locationId);
+    const item = this.state.countdownTimers.find((t) => t.locationId === locationId && t.id === timerId);
+    if (!item) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) item.name = patch.name.trim();
+    if (patch.type && ['fixed', 'recurring', 'evergreen'].includes(patch.type)) item.type = patch.type;
+    if (typeof patch.endDateOrDuration === 'string' && patch.endDateOrDuration.trim()) {
+      item.endDateOrDuration = patch.endDateOrDuration.trim();
+    }
+    if (typeof patch.primaryColor === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(patch.primaryColor)) {
+      item.primaryColor = patch.primaryColor;
+    }
+    if (typeof patch.expiredAction === 'string') item.expiredAction = patch.expiredAction.trim();
+    item.embedCode = `<div data-turbo-timer="${item.id}" data-color="${item.primaryColor}">${item.endDateOrDuration}</div>`;
+    this.flushSync();
+    return item;
+  }
+
+  public deleteTimer(locationId: string, timerId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.countdownTimers.findIndex((t) => t.locationId === locationId && t.id === timerId);
+    if (idx === -1) return false;
+    this.state.countdownTimers.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
   public listTriggerLinks(locationId: string): CrmMarketingTriggerLink[] {
     this.ensureSeeded(locationId);
     return this.state.triggerLinks.filter((l) => l.locationId === locationId);
@@ -821,6 +1093,34 @@ export class CrmS10Store {
     this.state.triggerLinks.unshift(link);
     this.flushSync();
     return { link };
+  }
+
+  public updateTriggerLink(
+    locationId: string,
+    linkId: string,
+    patch: Partial<Pick<CrmMarketingTriggerLink, 'name' | 'targetUrl' | 'folder'>>
+  ): { link?: CrmMarketingTriggerLink; error?: 'not_found' | 'unsafe_url' } {
+    this.ensureSeeded(locationId);
+    const link = this.state.triggerLinks.find((l) => l.locationId === locationId && l.id === linkId);
+    if (!link) return { error: 'not_found' };
+    if (typeof patch.targetUrl === 'string') {
+      if (!isSafeTargetUrl(patch.targetUrl, false)) return { error: 'unsafe_url' };
+      link.targetUrl = patch.targetUrl.trim();
+    }
+    if (typeof patch.name === 'string' && patch.name.trim()) link.name = patch.name.trim();
+    if (typeof patch.folder === 'string' && patch.folder.trim()) link.folder = patch.folder.trim();
+    link.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return { link };
+  }
+
+  public deleteTriggerLink(locationId: string, linkId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.triggerLinks.findIndex((l) => l.locationId === locationId && l.id === linkId);
+    if (idx === -1) return false;
+    this.state.triggerLinks.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public getAffiliateOverview(locationId: string) {
@@ -853,6 +1153,147 @@ export class CrmS10Store {
     this.state.affiliateCampaigns.unshift(camp);
     this.flushSync();
     return camp;
+  }
+
+  public updateAffiliateCampaign(
+    locationId: string,
+    campaignId: string,
+    patch: Partial<Pick<CrmAffiliateCampaign, 'name' | 'funnelOrProduct' | 'commissionType' | 'commissionValue' | 'subAffiliatePercent' | 'cookieDays' | 'status'>>
+  ): CrmAffiliateCampaign | null {
+    this.ensureSeeded(locationId);
+    const camp = this.state.affiliateCampaigns.find((c) => c.locationId === locationId && c.id === campaignId);
+    if (!camp) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) camp.name = patch.name.trim();
+    if (typeof patch.funnelOrProduct === 'string' && patch.funnelOrProduct.trim()) {
+      camp.funnelOrProduct = patch.funnelOrProduct.trim();
+    }
+    if (patch.commissionType && ['percent', 'fixed'].includes(patch.commissionType)) {
+      camp.commissionType = patch.commissionType;
+    }
+    if (typeof patch.commissionValue === 'number' && Number.isFinite(patch.commissionValue)) {
+      camp.commissionValue = Math.max(0, patch.commissionValue);
+    }
+    if (typeof patch.subAffiliatePercent === 'number' && Number.isFinite(patch.subAffiliatePercent)) {
+      camp.subAffiliatePercent = Math.max(0, Math.min(90, patch.subAffiliatePercent));
+    }
+    if (typeof patch.cookieDays === 'number' && Number.isFinite(patch.cookieDays)) {
+      camp.cookieDays = Math.max(1, Math.round(patch.cookieDays));
+    }
+    if (patch.status && ['active', 'paused'].includes(patch.status)) camp.status = patch.status;
+    this.flushSync();
+    return camp;
+  }
+
+  public deleteAffiliateCampaign(locationId: string, campaignId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.affiliateCampaigns.findIndex((c) => c.locationId === locationId && c.id === campaignId);
+    if (idx === -1) return false;
+    this.state.affiliateCampaigns.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
+  public createAffiliate(
+    locationId: string,
+    input: { campaignId?: string; name: string; email: string; referralCode?: string }
+  ): CrmAffiliateRecord {
+    this.ensureSeeded(locationId);
+    const defaultCamp = this.state.affiliateCampaigns.find((c) => c.locationId === locationId)?.id ?? '';
+    const record: CrmAffiliateRecord = {
+      id: makeId('aff'),
+      locationId,
+      campaignId: input.campaignId || defaultCamp,
+      name: input.name.trim(),
+      email: input.email.trim(),
+      referralCode: (input.referralCode || `${input.name.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase()}${crypto.randomBytes(2).toString('hex').toUpperCase()}`).trim(),
+      leadsCount: 0,
+      salesCents: 0,
+      commissionOwedCents: 0,
+      status: 'active',
+    };
+    this.state.affiliates.unshift(record);
+    this.flushSync();
+    return record;
+  }
+
+  public updateAffiliate(
+    locationId: string,
+    affiliateId: string,
+    patch: Partial<Pick<CrmAffiliateRecord, 'name' | 'email' | 'referralCode' | 'status' | 'commissionOwedCents'>>
+  ): CrmAffiliateRecord | null {
+    this.ensureSeeded(locationId);
+    const aff = this.state.affiliates.find((a) => a.locationId === locationId && a.id === affiliateId);
+    if (!aff) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) aff.name = patch.name.trim();
+    if (typeof patch.email === 'string' && patch.email.trim()) aff.email = patch.email.trim();
+    if (typeof patch.referralCode === 'string' && patch.referralCode.trim()) aff.referralCode = patch.referralCode.trim();
+    if (typeof patch.commissionOwedCents === 'number' && Number.isFinite(patch.commissionOwedCents)) {
+      aff.commissionOwedCents = Math.max(0, Math.round(patch.commissionOwedCents));
+    }
+    if (patch.status && ['active', 'pending', 'blocked'].includes(patch.status)) aff.status = patch.status;
+    this.flushSync();
+    return aff;
+  }
+
+  public deleteAffiliate(locationId: string, affiliateId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.affiliates.findIndex((a) => a.locationId === locationId && a.id === affiliateId);
+    if (idx === -1) return false;
+    this.state.affiliates.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
+  public updateAffiliatePayout(
+    locationId: string,
+    payoutId: string,
+    patch: Partial<Pick<CrmAffiliatePayout, 'amountCents' | 'status'>>
+  ): CrmAffiliatePayout | null {
+    this.ensureSeeded(locationId);
+    const payout = this.state.affiliatePayouts.find((p) => p.locationId === locationId && p.id === payoutId);
+    if (!payout) return null;
+    if (typeof patch.amountCents === 'number' && Number.isFinite(patch.amountCents)) {
+      payout.amountCents = Math.max(0, Math.round(patch.amountCents));
+    }
+    if (patch.status && ['pending', 'approved', 'paid'].includes(patch.status)) payout.status = patch.status;
+    payout.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return payout;
+  }
+
+  public deleteAffiliatePayout(locationId: string, payoutId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.affiliatePayouts.findIndex((p) => p.locationId === locationId && p.id === payoutId);
+    if (idx === -1) return false;
+    this.state.affiliatePayouts.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
+  public updateAffiliateSettings(
+    locationId: string,
+    patch: Partial<{ defaultCookieDays: number; autoApprove: boolean; payoutMinCents: number }>
+  ) {
+    this.ensureSeeded(locationId);
+    const cur = this.state.affiliateSettings[locationId] ?? {
+      defaultCookieDays: 60,
+      autoApprove: false,
+      payoutMinCents: 5000,
+    };
+    const next = {
+      defaultCookieDays:
+        typeof patch.defaultCookieDays === 'number' && Number.isFinite(patch.defaultCookieDays)
+          ? Math.max(1, Math.round(patch.defaultCookieDays))
+          : cur.defaultCookieDays,
+      autoApprove: typeof patch.autoApprove === 'boolean' ? patch.autoApprove : cur.autoApprove,
+      payoutMinCents:
+        typeof patch.payoutMinCents === 'number' && Number.isFinite(patch.payoutMinCents)
+          ? Math.max(0, Math.round(patch.payoutMinCents))
+          : cur.payoutMinCents,
+    };
+    this.state.affiliateSettings[locationId] = next;
+    this.flushSync();
+    return next;
   }
 
   public getBrandBoard(locationId: string): CrmBrandBoard {
@@ -924,6 +1365,36 @@ export class CrmS10Store {
     return item;
   }
 
+  public updateAdCampaign(
+    locationId: string,
+    adId: string,
+    patch: Partial<Pick<CrmAdCampaign, 'platform' | 'name' | 'objective' | 'dailyBudgetCents' | 'status'>>
+  ): CrmAdCampaign | null {
+    this.ensureSeeded(locationId);
+    const item = this.state.adCampaigns.find((a) => a.locationId === locationId && a.id === adId);
+    if (!item) return null;
+    if (patch.platform && ['meta', 'google'].includes(patch.platform)) item.platform = patch.platform;
+    if (typeof patch.name === 'string' && patch.name.trim()) item.name = patch.name.trim();
+    if (patch.objective && ['leads', 'conversions', 'traffic'].includes(patch.objective)) {
+      item.objective = patch.objective;
+    }
+    if (typeof patch.dailyBudgetCents === 'number' && Number.isFinite(patch.dailyBudgetCents)) {
+      item.dailyBudgetCents = Math.max(0, Math.round(patch.dailyBudgetCents));
+    }
+    if (patch.status && ['active', 'paused', 'draft'].includes(patch.status)) item.status = patch.status;
+    this.flushSync();
+    return item;
+  }
+
+  public deleteAdCampaign(locationId: string, adId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.adCampaigns.findIndex((a) => a.locationId === locationId && a.id === adId);
+    if (idx === -1) return false;
+    this.state.adCampaigns.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
   public listProspectAudits(locationId: string): CrmProspectAudit[] {
     this.ensureSeeded(locationId);
     return this.state.prospectAudits.filter((a) => a.locationId === locationId);
@@ -952,6 +1423,34 @@ export class CrmS10Store {
     this.state.prospectAudits.unshift(audit);
     this.flushSync();
     return audit;
+  }
+
+  public updateProspectAudit(
+    locationId: string,
+    auditId: string,
+    patch: Partial<Pick<CrmProspectAudit, 'businessName' | 'website' | 'city' | 'score' | 'issues'>>
+  ): CrmProspectAudit | null {
+    this.ensureSeeded(locationId);
+    const audit = this.state.prospectAudits.find((a) => a.locationId === locationId && a.id === auditId);
+    if (!audit) return null;
+    if (typeof patch.businessName === 'string' && patch.businessName.trim()) audit.businessName = patch.businessName.trim();
+    if (typeof patch.website === 'string' && patch.website.trim()) audit.website = patch.website.trim();
+    if (typeof patch.city === 'string' && patch.city.trim()) audit.city = patch.city.trim();
+    if (typeof patch.score === 'number' && Number.isFinite(patch.score)) {
+      audit.score = Math.max(0, Math.min(100, Math.round(patch.score)));
+    }
+    if (Array.isArray(patch.issues)) audit.issues = patch.issues.map((i) => String(i)).filter(Boolean);
+    this.flushSync();
+    return audit;
+  }
+
+  public deleteProspectAudit(locationId: string, auditId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.prospectAudits.findIndex((a) => a.locationId === locationId && a.id === auditId);
+    if (idx === -1) return false;
+    this.state.prospectAudits.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   // ---- SITES ----
@@ -1021,7 +1520,7 @@ export class CrmS10Store {
   public updateSite(
     locationId: string,
     siteId: string,
-    patch: Partial<Pick<CrmSiteAsset, 'name' | 'domain' | 'status' | 'headTrackingCode' | 'bodyTrackingCode' | 'seoTitle' | 'seoDescription' | 'faviconUrl'>>
+    patch: Partial<Pick<CrmSiteAsset, 'name' | 'domain' | 'status' | 'folder' | 'headTrackingCode' | 'bodyTrackingCode' | 'seoTitle' | 'seoDescription' | 'faviconUrl'>>
   ): CrmSiteAsset | null {
     this.ensureSeeded(locationId);
     const site = this.state.sites.find((s) => s.locationId === locationId && s.id === siteId);
@@ -1029,6 +1528,15 @@ export class CrmS10Store {
     Object.assign(site, patch, { updatedAt: new Date().toISOString() });
     this.flushSync();
     return site;
+  }
+
+  public deleteSite(locationId: string, siteId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.sites.findIndex((s) => s.locationId === locationId && s.id === siteId);
+    if (idx === -1) return false;
+    this.state.sites.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public addFunnelStep(
@@ -1056,6 +1564,41 @@ export class CrmS10Store {
         },
       ],
     });
+    site.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return site;
+  }
+
+  public updateFunnelStep(
+    locationId: string,
+    siteId: string,
+    stepId: string,
+    patch: Partial<Pick<CrmFunnelStep, 'name' | 'path' | 'kind'>>
+  ): CrmSiteAsset | null {
+    this.ensureSeeded(locationId);
+    const site = this.state.sites.find((s) => s.locationId === locationId && s.id === siteId);
+    if (!site) return null;
+    const step = site.steps.find((st) => st.id === stepId);
+    if (!step) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) step.name = patch.name.trim();
+    if (typeof patch.path === 'string' && patch.path.trim()) {
+      step.path = patch.path.startsWith('/') ? patch.path.trim() : `/${patch.path.trim()}`;
+    }
+    if (patch.kind && ['optin', 'sales', 'order', 'upsell', 'thankyou'].includes(patch.kind)) {
+      step.kind = patch.kind;
+    }
+    site.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return site;
+  }
+
+  public deleteFunnelStep(locationId: string, siteId: string, stepId: string): CrmSiteAsset | null {
+    this.ensureSeeded(locationId);
+    const site = this.state.sites.find((s) => s.locationId === locationId && s.id === siteId);
+    if (!site) return null;
+    const idx = site.steps.findIndex((st) => st.id === stepId);
+    if (idx === -1) return null;
+    site.steps.splice(idx, 1);
     site.updatedAt = new Date().toISOString();
     this.flushSync();
     return site;
@@ -1106,7 +1649,7 @@ export class CrmS10Store {
       const fallbackToken = crypto.randomBytes(16).toString('hex');
       const locale = params.locale ?? 'pt-BR';
       return {
-        redirectUrl: `https://turbo-static.local/editor/${encodeURIComponent(params.siteId)}?embed=crm&hide_chrome=1&locale=${encodeURIComponent(locale)}&view=${encodeURIComponent(params.targetView || 'funnel-step-editor')}`,
+        redirectUrl: `https://turbo-static.hubagy.com/editor/${encodeURIComponent(params.siteId)}?embed=crm&hide_chrome=1&locale=${encodeURIComponent(locale)}&view=${encodeURIComponent(params.targetView || 'funnel-step-editor')}`,
         token: fallbackToken,
         ttlSeconds,
         remoteSynced: false,
@@ -1160,6 +1703,36 @@ export class CrmS10Store {
     this.state.blogPosts.unshift(post);
     this.flushSync();
     return post;
+  }
+
+  public updateBlogPost(
+    locationId: string,
+    postId: string,
+    patch: Partial<Pick<CrmBlogPost, 'title' | 'slug' | 'category' | 'author' | 'excerpt' | 'status'>>
+  ): CrmBlogPost | null {
+    this.ensureSeeded(locationId);
+    const post = this.state.blogPosts.find((p) => p.locationId === locationId && p.id === postId);
+    if (!post) return null;
+    if (typeof patch.title === 'string' && patch.title.trim()) post.title = patch.title.trim();
+    if (typeof patch.slug === 'string' && patch.slug.trim()) post.slug = patch.slug.trim();
+    if (typeof patch.category === 'string' && patch.category.trim()) post.category = patch.category.trim();
+    if (typeof patch.author === 'string' && patch.author.trim()) post.author = patch.author.trim();
+    if (typeof patch.excerpt === 'string') post.excerpt = patch.excerpt.trim();
+    if (patch.status && ['draft', 'scheduled', 'published'].includes(patch.status)) {
+      post.status = patch.status;
+      if (patch.status === 'published' && !post.publishedAt) post.publishedAt = new Date().toISOString();
+    }
+    this.flushSync();
+    return post;
+  }
+
+  public deleteBlogPost(locationId: string, postId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.blogPosts.findIndex((p) => p.locationId === locationId && p.id === postId);
+    if (idx === -1) return false;
+    this.state.blogPosts.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public listWordpressSites(locationId: string): CrmWordpressSite[] {
@@ -1224,6 +1797,39 @@ export class CrmS10Store {
     return asset;
   }
 
+  public updateCaptureAsset(
+    locationId: string,
+    kind: CrmCaptureAsset['kind'],
+    assetId: string,
+    patch: Partial<Pick<CrmCaptureAsset, 'name' | 'status'>>
+  ): CrmCaptureAsset | null {
+    this.ensureSeeded(locationId);
+    const asset = this.state.captureAssets.find(
+      (a) => a.locationId === locationId && a.kind === kind && a.id === assetId
+    );
+    if (!asset) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) asset.name = patch.name.trim();
+    if (patch.status && ['active', 'draft'].includes(patch.status)) asset.status = patch.status;
+    asset.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return asset;
+  }
+
+  public deleteCaptureAsset(
+    locationId: string,
+    kind: CrmCaptureAsset['kind'],
+    assetId: string
+  ): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.captureAssets.findIndex(
+      (a) => a.locationId === locationId && a.kind === kind && a.id === assetId
+    );
+    if (idx === -1) return false;
+    this.state.captureAssets.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
   public getChatWidget(locationId: string): CrmChatWidgetConfig {
     this.ensureSeeded(locationId);
     return this.state.chatWidgets[locationId];
@@ -1276,6 +1882,37 @@ export class CrmS10Store {
     this.state.qrCodes.unshift(qr);
     this.flushSync();
     return { qr: { ...qr, svg: generateSimpleQrSvg(qr.shortCode, fgColor) } };
+  }
+
+  public updateQrCode(
+    locationId: string,
+    qrId: string,
+    patch: Partial<Pick<CrmQrCode, 'name' | 'folder' | 'targetType' | 'targetUrl' | 'fgColor'>>
+  ): { qr?: CrmQrCode & { svg: string }; error?: 'not_found' | 'unsafe_url' } {
+    this.ensureSeeded(locationId);
+    const qr = this.state.qrCodes.find((q) => q.locationId === locationId && q.id === qrId);
+    if (!qr) return { error: 'not_found' };
+    if (typeof patch.targetUrl === 'string') {
+      if (!isSafeTargetUrl(patch.targetUrl, false)) return { error: 'unsafe_url' };
+      qr.targetUrl = patch.targetUrl.trim();
+    }
+    if (typeof patch.name === 'string' && patch.name.trim()) qr.name = patch.name.trim();
+    if (typeof patch.folder === 'string' && patch.folder.trim()) qr.folder = patch.folder.trim();
+    if (patch.targetType) qr.targetType = patch.targetType;
+    if (typeof patch.fgColor === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(patch.fgColor)) {
+      qr.fgColor = patch.fgColor;
+    }
+    this.flushSync();
+    return { qr: { ...qr, svg: generateSimpleQrSvg(qr.shortCode, qr.fgColor) } };
+  }
+
+  public deleteQrCode(locationId: string, qrId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.qrCodes.findIndex((q) => q.locationId === locationId && q.id === qrId);
+    if (idx === -1) return false;
+    this.state.qrCodes.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public importQrCodesBulk(
@@ -1357,6 +1994,36 @@ export class CrmS10Store {
     return domain;
   }
 
+  public updateDomain(
+    locationId: string,
+    domainId: string,
+    patch: Partial<Pick<CrmCustomDomain, 'hostname' | 'recordType' | 'connectedAsset' | 'sslStatus'>>
+  ): CrmCustomDomain | null {
+    this.ensureSeeded(locationId);
+    const domain = this.state.domains.find((d) => d.locationId === locationId && d.id === domainId);
+    if (!domain) return null;
+    if (typeof patch.hostname === 'string' && patch.hostname.includes('.')) {
+      domain.hostname = patch.hostname.trim().toLowerCase();
+    }
+    if (patch.recordType === 'A' || patch.recordType === 'CNAME') {
+      domain.recordType = patch.recordType;
+      domain.recordTarget = patch.recordType === 'A' ? '203.0.113.10' : 'sites.turbo-static.app';
+    }
+    if (typeof patch.connectedAsset === 'string') domain.connectedAsset = patch.connectedAsset.trim() || 'Unassigned';
+    if (patch.sslStatus === 'verified' || patch.sslStatus === 'pending') domain.sslStatus = patch.sslStatus;
+    this.flushSync();
+    return domain;
+  }
+
+  public deleteDomain(locationId: string, domainId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.domains.findIndex((d) => d.locationId === locationId && d.id === domainId);
+    if (idx === -1) return false;
+    this.state.domains.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
   public addRedirect(
     locationId: string,
     input: { sourcePath: string; targetUrl: string; statusCode?: 301 | 302 }
@@ -1376,6 +2043,26 @@ export class CrmS10Store {
     return { redirect: red };
   }
 
+  public updateRedirect(
+    locationId: string,
+    redirectId: string,
+    patch: Partial<Pick<CrmUrlRedirect, 'sourcePath' | 'targetUrl' | 'statusCode'>>
+  ): { redirect?: CrmUrlRedirect; error?: 'not_found' | 'unsafe_url' } {
+    this.ensureSeeded(locationId);
+    const red = this.state.redirects.find((r) => r.locationId === locationId && r.id === redirectId);
+    if (!red) return { error: 'not_found' };
+    if (typeof patch.targetUrl === 'string') {
+      if (!isSafeTargetUrl(patch.targetUrl, true)) return { error: 'unsafe_url' };
+      red.targetUrl = patch.targetUrl.trim();
+    }
+    if (typeof patch.sourcePath === 'string' && patch.sourcePath.trim()) {
+      red.sourcePath = patch.sourcePath.startsWith('/') ? patch.sourcePath.trim() : `/${patch.sourcePath.trim()}`;
+    }
+    if (patch.statusCode === 301 || patch.statusCode === 302) red.statusCode = patch.statusCode;
+    this.flushSync();
+    return { redirect: red };
+  }
+
   public deleteRedirect(locationId: string, redirectId: string): boolean {
     this.ensureSeeded(locationId);
     const idx = this.state.redirects.findIndex((r) => r.locationId === locationId && r.id === redirectId);
@@ -1383,6 +2070,46 @@ export class CrmS10Store {
     this.state.redirects.splice(idx, 1);
     this.flushSync();
     return true;
+  }
+
+  public async cloneTemplateToLocation(
+    locationId: string,
+    input: { templateId: string; name: string; kind: 'funnel' | 'website' | 'store' | 'webinar' | 'form' | 'survey' | 'quiz' }
+  ): Promise<{ asset: CrmSiteAsset | CrmCaptureAsset; remoteSynced: boolean }> {
+    this.ensureSeeded(locationId);
+    let remoteSynced = false;
+    let remoteSiteId: string | undefined;
+    try {
+      const cloned = await turboStaticBridge.cloneTemplateToLocation(input.templateId, locationId, {
+        name: input.name,
+        type: input.kind,
+      });
+      remoteSynced = true;
+      const cand = cloned.site_id ?? cloned.id;
+      if (typeof cand === 'string' && cand.trim()) remoteSiteId = cand.trim();
+    } catch {
+      remoteSynced = false;
+    }
+
+    if (input.kind === 'form' || input.kind === 'survey' || input.kind === 'quiz') {
+      const cap = this.createCaptureAsset(locationId, input.kind, input.name);
+      if (remoteSiteId) {
+        cap.turboSiteId = remoteSiteId;
+        this.flushSync();
+      }
+      return { asset: cap, remoteSynced };
+    }
+
+    const site = this.createSite(locationId, {
+      siteKind: input.kind,
+      name: input.name,
+      folder: 'Templates',
+    });
+    if (remoteSiteId) {
+      site.turboSiteId = remoteSiteId;
+      this.flushSync();
+    }
+    return { asset: site, remoteSynced };
   }
 
   // ---- TURBO-STATIC SIGNED WEBHOOK INGESTION ----
@@ -1410,8 +2137,8 @@ export class CrmS10Store {
           locationId,
           assetId: asset.id,
           kind,
-          contactName: String(data.name || 'Turbo Lead'),
-          contactEmail: String(data.email || 'lead@example.com'),
+          contactName: String(data.name || data.contactName || data.customer_name || data.first_name || 'Turbo Lead'),
+          contactEmail: String(data.email || data.contactEmail || data.customer_email || 'lead@example.com'),
           score: typeof data.score === 'number' ? data.score : null,
           disqualified: Boolean(data.disqualified),
           payload: {},
