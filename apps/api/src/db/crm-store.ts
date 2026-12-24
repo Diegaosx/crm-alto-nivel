@@ -368,6 +368,32 @@ export class CrmMultiTenantStore {
     this.initialized = true;
   }
 
+  /**
+   * Ensures a fresh production deployment has at least one Agency and default Sub-Account
+   * linked to the bootstrapped administrator so the GHL v2 shell works immediately after login.
+   */
+  public ensureInitialWorkspace(ownerUserId: string, ownerEmail: string): void {
+    if (this.state.agencies.length > 0) return;
+    const agency = this.createAgency({
+      name: 'CRM Alto Nivel',
+      slug: 'crm-alto-nivel',
+      ownerUserId,
+      planTier: 'saas_pro_497',
+    });
+    this.createLocation({
+      agencyId: agency.id,
+      ownerUserId,
+      friendlyName: 'Principal',
+      legalName: 'CRM Alto Nivel',
+      email: ownerEmail,
+      niche: 'Marketing Agency',
+      currency: 'USD',
+      timezone: 'America/Sao_Paulo',
+      platformLocale: env.DEFAULT_LOCALE,
+      outboundLocale: env.DEFAULT_LOCALE,
+    });
+  }
+
   private schedulePersist(): void {
     if (this.persistTimer) return;
     this.persistTimer = setTimeout(() => {

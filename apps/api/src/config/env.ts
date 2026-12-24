@@ -55,6 +55,29 @@ function parseTrustProxy(val: string | undefined): boolean | number | string {
   return val;
 }
 
+function parseRedisFromUrl(rawUrl: string | undefined): {
+  host?: string;
+  port?: number;
+  password?: string;
+  db?: number;
+} {
+  if (!rawUrl) return {};
+  try {
+    const parsed = new URL(rawUrl.trim());
+    const dbNum = Number(parsed.pathname.replace(/^\//, ''));
+    return {
+      host: parsed.hostname || undefined,
+      port: parsed.port ? Number(parsed.port) : 6379,
+      password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
+      db: Number.isInteger(dbNum) && dbNum >= 0 ? dbNum : 0,
+    };
+  } catch {
+    return {};
+  }
+}
+
+const PARSED_REDIS_URL = parseRedisFromUrl(process.env.REDIS_URL);
+
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const IS_PRODUCTION = NODE_ENV === 'production';
 
@@ -178,7 +201,10 @@ export const env = {
     | 'block',
 
   // PostgreSQL Standard Configuration
-  POSTGRES_ENABLED: parseBoolean(process.env.POSTGRES_ENABLED, false),
+  POSTGRES_ENABLED: parseBoolean(
+    process.env.POSTGRES_ENABLED,
+    Boolean((process.env.DATABASE_URL || '').trim())
+  ),
   DATABASE_URL: (process.env.DATABASE_URL || '').trim(),
   POSTGRES_HOST: process.env.POSTGRES_HOST || 'localhost',
   POSTGRES_PORT: parseNumber(process.env.POSTGRES_PORT, 5432),
@@ -189,12 +215,21 @@ export const env = {
   POSTGRES_POOL_MAX: parseNumber(process.env.POSTGRES_POOL_MAX, 10),
 
   // Optional Redis + BullMQ Configuration
-  REDIS_ENABLED: parseBoolean(process.env.REDIS_ENABLED, false),
-  BULLMQ_ENABLED: parseBoolean(process.env.BULLMQ_ENABLED, false),
-  REDIS_HOST: process.env.REDIS_HOST || '127.0.0.1',
-  REDIS_PORT: parseNumber(process.env.REDIS_PORT, 6379),
-  REDIS_PASSWORD: process.env.REDIS_PASSWORD || '',
-  REDIS_DB: parseNumber(process.env.REDIS_DB, 0),
+  REDIS_ENABLED: parseBoolean(
+    process.env.REDIS_ENABLED,
+    Boolean((process.env.REDIS_URL || '').trim())
+  ),
+  BULLMQ_ENABLED: parseBoolean(
+    process.env.BULLMQ_ENABLED,
+    Boolean((process.env.REDIS_URL || '').trim())
+  ),
+  REDIS_HOST: process.env.REDIS_HOST || PARSED_REDIS_URL.host || '127.0.0.1',
+  REDIS_PORT: parseNumber(
+    process.env.REDIS_PORT,
+    PARSED_REDIS_URL.port ?? 6379
+  ),
+  REDIS_PASSWORD: process.env.REDIS_PASSWORD || PARSED_REDIS_URL.password || '',
+  REDIS_DB: parseNumber(process.env.REDIS_DB, PARSED_REDIS_URL.db ?? 0),
   BULLMQ_PREFIX: process.env.BULLMQ_PREFIX || 'kore_queue',
   BULLMQ_CONCURRENCY: parseNumber(process.env.BULLMQ_CONCURRENCY, 5),
 

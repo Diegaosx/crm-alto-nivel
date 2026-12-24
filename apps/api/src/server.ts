@@ -294,6 +294,10 @@ async function startServer() {
   // Connect optional external PostgreSQL pool (+ SQL migrations) and Redis/BullMQ workers
   await dbRepo.initializeExternalDrivers();
   await crmStore.initialize();
+  const primaryAdmin = dbRepo.listUsers().find((u) => u.role === UserRole.ADMIN);
+  if (primaryAdmin) {
+    crmStore.ensureInitialWorkspace(primaryAdmin.id, primaryAdmin.email);
+  }
   await queueCacheManager.initialize();
 
   const app = express();
@@ -328,6 +332,16 @@ async function startServer() {
       res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
     }
 
+    let turboFrameOrigin = '';
+    try {
+      const parsedTurbo = new URL(env.TURBO_STATIC_BASE_URL);
+      if (parsedTurbo.protocol === 'https:' || parsedTurbo.protocol === 'http:') {
+        turboFrameOrigin = ` ${parsedTurbo.origin}`;
+      }
+    } catch {
+      turboFrameOrigin = '';
+    }
+
     res.setHeader(
       'Content-Security-Policy',
       [
@@ -337,6 +351,7 @@ async function startServer() {
         "img-src 'self' data: blob: https:",
         "font-src 'self' data:",
         "connect-src 'self'",
+        `frame-src 'self'${turboFrameOrigin}`,
         "manifest-src 'self'",
         "object-src 'none'",
         "base-uri 'self'",
