@@ -40,6 +40,7 @@ import {
 import { dbRepo, StoredUser } from './db/repository';
 import { crmStore } from './db/crm-store';
 import { pgDriver } from './db/pg-driver';
+import { pgModulePersistence } from './db/pg-module-persistence';
 import {
   createCrmFoundationRouter,
   createTurboStaticWebhookRouter,
@@ -47,6 +48,7 @@ import {
 import { createCrmShellRouter } from './routes/crm-shell';
 import { createCrmOnboardingRouter } from './routes/crm-onboarding';
 import { createCrmS04Router } from './routes/crm-s04';
+import { crmS04Store } from './db/crm-s04-store';
 import { createCrmS05Router, createPublicBookingRouter } from './routes/crm-s05';
 import { crmS05Store } from './db/crm-s05-store';
 import { createCrmS06Router, createPublicTriggerLinkRouter } from './routes/crm-s06';
@@ -300,6 +302,17 @@ async function startServer() {
   // Connect optional external PostgreSQL pool (+ SQL migrations) and Redis/BullMQ workers
   await dbRepo.initializeExternalDrivers();
   await crmStore.initialize();
+  await Promise.all([
+    crmS04Store.initializeFromPostgres(),
+    crmS05Store.initializeFromPostgres(),
+    crmS06Store.initializeFromPostgres(),
+    crmS07Store.initializeFromPostgres(),
+    crmS08Store.initializeFromPostgres(),
+    crmS09Store.initializeFromPostgres(),
+    crmS10Store.initializeFromPostgres(),
+    crmS11Store.initializeFromPostgres(),
+    crmS12Store.initializeFromPostgres(),
+  ]);
   const primaryAdmin = dbRepo.listUsers().find((u) => u.role === UserRole.ADMIN);
   if (primaryAdmin) {
     crmStore.ensureInitialWorkspace(primaryAdmin.id, primaryAdmin.email);
@@ -381,6 +394,10 @@ async function startServer() {
       status: 'ok',
       service: '@kore-base/api',
       env: env.NODE_ENV,
+      persistence: {
+        engine: pgDriver.isActive() ? 'postgresql' : 'local_json',
+        pgConnected: pgDriver.isActive(),
+      },
       uptimeSec: Math.floor(process.uptime()),
       timestamp: new Date().toISOString(),
     });
@@ -2840,6 +2857,17 @@ async function startServer() {
     res.json({ settings: dbRepo.getSiteSettings() });
   });
 
+  app.get(
+    '/api/system/persistence',
+    requireAuth,
+    requireAdmin,
+    asyncHandler(async (_req: AuthenticatedRequest, res: Response) => {
+      const report = pgModulePersistence.getReport();
+      const pgMetadata = pgDriver.isActive() ? await pgDriver.listModuleStateMetadata() : [];
+      res.json({ ...report, pgMetadata });
+    })
+  );
+
   app.patch(
     '/api/settings',
     requireAuth,
@@ -3652,10 +3680,10 @@ async function startServer() {
     );
   });
 
-  const shutdown = (signal: string) => {
-    console.log(JSON.stringify({ level: 'info', msg: `Received ${signal}, shutting down API...` }));
+  const flushAllStoresSync = () => {
     dbRepo.flushSync();
     crmStore.flushSync();
+    crmS04Store.flushSync();
     crmS05Store.flushSync();
     crmS06Store.flushSync();
     crmS07Store.flushSync();
@@ -3664,32 +3692,35 @@ async function startServer() {
     crmS10Store.flushSync();
     crmS11Store.flushSync();
     crmS12Store.flushSync();
+  };
+
+  const flushAllStoresPostgres = () =>
+    Promise.all([
+      crmS04Store.flushToPostgres(),
+      crmS05Store.flushToPostgres(),
+      crmS06Store.flushToPostgres(),
+      crmS07Store.flushToPostgres(),
+      crmS08Store.flushToPostgres(),
+      crmS09Store.flushToPostgres(),
+      crmS10Store.flushToPostgres(),
+      crmS11Store.flushToPostgres(),
+      crmS12Store.flushToPostgres(),
+    ]);
+
+  const shutdown = (signal: string) => {
+    console.log(JSON.stringify({ level: 'info', msg: `Received ${signal}, shutting down API...` }));
+    flushAllStoresSync();
     server.close(() => {
-      dbRepo.flushSync();
-      crmStore.flushSync();
-      crmS05Store.flushSync();
-      crmS06Store.flushSync();
-      crmS07Store.flushSync();
-      crmS08Store.flushSync();
-      crmS09Store.flushSync();
-      crmS10Store.flushSync();
-    crmS11Store.flushSync();
-      crmS12Store.flushSync();
-      void Promise.all([pgDriver.close(), queueCacheManager.shutdown()]).finally(() => {
-        process.exit(0);
-      });
+      flushAllStoresSync();
+      void flushAllStoresPostgres()
+        .catch(() => undefined)
+        .then(() => Promise.all([pgDriver.close(), queueCacheManager.shutdown()]))
+        .finally(() => {
+          process.exit(0);
+        });
     });
     setTimeout(() => {
-      dbRepo.flushSync();
-      crmStore.flushSync();
-      crmS05Store.flushSync();
-      crmS06Store.flushSync();
-      crmS07Store.flushSync();
-      crmS08Store.flushSync();
-      crmS09Store.flushSync();
-      crmS10Store.flushSync();
-    crmS11Store.flushSync();
-      crmS12Store.flushSync();
+      flushAllStoresSync();
       process.exit(1);
     }, 5000).unref();
   };

@@ -16,6 +16,7 @@ import {
   WorkflowStatus,
 } from '@kore-base/shared';
 import { env } from '../config/env';
+import { pgModulePersistence } from './pg-module-persistence';
 import { queueCacheManager } from '../infra/queue-cache';
 import {
   decryptSecretAtRest,
@@ -167,6 +168,22 @@ class CrmS08Store {
     }
   }
 
+  public async initializeFromPostgres() {
+    return pgModulePersistence.initializeStore<S08State>({
+      storeKey: 'crm_s08',
+      legacyFilePath: STORE_FILE,
+      getState: () => this.state,
+      setState: (next) => {
+        this.state = next;
+      },
+      normalizeState: (parsed) => ({ ...emptyState(), ...parsed }),
+    });
+  }
+
+  public async flushToPostgres(): Promise<boolean> {
+    return pgModulePersistence.flushNow('crm_s08', this.state);
+  }
+
   public flushSync(): void {
     try {
       const dir = path.dirname(STORE_FILE);
@@ -177,6 +194,7 @@ class CrmS08Store {
     } catch {
       // ignore disk write issues in read-only environments
     }
+    pgModulePersistence.scheduleSave('crm_s08', this.state);
   }
 
   public resetForTest(clearDisk = false): void {

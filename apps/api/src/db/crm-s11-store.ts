@@ -33,6 +33,7 @@ import {
   ReputationWidgetLayout,
 } from '@kore-base/shared';
 import { env } from '../config/env';
+import { pgModulePersistence } from './pg-module-persistence';
 import { encryptSecretAtRest, generatePkcePair } from '../security/crypto-shield';
 
 interface S11StoreState {
@@ -274,6 +275,22 @@ export class CrmS11Store {
     return emptyState();
   }
 
+  public async initializeFromPostgres() {
+    return pgModulePersistence.initializeStore<S11StoreState>({
+      storeKey: 'crm_s11',
+      legacyFilePath: this.filePath,
+      getState: () => this.state,
+      setState: (next) => {
+        this.state = next;
+      },
+      normalizeState: (parsed) => ({ ...emptyState(), ...parsed }),
+    });
+  }
+
+  public async flushToPostgres(): Promise<boolean> {
+    return pgModulePersistence.flushNow('crm_s11', this.state);
+  }
+
   public flushSync(): void {
     const dir = path.dirname(this.filePath);
     if (!fs.existsSync(dir)) {
@@ -282,6 +299,7 @@ export class CrmS11Store {
     const tmp = `${this.filePath}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), 'utf-8');
     fs.renameSync(tmp, this.filePath);
+    pgModulePersistence.scheduleSave('crm_s11', this.state);
   }
 
   public resetForTest(inMemoryOnly = false): void {

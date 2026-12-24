@@ -31,6 +31,7 @@ import {
   TemplateLibraryTabKey,
 } from '@kore-base/shared';
 import { env } from '../config/env';
+import { pgModulePersistence } from './pg-module-persistence';
 import { encryptSecretAtRest } from '../security/crypto-shield';
 
 const DATA_DIR = env.DATA_DIR;
@@ -170,6 +171,23 @@ class CrmS12Store {
     return emptyState();
   }
 
+  public async initializeFromPostgres() {
+    return pgModulePersistence.initializeStore<S12PersistedState>({
+      storeKey: 'crm_s12',
+      legacyFilePath: STORE_FILE,
+      getState: () => this.state,
+      setState: (next) => {
+        this.state = next;
+      },
+      normalizeState: (parsed) => ({ ...emptyState(), ...parsed }),
+    });
+  }
+
+  public async flushToPostgres(): Promise<boolean> {
+    if (this.skipDisk) return false;
+    return pgModulePersistence.flushNow('crm_s12', this.state);
+  }
+
   public flushSync(): void {
     if (this.skipDisk) return;
     try {
@@ -180,6 +198,7 @@ class CrmS12Store {
     } catch {
       // Non-fatal in test mode
     }
+    pgModulePersistence.scheduleSave('crm_s12', this.state);
   }
 
   public resetForTest(skipDisk = true): void {

@@ -34,6 +34,7 @@ COPY apps/web/package.json ./apps/web/
 RUN npm ci --omit=dev --workspace=@kore-base/api && npm cache clean --force
 
 COPY --from=builder /app/apps/api/build ./apps/api/build
+COPY --from=builder /app/apps/api/src/db/postgres-schema.sql ./apps/api/src/db/postgres-schema.sql
 COPY --from=builder /app/apps/admin/dist ./apps/admin/dist
 
 EXPOSE 8080

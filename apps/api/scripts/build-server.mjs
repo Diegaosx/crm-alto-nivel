@@ -23,3 +23,9 @@ await build({
     js: "process.env.NODE_ENV ||= 'production';",
   },
 });
+
+const schemaSrc = path.join(apiRoot, 'src', 'db', 'postgres-schema.sql');
+const schemaDst = path.join(outDir, 'postgres-schema.sql');
+if (fs.existsSync(schemaSrc)) {
+  fs.copyFileSync(schemaSrc, schemaDst);
+}

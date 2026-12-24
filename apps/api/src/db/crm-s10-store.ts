@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { pgModulePersistence } from './pg-module-persistence';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -159,6 +160,22 @@ export class CrmS10Store {
     return DEFAULT_STATE();
   }
 
+  public async initializeFromPostgres() {
+    return pgModulePersistence.initializeStore<CrmS10State>({
+      storeKey: 'crm_s10',
+      legacyFilePath: this.filePath,
+      getState: () => this.state,
+      setState: (next) => {
+        this.state = next;
+      },
+      normalizeState: (parsed) => ({ ...DEFAULT_STATE(), ...parsed }),
+    });
+  }
+
+  public async flushToPostgres(): Promise<boolean> {
+    return pgModulePersistence.flushNow('crm_s10', this.state);
+  }
+
   public flushSync(): void {
     try {
       fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
@@ -168,6 +185,7 @@ export class CrmS10Store {
     } catch {
       // ignore disk errors during test
     }
+    pgModulePersistence.scheduleSave('crm_s10', this.state);
   }
 
   public resetForTest(clearFile = false): void {

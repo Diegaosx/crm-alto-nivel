@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { pgModulePersistence } from './pg-module-persistence';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -138,6 +139,33 @@ class CrmS04Store {
     }, 150);
   }
 
+  public async initializeFromPostgres() {
+    return pgModulePersistence.initializeStore<S04PersistedState>({
+      storeKey: 'crm_s04',
+      legacyFilePath: DATA_FILE,
+      getState: () => this.state,
+      setState: (next) => {
+        this.state = next;
+      },
+      normalizeState: (parsed) => ({
+        dashboards: Array.isArray(parsed.dashboards) ? parsed.dashboards : [],
+        contacts: Array.isArray(parsed.contacts) ? parsed.contacts : [],
+        smartLists: Array.isArray(parsed.smartLists) ? parsed.smartLists : [],
+        tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+        notes: Array.isArray(parsed.notes) ? parsed.notes : [],
+        activities: Array.isArray(parsed.activities) ? parsed.activities : [],
+        companies: Array.isArray(parsed.companies) ? parsed.companies : [],
+        bulkActions: Array.isArray(parsed.bulkActions) ? parsed.bulkActions : [],
+        seededLocations: Array.isArray(parsed.seededLocations) ? parsed.seededLocations : [],
+      }),
+    });
+  }
+
+  public async flushToPostgres(): Promise<boolean> {
+    if (this.isTestMode) return false;
+    return pgModulePersistence.flushNow('crm_s04', this.state);
+  }
+
   public flushSync(): void {
     if (this.isTestMode) return;
     try {
@@ -148,6 +176,7 @@ class CrmS04Store {
     } catch {
       // ignore disk write failure during graceful shutdown
     }
+    pgModulePersistence.scheduleSave('crm_s04', this.state);
   }
 
   public resetForTest(enableTestMode = true): void {

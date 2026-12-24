@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { pgModulePersistence } from './pg-module-persistence';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -80,6 +81,32 @@ class CrmS06Store {
     }
   }
 
+  public async initializeFromPostgres() {
+    this.loaded = true;
+    return pgModulePersistence.initializeStore<S06State>({
+      storeKey: 'crm_s06',
+      legacyFilePath: STORE_FILE,
+      getState: () => this.state,
+      setState: (next) => {
+        this.state = next;
+      },
+      normalizeState: (parsed) => ({
+        threads: Array.isArray(parsed.threads) ? parsed.threads : [],
+        messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+        manualActions: Array.isArray(parsed.manualActions) ? parsed.manualActions : [],
+        snippets: Array.isArray(parsed.snippets) ? parsed.snippets : [],
+        triggerLinks: Array.isArray(parsed.triggerLinks) ? parsed.triggerLinks : [],
+        settings: Array.isArray(parsed.settings) ? parsed.settings : [],
+        seededLocations: Array.isArray(parsed.seededLocations) ? parsed.seededLocations : [],
+      }),
+    });
+  }
+
+  public async flushToPostgres(): Promise<boolean> {
+    if (!this.loaded) return false;
+    return pgModulePersistence.flushNow('crm_s06', this.state);
+  }
+
   public flushSync(): void {
     if (!this.loaded) return;
     try {
@@ -92,6 +119,7 @@ class CrmS06Store {
     } catch {
       // ignore disk errors in constrained environments
     }
+    pgModulePersistence.scheduleSave('crm_s06', this.state);
   }
 
   public resetForTest(clearDisk = false): void {

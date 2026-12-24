@@ -7,7 +7,7 @@ import { env } from '../config/env';
 
 const { Pool } = pg;
 
-const MIGRATION_VERSION = '2026_12_s01_multi_tenant_crm';
+const MIGRATION_VERSION = '2026_12_qa08_crm_module_state';
 
 function resolveSchemaSqlPath(): string {
   const thisDir = path.dirname(fileURLToPath(import.meta.url));
@@ -134,6 +134,92 @@ class NativePostgresDriver {
       );
     } catch (err) {
       console.error('[pg] Failed to save state snapshot:', err instanceof Error ? err.message : err);
+    }
+  }
+
+  public async loadModuleState<T>(
+    storeKey: string
+  ): Promise<{ payload: T; source: string; byteSize: number; updatedAt: string } | null> {
+    if (!this.pool || !this.connected) return null;
+    try {
+      const res = await this.pool.query<{
+        payload: T;
+        source: string;
+        byte_size: number;
+        updated_at: Date | string;
+      }>(
+        `SELECT payload, source, byte_size, updated_at FROM crm_module_state WHERE store_key = $1 LIMIT 1`,
+        [storeKey]
+      );
+      const row = res.rows[0];
+      if (!row) return null;
+      return {
+        payload: row.payload,
+        source: row.source,
+        byteSize: Number(row.byte_size) || 0,
+        updatedAt:
+          row.updated_at instanceof Date ? row.updated_at.toISOString() : String(row.updated_at),
+      };
+    } catch (err) {
+      console.error(
+        `[pg] Failed to load module state (${storeKey}):`,
+        err instanceof Error ? err.message : err
+      );
+      return null;
+    }
+  }
+
+  public async saveModuleState<T>(
+    storeKey: string,
+    payload: T,
+    source: 'postgres' | 'migrated_from_json' | 'seeded' = 'postgres'
+  ): Promise<boolean> {
+    if (!this.pool || !this.connected) return false;
+    try {
+      const serialized = JSON.stringify(payload);
+      const byteSize = Buffer.byteLength(serialized, 'utf8');
+      await this.pool.query(
+        `INSERT INTO crm_module_state (store_key, payload, byte_size, source, schema_version, updated_at)
+         VALUES ($1, $2::jsonb, $3, $4, 'v2.2', NOW())
+         ON CONFLICT (store_key) DO UPDATE SET
+           payload = EXCLUDED.payload,
+           byte_size = EXCLUDED.byte_size,
+           source = EXCLUDED.source,
+           updated_at = NOW()`,
+        [storeKey, serialized, byteSize, source]
+      );
+      return true;
+    } catch (err) {
+      console.error(
+        `[pg] Failed to save module state (${storeKey}):`,
+        err instanceof Error ? err.message : err
+      );
+      return false;
+    }
+  }
+
+  public async listModuleStateMetadata(): Promise<
+    Array<{ storeKey: string; byteSize: number; source: string; updatedAt: string }>
+  > {
+    if (!this.pool || !this.connected) return [];
+    try {
+      const res = await this.pool.query<{
+        store_key: string;
+        byte_size: number;
+        source: string;
+        updated_at: Date | string;
+      }>(
+        `SELECT store_key, byte_size, source, updated_at FROM crm_module_state ORDER BY store_key ASC`
+      );
+      return res.rows.map((row) => ({
+        storeKey: row.store_key,
+        byteSize: Number(row.byte_size) || 0,
+        source: row.source,
+        updatedAt:
+          row.updated_at instanceof Date ? row.updated_at.toISOString() : String(row.updated_at),
+      }));
+    } catch {
+      return [];
     }
   }
 

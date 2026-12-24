@@ -31,6 +31,7 @@ import {
   TransactionStatus,
 } from '@kore-base/shared';
 import { env } from '../config/env';
+import { pgModulePersistence } from './pg-module-persistence';
 import { encryptSecretAtRest } from '../security/crypto-shield';
 
 interface StoredPaymentIntegration {
@@ -169,6 +170,41 @@ class CrmS07Store {
     }
   }
 
+  public async initializeFromPostgres() {
+    this.loaded = true;
+    return pgModulePersistence.initializeStore<S07State>({
+      storeKey: 'crm_s07',
+      legacyFilePath: STORE_FILE,
+      getState: () => this.state,
+      setState: (next) => {
+        this.state = next;
+      },
+      normalizeState: (parsed) => ({
+        invoices: Array.isArray(parsed.invoices) ? parsed.invoices : [],
+        documents: Array.isArray(parsed.documents) ? parsed.documents : [],
+        orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+        abandonedCheckouts: Array.isArray(parsed.abandonedCheckouts)
+          ? parsed.abandonedCheckouts
+          : [],
+        subscriptions: Array.isArray(parsed.subscriptions) ? parsed.subscriptions : [],
+        paymentLinks: Array.isArray(parsed.paymentLinks) ? parsed.paymentLinks : [],
+        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+        products: Array.isArray(parsed.products) ? parsed.products : [],
+        collections: Array.isArray(parsed.collections) ? parsed.collections : [],
+        coupons: Array.isArray(parsed.coupons) ? parsed.coupons : [],
+        giftCards: Array.isArray(parsed.giftCards) ? parsed.giftCards : [],
+        settings: Array.isArray(parsed.settings) ? parsed.settings : [],
+        integrations: Array.isArray(parsed.integrations) ? parsed.integrations : [],
+        seededLocations: Array.isArray(parsed.seededLocations) ? parsed.seededLocations : [],
+      }),
+    });
+  }
+
+  public async flushToPostgres(): Promise<boolean> {
+    if (!this.loaded) return false;
+    return pgModulePersistence.flushNow('crm_s07', this.state);
+  }
+
   public flushSync(): void {
     if (!this.loaded) return;
     try {
@@ -181,6 +217,7 @@ class CrmS07Store {
     } catch {
       // ignore disk errors in constrained environments
     }
+    pgModulePersistence.scheduleSave('crm_s07', this.state);
   }
 
   public resetForTest(clearDisk = false): void {

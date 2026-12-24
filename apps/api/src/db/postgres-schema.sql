@@ -378,3 +378,20 @@ CREATE TABLE IF NOT EXISTS turbo_static_webhook_events (
 );
 
 CREATE INDEX IF NOT EXISTS idx_turbo_events_location ON turbo_static_webhook_events (location_id, received_at DESC);
+
+-- ============================================================================
+-- UNIFIED CRM MODULE STATE (QA-08 — S04 through S12 PostgreSQL Persistence)
+-- Automatic migration from env.DATA_DIR/*.json on first boot when PG is active
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS crm_module_state (
+  store_key VARCHAR(48) PRIMARY KEY,
+  payload JSONB NOT NULL,
+  byte_size INTEGER NOT NULL DEFAULT 0,
+  source VARCHAR(32) NOT NULL DEFAULT 'postgres'
+    CHECK (source IN ('postgres', 'migrated_from_json', 'seeded')),
+  schema_version VARCHAR(32) NOT NULL DEFAULT 'v2.2',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_crm_module_state_updated ON crm_module_state (updated_at DESC);

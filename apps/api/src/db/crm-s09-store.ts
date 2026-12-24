@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { pgModulePersistence } from './pg-module-persistence';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -87,6 +88,22 @@ export class CrmS09Store {
     return emptyState();
   }
 
+  public async initializeFromPostgres() {
+    return pgModulePersistence.initializeStore<S09State>({
+      storeKey: 'crm_s09',
+      legacyFilePath: STORE_FILE,
+      getState: () => this.state,
+      setState: (next) => {
+        this.state = next;
+      },
+      normalizeState: (parsed) => ({ ...emptyState(), ...parsed }),
+    });
+  }
+
+  public async flushToPostgres(): Promise<boolean> {
+    return pgModulePersistence.flushNow('crm_s09', this.state);
+  }
+
   public flushSync(): void {
     try {
       const dir = path.dirname(STORE_FILE);
@@ -97,6 +114,7 @@ export class CrmS09Store {
     } catch {
       // ignore persistence errors in read-only sandboxes
     }
+    pgModulePersistence.scheduleSave('crm_s09', this.state);
   }
 
   public resetForTest(clearDisk = false): void {

@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { pgModulePersistence } from './pg-module-persistence';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -104,6 +105,36 @@ class CrmS05Store {
     }, 150);
   }
 
+  public async initializeFromPostgres() {
+    return pgModulePersistence.initializeStore<S05PersistedState>({
+      storeKey: 'crm_s05',
+      legacyFilePath: DATA_FILE,
+      getState: () => this.state,
+      setState: (next) => {
+        this.state = next;
+      },
+      normalizeState: (parsed) => ({
+        pipelines: Array.isArray(parsed.pipelines) ? parsed.pipelines : [],
+        opportunities: Array.isArray(parsed.opportunities) ? parsed.opportunities : [],
+        opportunityBulkActions: Array.isArray(parsed.opportunityBulkActions)
+          ? parsed.opportunityBulkActions
+          : [],
+        calendarGroups: Array.isArray(parsed.calendarGroups) ? parsed.calendarGroups : [],
+        calendars: Array.isArray(parsed.calendars) ? parsed.calendars : [],
+        appointments: Array.isArray(parsed.appointments) ? parsed.appointments : [],
+        services: Array.isArray(parsed.services) ? parsed.services : [],
+        rentals: Array.isArray(parsed.rentals) ? parsed.rentals : [],
+        connections: Array.isArray(parsed.connections) ? parsed.connections : [],
+        seededLocations: Array.isArray(parsed.seededLocations) ? parsed.seededLocations : [],
+      }),
+    });
+  }
+
+  public async flushToPostgres(): Promise<boolean> {
+    if (this.isTestMode) return false;
+    return pgModulePersistence.flushNow('crm_s05', this.state);
+  }
+
   public flushSync(): void {
     if (this.isTestMode) return;
     try {
@@ -114,6 +145,7 @@ class CrmS05Store {
     } catch {
       // ignore disk write error
     }
+    pgModulePersistence.scheduleSave('crm_s05', this.state);
   }
 
   public resetForTest(enableTestMode = true): void {
