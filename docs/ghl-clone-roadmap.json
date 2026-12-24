@@ -37,9 +37,9 @@
       "id": "S03-ONBOARDING-AI",
       "order": 3,
       "title": "Onboarding Conversacional Completo (/ask-ai): 4 Perguntas com Change, Provisionamento Animado dos 63 Ativos (17 Categorias integrado ao Turbo-Static), Modal See What We Added, Wallet Credits ($2 -> $17) e 3 Quick Wins",
-      "status": "pending",
-      "commit": null,
-      "completedAt": null
+      "status": "completed",
+      "commit": "c872b55",
+      "completedAt": "2026-12-24T08:05:03Z"
     },
     {
       "id": "S04-DASHBOARD-CONTACTS",
