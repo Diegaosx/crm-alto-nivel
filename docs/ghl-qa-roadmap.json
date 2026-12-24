@@ -65,9 +65,9 @@
       "id": "QA-07-MEMBERSHIPS-MEDIA-REP-REPORTING-MKT-SETTINGS-AGENCY",
       "order": 7,
       "title": "QA Profundo e CRUD Completo (API+UI): Membros, Midia, Reputacao, Relatorios, App Marketplace, 23 Configuracoes de Sub-Conta e Visao da Agencia (20 Modulos + 22 Settings)",
-      "status": "pending",
-      "commit": null,
-      "completedAt": null
+      "status": "completed",
+      "commit": "7b5d3e3",
+      "completedAt": "2026-12-24T22:10:29Z"
     },
     {
       "id": "QA-08-POSTGRES-UNIFICATION-SECURITY-E2E",

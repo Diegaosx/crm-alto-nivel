@@ -15,7 +15,7 @@
 | `QA-04` | QA Profundo: Conversas (3 Colunas), Calendarios, Contatos (Ficha 360) e Oportunidades | `completed` | `a107433` | `2026-12-24T20:36:03Z` |
 | `QA-05` | QA Profundo: Pagamentos (11 Abas + 7 Settings), Automacao (Canvas), AI Studio e Agentes IA | `completed` | `885fa19` | `2026-12-24T21:08:01Z` |
 | `QA-06` | QA Profundo: Marketing (Social Planner GHL), Sites (13 Abas) e Bridge Turbo-Static | `completed` | `bb26941` | `2026-12-24T21:41:16Z` |
-| `QA-07` | QA Profundo: Membros, Midia, Reputacao, Relatorios, Marketplace, Settings (22) e Agencia (20+21) | `pending` | — | — |
+| `QA-07` | QA Profundo: Membros, Midia, Reputacao, Relatorios, Marketplace, Settings (22) e Agencia (20+21) | `completed` | `7b5d3e3` | `2026-12-24T22:10:29Z` |
 | `QA-08` | Persistencia PostgreSQL Unificada (S04–S12), Seguranca Final e Smoke E2E Producao | `pending` | — | — |
 
 ---
@@ -68,10 +68,10 @@
 - [x] Validar `npm run lint && npm test && npm run build`
 
 ### `QA-07` — Membros, Midia, Reputacao, Relatorios, Marketplace, Settings (23) e Agencia (20+22) (CRUD Completo)
-- [ ] Validar Membros (5 grupos) com CRUD 100% completo em `courses`, `communities` e `credentials` + Midia com CRUD em `folders` (`PATCH`/`DELETE`) e `assets` (`PATCH` renomear/mover, lixeira, restaurar, excluir)
-- [ ] Implementar CRUD 100% completo em Reputacao (`requests`, `reviews/reply`, `video-testimonials`, `widgets`), Relatorios (`custom-reports`) e App Marketplace (`tickets`, instalar/desinstalar OAuth PKCE)
-- [ ] Implementar CRUD 100% completo em Configuracoes Sub-Conta (`objects`, `custom-fields`, `custom-values`, `scoring/rules`, `tags`, `integrations` desconectar, `private-tokens`) e Visao/Configuracoes da Agencia (`sub-accounts`, `custom-menu-links`, `announcements`, `private-tokens`, `snapshots`, `templates`, `ideas`)
-- [ ] Validar `npm run lint && npm test && npm run build`
+- [x] Validar Membros (5 grupos) com CRUD 100% completo em `courses`, `communities` e `credentials` + Midia com CRUD em `folders` (`PATCH`/`DELETE`) e `assets` (`PATCH` renomear/mover, lixeira, restaurar, excluir)
+- [x] Implementar CRUD 100% completo em Reputacao (`requests`, `reviews/reply`, `video-testimonials`, `widgets`), Relatorios (`custom-reports`) e App Marketplace (`tickets`, instalar/desinstalar OAuth PKCE)
+- [x] Implementar CRUD 100% completo em Configuracoes Sub-Conta (`objects`, `custom-fields`, `custom-values`, `scoring/rules`, `tags`, `integrations` desconectar, `private-tokens`) e Visao/Configuracoes da Agencia (`sub-accounts`, `custom-menu-links`, `announcements`, `private-tokens`, `snapshots`, `templates`, `ideas`)
+- [x] Validar `npm run lint && npm test && npm run build`
 
 ### `QA-08` — Persistencia PostgreSQL Unificada (S04–S12), Seguranca e Verificacao E2E Producao
 - [ ] Unificar persistencia dos stores S04–S12 em PostgreSQL via `pgDriver` com migracao automatica de `env.DATA_DIR/*.json` e fallback seguro
