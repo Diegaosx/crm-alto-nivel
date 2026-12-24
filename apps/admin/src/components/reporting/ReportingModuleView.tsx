@@ -86,6 +86,8 @@ export const ReportingModuleView: React.FC<ReportingModuleViewProps> = ({
   activeSubPath,
 }) => {
   const t = useMemo(() => getCrmS11Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [activeTab, setActiveTab] = useState<ReportingTabKey>(() => resolveTab(activeSubPath));
   const [reports, setReports] = useState<CrmCustomReport[]>([]);
   const [newReportName, setNewReportName] = useState('');
@@ -310,13 +312,13 @@ export const ReportingModuleView: React.FC<ReportingModuleViewProps> = ({
               </div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <div className="text-slate-500">Opportunities Won</div>
+              <div className="text-slate-500">{L('Oportunidades Ganhas', 'Oportunidades Ganadas', 'Opportunities Won')}</div>
               <div className="text-xl font-bold text-slate-900 mt-1">
                 {attribution.kpis.opportunitiesWon}
               </div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <div className="text-slate-500">Total Leads</div>
+              <div className="text-slate-500">{L('Total de Leads', 'Total de Leads', 'Total Leads')}</div>
               <div className="text-xl font-bold text-slate-900 mt-1">
                 {attribution.kpis.totalLeads}
               </div>
@@ -374,11 +376,11 @@ export const ReportingModuleView: React.FC<ReportingModuleViewProps> = ({
             <table className="w-full text-left">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                 <tr>
-                  <th className="px-4 py-2">Agent</th>
-                  <th className="px-4 py-2">Direction</th>
-                  <th className="px-4 py-2">Status</th>
-                  <th className="px-4 py-2">Tracking Number</th>
-                  <th className="px-4 py-2">Duration</th>
+                  <th className="px-4 py-2">{L('Agente', 'Agente', 'Agent')}</th>
+                  <th className="px-4 py-2">{L('Direção', 'Dirección', 'Direction')}</th>
+                  <th className="px-4 py-2">{L('Status', 'Estado', 'Status')}</th>
+                  <th className="px-4 py-2">{L('Número de Rastreamento', 'Número de Seguimiento', 'Tracking Number')}</th>
+                  <th className="px-4 py-2">{L('Duração', 'Duración', 'Duration')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -429,13 +431,13 @@ export const ReportingModuleView: React.FC<ReportingModuleViewProps> = ({
             <table className="w-full text-left">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                 <tr>
-                  <th className="px-4 py-2">Calendar</th>
-                  <th className="px-4 py-2">Owner</th>
-                  <th className="px-4 py-2">Booked</th>
-                  <th className="px-4 py-2">Confirmed</th>
-                  <th className="px-4 py-2">Showed</th>
-                  <th className="px-4 py-2">No-Show</th>
-                  <th className="px-4 py-2">Cancelled</th>
+                  <th className="px-4 py-2">{L('Calendário', 'Calendario', 'Calendar')}</th>
+                  <th className="px-4 py-2">{L('Responsável', 'Responsable', 'Owner')}</th>
+                  <th className="px-4 py-2">{L('Agendados', 'Agendadas', 'Booked')}</th>
+                  <th className="px-4 py-2">{L('Confirmados', 'Confirmadas', 'Confirmed')}</th>
+                  <th className="px-4 py-2">{L('Compareceram', 'Asistieron', 'Showed')}</th>
+                  <th className="px-4 py-2">{L('Não compareceram', 'No asistieron', 'No-Show')}</th>
+                  <th className="px-4 py-2">{L('Cancelados', 'Canceladas', 'Cancelled')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -479,15 +481,15 @@ export const ReportingModuleView: React.FC<ReportingModuleViewProps> = ({
           {auditScore !== null && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
               <div className="border border-slate-200 rounded-lg p-3">
-                <div className="text-slate-500">Overall Presence Score</div>
+                <div className="text-slate-500">{L('Pontuação Geral de Presença', 'Puntuación General de Presencia', 'Overall Presence Score')}</div>
                 <div className="text-2xl font-bold text-blue-600">{auditScore}/100</div>
               </div>
               <div className="border border-slate-200 rounded-lg p-3">
-                <div className="text-slate-500">Listings Accuracy</div>
+                <div className="text-slate-500">{L('Precisão de Listagens', 'Precisión de Listados', 'Listings Accuracy')}</div>
                 <div className="text-2xl font-bold text-emerald-600">84%</div>
               </div>
               <div className="border border-slate-200 rounded-lg p-3">
-                <div className="text-slate-500">Reviews Velocity</div>
+                <div className="text-slate-500">{L('Velocidade de Avaliações', 'Velocidad de Reseñas', 'Reviews Velocity')}</div>
                 <div className="text-2xl font-bold text-amber-600">72/100</div>
               </div>
             </div>

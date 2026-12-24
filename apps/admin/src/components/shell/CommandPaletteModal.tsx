@@ -218,7 +218,15 @@ export function CommandPaletteModal({
           <button
             type="button"
             onClick={handleVoiceToggle}
-            title={listening ? t.commandPalette.voiceListening : 'Voice search'}
+            title={
+              listening
+                ? t.commandPalette.voiceListening
+                : locale === 'pt-BR'
+                  ? 'Busca por voz'
+                  : locale === 'es'
+                    ? 'Búsqueda por voz'
+                    : 'Voice search'
+            }
             className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
               listening
                 ? 'bg-red-50 text-red-600 ring-2 ring-red-200'
@@ -230,7 +238,9 @@ export function CommandPaletteModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close search"
+            aria-label={
+              locale === 'pt-BR' ? 'Fechar busca' : locale === 'es' ? 'Cerrar búsqueda' : 'Close search'
+            }
             className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />

@@ -51,21 +51,24 @@ export interface SiteAnalyticsTotals {
 }
 
 export const SitesAnalyticsTab: React.FC<{
+  locale: Locale;
   totals: SiteAnalyticsTotals | null;
   sites: CrmSiteAsset[];
-}> = ({ totals, sites }) => {
+}> = ({ locale, totals, sites }) => {
   const fmtMoney = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   return (
     <div className="space-y-4">
       {totals && (
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
           {[
-            ['Views', totals.views],
-            ['Unique Views', totals.uniqueViews],
+            [L('Visitas', 'Vistas', 'Views'), totals.views],
+            [L('Visitas Únicas', 'Vistas Únicas', 'Unique Views'), totals.uniqueViews],
             ['Opt-Ins', totals.optIns],
-            ['Conv. Rate', `${totals.conversionRate}%`],
-            ['Sales', totals.salesCount],
-            ['Revenue', fmtMoney(totals.revenueCents)],
+            [L('Taxa Conv.', 'Tasa Conv.', 'Conv. Rate'), `${totals.conversionRate}%`],
+            [L('Vendas', 'Ventas', 'Sales'), totals.salesCount],
+            [L('Receita', 'Ingresos', 'Revenue'), fmtMoney(totals.revenueCents)],
             ['EPV', fmtMoney(totals.epvCents)],
           ].map(([label, val]) => (
             <div key={String(label)} className="bg-white border border-slate-200 rounded-xl p-3.5">
@@ -78,19 +81,25 @@ export const SitesAnalyticsTab: React.FC<{
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2 text-xs font-bold text-slate-800">
           <BarChart3 className="w-4 h-4 text-blue-600" />
-          <span>Site Performance Breakdown</span>
+          <span>
+            {L(
+              'Desempenho por Site',
+              'Rendimiento por Sitio',
+              'Site Performance Breakdown'
+            )}
+          </span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead className="bg-slate-50 text-slate-500 uppercase text-[10px]">
               <tr>
-                <th className="px-4 py-2.5">Name</th>
-                <th className="px-4 py-2.5">Type</th>
-                <th className="px-4 py-2.5">Domain</th>
-                <th className="px-4 py-2.5">Views</th>
+                <th className="px-4 py-2.5">{locale === 'pt-BR' ? 'Nome' : locale === 'es' ? 'Nombre' : 'Name'}</th>
+                <th className="px-4 py-2.5">{locale === 'pt-BR' ? 'Tipo' : locale === 'es' ? 'Tipo' : 'Type'}</th>
+                <th className="px-4 py-2.5">{locale === 'pt-BR' ? 'Domínio' : locale === 'es' ? 'Dominio' : 'Domain'}</th>
+                <th className="px-4 py-2.5">{locale === 'pt-BR' ? 'Visitas' : locale === 'es' ? 'Vistas' : 'Views'}</th>
                 <th className="px-4 py-2.5">Opt-Ins</th>
-                <th className="px-4 py-2.5">Sales</th>
-                <th className="px-4 py-2.5">Revenue</th>
+                <th className="px-4 py-2.5">{locale === 'pt-BR' ? 'Vendas' : locale === 'es' ? 'Ventas' : 'Sales'}</th>
+                <th className="px-4 py-2.5">{locale === 'pt-BR' ? 'Receita' : locale === 'es' ? 'Ingresos' : 'Revenue'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -228,6 +237,8 @@ export const SitesClientPortalTab: React.FC<
   }
 > = ({ apiBase, headers, locale, config, onUpdated, showToast }) => {
   const t = useMemo(() => getCrmS10Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [draft, setDraft] = useState<CrmClientPortalConfig | null>(config);
 
   useEffect(() => {
@@ -257,7 +268,7 @@ export const SitesClientPortalTab: React.FC<
     >
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <label className="space-y-1">
-          <span className="font-semibold text-slate-700">Brand Name</span>
+          <span className="font-semibold text-slate-700">{L('Nome da Marca', 'Nombre de la Marca', 'Brand Name')}</span>
           <input
             type="text"
             value={draft.brandName}
@@ -266,7 +277,7 @@ export const SitesClientPortalTab: React.FC<
           />
         </label>
         <label className="space-y-1">
-          <span className="font-semibold text-slate-700">Portal Domain</span>
+          <span className="font-semibold text-slate-700">{L('Domínio do Portal', 'Dominio del Portal', 'Portal Domain')}</span>
           <input
             type="text"
             value={draft.domain}
@@ -339,6 +350,8 @@ export const SitesCapturesTab: React.FC<
   }
 > = ({ apiBase, headers, locale, kind, assets, submissions, onRefresh, onOpenBuilder, showToast }) => {
   const t = useMemo(() => getCrmS10Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [name, setName] = useState('');
 
   return (
@@ -446,6 +459,8 @@ export const SitesChatWidgetTab: React.FC<
   }
 > = ({ apiBase, headers, locale, widget, onUpdated, showToast }) => {
   const t = useMemo(() => getCrmS10Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [draft, setDraft] = useState<CrmChatWidgetConfig | null>(widget);
 
   useEffect(() => {
@@ -502,7 +517,9 @@ export const SitesChatWidgetTab: React.FC<
         </div>
 
         <label className="block space-y-1">
-          <span className="font-semibold text-slate-700">Greeting Message</span>
+          <span className="font-semibold text-slate-700">
+            {L('Mensagem de Boas-vindas', 'Mensaje de Bienvenida', 'Greeting Message')}
+          </span>
           <input
             type="text"
             value={draft.greetingMessage}
@@ -513,7 +530,9 @@ export const SitesChatWidgetTab: React.FC<
 
         <div className="grid grid-cols-2 gap-3">
           <label className="space-y-1">
-            <span className="font-semibold text-slate-700">Brand Color</span>
+            <span className="font-semibold text-slate-700">
+              {L('Cor da Marca', 'Color de la Marca', 'Brand Color')}
+            </span>
             <input
               type="color"
               value={draft.brandColor}
@@ -522,7 +541,9 @@ export const SitesChatWidgetTab: React.FC<
             />
           </label>
           <label className="space-y-1">
-            <span className="font-semibold text-slate-700">Position</span>
+            <span className="font-semibold text-slate-700">
+              {L('Posição', 'Posición', 'Position')}
+            </span>
             <select
               value={draft.position}
               onChange={(e) =>
@@ -533,8 +554,12 @@ export const SitesChatWidgetTab: React.FC<
               }
               className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
             >
-              <option value="bottom_right">Bottom Right</option>
-              <option value="bottom_left">Bottom Left</option>
+              <option value="bottom_right">
+                {L('Inferior Direito', 'Inferior Derecho', 'Bottom Right')}
+              </option>
+              <option value="bottom_left">
+                {L('Inferior Esquerdo', 'Inferior Izquierdo', 'Bottom Left')}
+              </option>
             </select>
           </label>
         </div>
@@ -545,7 +570,7 @@ export const SitesChatWidgetTab: React.FC<
             checked={draft.enabled}
             onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
           />
-          <span>Widget Enabled</span>
+          <span>{L('Widget Habilitado', 'Widget Habilitado', 'Widget Enabled')}</span>
         </label>
 
         <button
@@ -558,12 +583,14 @@ export const SitesChatWidgetTab: React.FC<
 
       <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <span className="font-bold text-slate-900">Embed Snippet</span>
+          <span className="font-bold text-slate-900">
+            {L('Código de Incorporação', 'Código de Inserción', 'Embed Snippet')}
+          </span>
           <button
             type="button"
             onClick={() => {
               void navigator.clipboard?.writeText(draft.embedSnippet);
-              showToast('ok', 'Snippet copied');
+              showToast('ok', L('Código copiado', 'Código copiado', 'Snippet copied'));
             }}
             className="px-2.5 py-1 rounded border border-slate-200 flex items-center gap-1 cursor-pointer hover:bg-slate-50"
           >
@@ -591,6 +618,8 @@ export const SitesQrCodesTab: React.FC<
   CommonProps & { qrCodes: QrCodeWithSvg[]; onRefresh: () => void }
 > = ({ apiBase, headers, locale, qrCodes, onRefresh, showToast }) => {
   const t = useMemo(() => getCrmS10Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [name, setName] = useState('');
   const [targetUrl, setTargetUrl] = useState('');
   const [fgColor, setFgColor] = useState('#0f172a');
@@ -758,6 +787,8 @@ export const SitesSettingsTab: React.FC<
   }
 > = ({ apiBase, headers, locale, domains, redirects, onRefresh, showToast }) => {
   const t = useMemo(() => getCrmS10Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [hostname, setHostname] = useState('');
   const [sourcePath, setSourcePath] = useState('');
   const [targetUrl, setTargetUrl] = useState('');
@@ -768,7 +799,7 @@ export const SitesSettingsTab: React.FC<
       <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
         <div className="font-bold text-slate-900 flex items-center gap-1.5">
           <ShieldCheck className="w-4 h-4 text-blue-600" />
-          <span>Custom Domains (DNS / SSL)</span>
+          <span>{L('Domínios Personalizados (DNS / SSL)', 'Dominios Personalizados (DNS / SSL)', 'Custom Domains (DNS / SSL)')}</span>
         </div>
         <form
           onSubmit={async (e) => {

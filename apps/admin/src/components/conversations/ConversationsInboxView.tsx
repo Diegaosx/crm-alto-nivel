@@ -175,6 +175,8 @@ export function ConversationsInboxView({
   onNavigateSubPath,
 }: ConversationsInboxViewProps) {
   const t = getCrmS06Translations(locale);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const authHeaders = useMemo(
     () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }),
     [token]
@@ -614,7 +616,7 @@ export function ConversationsInboxView({
                   type="text"
                   value={tagFilter}
                   onChange={(e) => setTagFilter(e.target.value)}
-                  placeholder="Tag..."
+                  placeholder={L('Tag...', 'Etiqueta...', 'Tag...')}
                   className="w-full border border-slate-200 rounded px-2 py-1"
                 />
               </div>
@@ -1260,7 +1262,7 @@ export function ConversationsInboxView({
                 </div>
                 <div className="border-t border-slate-100 pt-2.5 space-y-1.5">
                   <div className="flex justify-between gap-2">
-                    <span className="text-slate-500">Phone</span>
+                    <span className="text-slate-500">{L('Telefone', 'Teléfono', 'Phone')}</span>
                     <span className="font-medium text-slate-800">
                       {activeThread.contactPhone || '-'}
                     </span>
@@ -1289,7 +1291,7 @@ export function ConversationsInboxView({
                   </div>
                 </div>
                 <div className="border-t border-slate-100 pt-2.5 space-y-1.5">
-                  <p className="text-slate-500 font-medium">Tags</p>
+                  <p className="text-slate-500 font-medium">{L('Tags', 'Etiquetas', 'Tags')}</p>
                   <div className="flex flex-wrap gap-1">
                     {activeThread.tags.length > 0 ? (
                       activeThread.tags.map((tg) => (
@@ -1306,7 +1308,7 @@ export function ConversationsInboxView({
                   </div>
                 </div>
                 <div className="border-t border-slate-100 pt-2.5 space-y-1.5">
-                  <p className="text-slate-500 font-medium">Active Workflows</p>
+                  <p className="text-slate-500 font-medium">{L('Workflows Ativos', 'Workflows Activos', 'Active Workflows')}</p>
                   {activeThread.activeWorkflows.length > 0 ? (
                     activeThread.activeWorkflows.map((wf) => (
                       <div
@@ -1410,7 +1412,7 @@ export function ConversationsInboxView({
             <input
               type="text"
               required
-              placeholder="Contact Name"
+              placeholder={L('Nome do Contato', 'Nombre del Contacto', 'Contact Name')}
               value={composeForm.contactName}
               onChange={(e) => setComposeForm({ ...composeForm, contactName: e.target.value })}
               className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2"
@@ -1418,14 +1420,14 @@ export function ConversationsInboxView({
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="email"
-                placeholder="Email"
+                placeholder={L('E-mail', 'Correo', 'Email')}
                 value={composeForm.contactEmail}
                 onChange={(e) => setComposeForm({ ...composeForm, contactEmail: e.target.value })}
                 className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2"
               />
               <input
                 type="text"
-                placeholder="Phone"
+                placeholder={L('Telefone', 'Teléfono', 'Phone')}
                 value={composeForm.contactPhone}
                 onChange={(e) => setComposeForm({ ...composeForm, contactPhone: e.target.value })}
                 className="w-full text-xs border border-slate-200 rounded-lg px-3 py-2"

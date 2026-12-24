@@ -373,7 +373,7 @@ export const AgencyAskAiView: React.FC<AgencyAskAiViewProps> = ({
           <button
             type="button"
             onClick={() => setPlusMenuOpen((p) => !p)}
-            title="Templates"
+            title={locale === 'pt-BR' ? 'Modelos' : locale === 'es' ? 'Plantillas' : 'Templates'}
             className="w-9 h-9 rounded-lg text-slate-600 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
           >
             <LayoutGrid className="w-4 h-4" />
@@ -437,7 +437,7 @@ export const AgencyAskAiView: React.FC<AgencyAskAiViewProps> = ({
                 type="button"
                 onClick={() => setSearchOpen((p) => !p)}
                 className="p-1.5 rounded-md text-slate-600 hover:bg-slate-200/70 cursor-pointer"
-                title="Search chats"
+                title={locale === 'pt-BR' ? 'Buscar conversas' : locale === 'es' ? 'Buscar chats' : 'Search chats'}
               >
                 <Search className="w-3.5 h-3.5" />
               </button>
@@ -576,7 +576,7 @@ export const AgencyAskAiView: React.FC<AgencyAskAiViewProps> = ({
                             type="button"
                             onClick={() => void handleDeleteThread(th.id)}
                             className="p-1 rounded hover:bg-rose-100 text-slate-500 hover:text-rose-600 cursor-pointer"
-                            title="Delete"
+                            title={locale === 'pt-BR' ? 'Excluir' : locale === 'es' ? 'Eliminar' : 'Delete'}
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
@@ -598,7 +598,7 @@ export const AgencyAskAiView: React.FC<AgencyAskAiViewProps> = ({
             type="button"
             onClick={() => setSidebarOpen(true)}
             className="absolute left-3 top-3 p-1.5 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer z-10"
-            title="Open chats sidebar"
+            title={locale === 'pt-BR' ? 'Abrir barra lateral de conversas' : locale === 'es' ? 'Abrir barra lateral de chats' : 'Open chats sidebar'}
           >
             <PanelLeft className="w-4 h-4" />
           </button>
@@ -937,7 +937,7 @@ export const AgencyAskAiView: React.FC<AgencyAskAiViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onNavigateSetting('ai_engine')}
-                      title="Manage AI Engine (HubAgy / OpenRouter)"
+                      title={locale === 'pt-BR' ? 'Gerenciar Motor de IA (HubAgy / OpenRouter)' : locale === 'es' ? 'Gestionar Motor IA (HubAgy / OpenRouter)' : 'Manage AI Engine (HubAgy / OpenRouter)'}
                       className="p-1.5 rounded-lg text-slate-400 hover:text-violet-700 hover:bg-violet-50 cursor-pointer"
                     >
                       <Settings className="w-3.5 h-3.5" />
@@ -954,7 +954,7 @@ export const AgencyAskAiView: React.FC<AgencyAskAiViewProps> = ({
                         ? 'bg-rose-100 text-rose-600'
                         : 'text-slate-600 hover:bg-slate-100'
                     }`}
-                    title="Voice input"
+                    title={locale === 'pt-BR' ? 'Entrada por voz' : locale === 'es' ? 'Entrada por voz' : 'Voice input'}
                   >
                     {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
                   </button>
@@ -962,7 +962,7 @@ export const AgencyAskAiView: React.FC<AgencyAskAiViewProps> = ({
                     type="button"
                     disabled={sending}
                     onClick={() => void handleSend()}
-                    aria-label="Send"
+                    aria-label={locale === 'pt-BR' ? 'Enviar' : locale === 'es' ? 'Enviar' : 'Send'}
                     className="w-9 h-9 rounded-full bg-[#0d6efd] hover:bg-[#0b5ed7] disabled:bg-slate-300 text-white flex items-center justify-center shadow-xs transition-colors cursor-pointer"
                   >
                     {sending ? (

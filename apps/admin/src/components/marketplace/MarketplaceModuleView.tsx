@@ -49,6 +49,8 @@ export const MarketplaceModuleView: React.FC<MarketplaceModuleViewProps> = ({
   activeSubPath,
 }) => {
   const t = useMemo(() => getCrmS11Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [activeTab, setActiveTab] = useState<MarketplaceTabKey>(() => resolveTab(activeSubPath));
   const [apps, setApps] = useState<CrmMarketplaceApp[]>([]);
   const [installed, setInstalled] = useState<CrmInstalledApp[]>([]);
@@ -213,7 +215,7 @@ export const MarketplaceModuleView: React.FC<MarketplaceModuleViewProps> = ({
                     </div>
                   )}
                   {isOpen && group !== 'pricing' && group !== 'categories' && (
-                    <div className="mt-1.5 text-[11px] text-slate-400">All options active</div>
+                    <div className="mt-1.5 text-[11px] text-slate-400">{L('Todas as opções ativas', 'Todas las opciones activas', 'All options active')}</div>
                   )}
                 </div>
               );
@@ -299,7 +301,7 @@ export const MarketplaceModuleView: React.FC<MarketplaceModuleViewProps> = ({
                   <th className="px-4 py-2">PKCE Challenge</th>
                   <th className="px-4 py-2">Scopes</th>
                   <th className="px-4 py-2">Markup</th>
-                  <th className="px-4 py-2">Action</th>
+                  <th className="px-4 py-2">{L('Ação', 'Acción', 'Action')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -334,9 +336,13 @@ export const MarketplaceModuleView: React.FC<MarketplaceModuleViewProps> = ({
       {/* RESELLING */}
       {activeTab === 'reselling' && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3 text-xs">
-          <div className="font-bold text-sm text-slate-900">White-Label App Reselling</div>
+          <div className="font-bold text-sm text-slate-900">{L('Revenda de Apps White-Label', 'Reventa de Apps White-Label', 'White-Label App Reselling')}</div>
           <p className="text-slate-600">
-            Configure markup percentages for sub-account installs with encrypted OAuth 2.0 PKCE credentials.
+            {L(
+              'Configure percentuais de markup para instalações em sub-contas com credenciais OAuth 2.0 PKCE criptografadas.',
+              'Configura porcentajes de margen para instalaciones en subcuentas con credenciales OAuth 2.0 PKCE cifradas.',
+              'Configure markup percentages for sub-account installs with encrypted OAuth 2.0 PKCE credentials.',
+            )}
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {apps
@@ -345,7 +351,7 @@ export const MarketplaceModuleView: React.FC<MarketplaceModuleViewProps> = ({
                 <div key={a.id} className="border border-slate-200 rounded-lg p-3 flex items-center justify-between">
                   <div>
                     <div className="font-semibold text-slate-900">{a.name}</div>
-                    <div className="text-slate-500">Default markup: 20%</div>
+                    <div className="text-slate-500">{L('Markup padrão: 20%', 'Margen predeterminado: 20%', 'Default markup: 20%')}</div>
                   </div>
                   <button
                     type="button"
@@ -370,11 +376,11 @@ export const MarketplaceModuleView: React.FC<MarketplaceModuleViewProps> = ({
             </div>
           </div>
           <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <div className="text-slate-500">Active Sub-Account Installs</div>
+            <div className="text-slate-500">{L('Instalações Ativas em Sub-contas', 'Instalaciones Activas en Subcuentas', 'Active Sub-Account Installs')}</div>
             <div className="text-2xl font-bold text-blue-600 mt-1">{installed.length}</div>
           </div>
           <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <div className="text-slate-500">Net Partner Margin</div>
+            <div className="text-slate-500">{L('Margem Líquida de Parceiro', 'Margen Neto de Socio', 'Net Partner Margin')}</div>
             <div className="text-2xl font-bold text-emerald-600 mt-1">
               ${(installed.length * 14.7).toFixed(2)}
             </div>
@@ -427,9 +433,9 @@ export const MarketplaceModuleView: React.FC<MarketplaceModuleViewProps> = ({
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                 <tr>
                   <th className="px-4 py-2">App</th>
-                  <th className="px-4 py-2">Subject</th>
-                  <th className="px-4 py-2">Status</th>
-                  <th className="px-4 py-2">Created</th>
+                  <th className="px-4 py-2">{L('Assunto', 'Asunto', 'Subject')}</th>
+                  <th className="px-4 py-2">{L('Status', 'Estado', 'Status')}</th>
+                  <th className="px-4 py-2">{L('Criado em', 'Creado el', 'Created')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">

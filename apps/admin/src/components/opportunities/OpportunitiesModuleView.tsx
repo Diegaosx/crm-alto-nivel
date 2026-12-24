@@ -63,6 +63,8 @@ export function OpportunitiesModuleView({
   forceTab,
 }: OpportunitiesModuleViewProps) {
   const t = getCrmS05Translations(locale);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
 
   const activeTab: ViewTab = useMemo(() => {
     if (forceTab) return forceTab;
@@ -561,10 +563,10 @@ export function OpportunitiesModuleView({
                 }
                 className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-700"
               >
-                <option value="updated_desc">Recent</option>
-                <option value="value_desc">Value: High - Low</option>
-                <option value="value_asc">Value: Low - High</option>
-                <option value="title_asc">Title A - Z</option>
+                <option value="updated_desc">{L('Recentes', 'Recientes', 'Recent')}</option>
+                <option value="value_desc">{L('Valor: Maior - Menor', 'Valor: Mayor - Menor', 'Value: High - Low')}</option>
+                <option value="value_asc">{L('Valor: Menor - Maior', 'Valor: Menor - Mayor', 'Value: Low - High')}</option>
+                <option value="title_asc">{L('Título A - Z', 'Título A - Z', 'Title A - Z')}</option>
               </select>
 
               <div className="relative">
@@ -810,13 +812,13 @@ export function OpportunitiesModuleView({
                         onChange={toggleAllRows}
                       />
                     </th>
-                    <th className="px-3 py-2.5 font-semibold">Opportunity</th>
-                    <th className="px-3 py-2.5 font-semibold">Contact</th>
-                    <th className="px-3 py-2.5 font-semibold">Stage</th>
-                    <th className="px-3 py-2.5 font-semibold">Status</th>
-                    <th className="px-3 py-2.5 font-semibold">Value</th>
-                    <th className="px-3 py-2.5 font-semibold">Owner</th>
-                    <th className="px-3 py-2.5 font-semibold">Source</th>
+                    <th className="px-3 py-2.5 font-semibold">{L('Oportunidade', 'Oportunidad', 'Opportunity')}</th>
+                    <th className="px-3 py-2.5 font-semibold">{L('Contato', 'Contacto', 'Contact')}</th>
+                    <th className="px-3 py-2.5 font-semibold">{L('Etapa', 'Etapa', 'Stage')}</th>
+                    <th className="px-3 py-2.5 font-semibold">{L('Status', 'Estado', 'Status')}</th>
+                    <th className="px-3 py-2.5 font-semibold">{L('Valor', 'Valor', 'Value')}</th>
+                    <th className="px-3 py-2.5 font-semibold">{L('Responsável', 'Responsable', 'Owner')}</th>
+                    <th className="px-3 py-2.5 font-semibold">{L('Origem', 'Fuente', 'Source')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1269,7 +1271,7 @@ export function OpportunitiesModuleView({
             </div>
             <div className="p-5 space-y-3 text-xs">
               <div>
-                <label className="block font-medium text-slate-700 mb-1">Opportunity Title</label>
+                <label className="block font-medium text-slate-700 mb-1">{L('Título da Oportunidade', 'Título de la Oportunidad', 'Opportunity Title')}</label>
                 <input
                   type="text"
                   value={newOppForm.title}
@@ -1280,7 +1282,7 @@ export function OpportunitiesModuleView({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">Contact Name</label>
+                  <label className="block font-medium text-slate-700 mb-1">{L('Nome do Contato', 'Nombre del Contacto', 'Contact Name')}</label>
                   <input
                     type="text"
                     value={newOppForm.contactName}
@@ -1289,7 +1291,7 @@ export function OpportunitiesModuleView({
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">Business Name</label>
+                  <label className="block font-medium text-slate-700 mb-1">{L('Nome da Empresa', 'Nombre de la Empresa', 'Business Name')}</label>
                   <input
                     type="text"
                     value={newOppForm.businessName}
@@ -1300,7 +1302,7 @@ export function OpportunitiesModuleView({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">Stage</label>
+                  <label className="block font-medium text-slate-700 mb-1">{L('Etapa', 'Etapa', 'Stage')}</label>
                   <select
                     value={newOppForm.stageId}
                     onChange={(e) => setNewOppForm({ ...newOppForm, stageId: e.target.value })}
@@ -1314,7 +1316,7 @@ export function OpportunitiesModuleView({
                   </select>
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">Value ($)</label>
+                  <label className="block font-medium text-slate-700 mb-1">{L('Valor ($)', 'Valor ($)', 'Value ($)')}</label>
                   <input
                     type="number"
                     min={0}
@@ -1326,7 +1328,7 @@ export function OpportunitiesModuleView({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">Source</label>
+                  <label className="block font-medium text-slate-700 mb-1">{L('Origem', 'Fuente', 'Source')}</label>
                   <input
                     type="text"
                     value={newOppForm.source}
@@ -1335,7 +1337,9 @@ export function OpportunitiesModuleView({
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">Owner Email</label>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    {L('E-mail do Responsável', 'Correo del Responsable', 'Owner Email')}
+                  </label>
                   <input
                     type="text"
                     value={newOppForm.assignedTo}
@@ -1345,7 +1349,9 @@ export function OpportunitiesModuleView({
                 </div>
               </div>
               <div>
-                <label className="block font-medium text-slate-700 mb-1">Tags (comma separated)</label>
+                <label className="block font-medium text-slate-700 mb-1">
+                  {L('Tags (separadas por vírgula)', 'Etiquetas (separadas por coma)', 'Tags (comma separated)')}
+                </label>
                 <input
                   type="text"
                   value={newOppForm.tags}
@@ -1424,7 +1430,9 @@ export function OpportunitiesModuleView({
                 <>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-medium text-slate-700 mb-1">Title</label>
+                      <label className="block font-medium text-slate-700 mb-1">
+                        {L('Título', 'Título', 'Title')}
+                      </label>
                       <input
                         type="text"
                         value={editOpp.title}
@@ -1433,7 +1441,7 @@ export function OpportunitiesModuleView({
                       />
                     </div>
                     <div>
-                      <label className="block font-medium text-slate-700 mb-1">Value ($)</label>
+                      <label className="block font-medium text-slate-700 mb-1">{L('Valor ($)', 'Valor ($)', 'Value ($)')}</label>
                       <input
                         type="number"
                         value={Math.round(editOpp.valueCents / 100)}
@@ -1449,7 +1457,7 @@ export function OpportunitiesModuleView({
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-medium text-slate-700 mb-1">Stage</label>
+                      <label className="block font-medium text-slate-700 mb-1">{L('Etapa', 'Etapa', 'Stage')}</label>
                       <select
                         value={editOpp.stageId}
                         onChange={(e) => setEditOpp({ ...editOpp, stageId: e.target.value })}
@@ -1481,7 +1489,9 @@ export function OpportunitiesModuleView({
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-medium text-slate-700 mb-1">Owner</label>
+                      <label className="block font-medium text-slate-700 mb-1">
+                        {L('Responsável', 'Responsable', 'Owner')}
+                      </label>
                       <input
                         type="text"
                         value={editOpp.assignedTo}
@@ -1490,7 +1500,7 @@ export function OpportunitiesModuleView({
                       />
                     </div>
                     <div>
-                      <label className="block font-medium text-slate-700 mb-1">Source</label>
+                      <label className="block font-medium text-slate-700 mb-1">{L('Origem', 'Fuente', 'Source')}</label>
                       <input
                         type="text"
                         value={editOpp.source}
@@ -1533,10 +1543,10 @@ export function OpportunitiesModuleView({
               {editModalTab === 'associations' && (
                 <div className="space-y-2">
                   <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                    <strong>Contact:</strong> {editOpp.contactName || '-'}
+                    <strong>{L('Contato:', 'Contacto:', 'Contact:')}</strong> {editOpp.contactName || '-'}
                   </div>
                   <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                    <strong>Company:</strong> {editOpp.businessName || '-'}
+                    <strong>{L('Empresa:', 'Empresa:', 'Company:')}</strong> {editOpp.businessName || '-'}
                   </div>
                 </div>
               )}

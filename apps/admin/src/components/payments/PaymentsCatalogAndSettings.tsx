@@ -61,6 +61,8 @@ export function PaymentsProductsTab({
   onReload,
 }: ProductsTabProps) {
   const t = getCrmS07Translations(locale);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const authHeaders = useMemo(
     () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }),
     [token]
@@ -249,10 +251,10 @@ export function PaymentsProductsTab({
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
                 <tr>
-                  <th className="px-4 py-2.5 font-medium">Product</th>
-                  <th className="px-4 py-2.5 font-medium">Collection</th>
-                  <th className="px-4 py-2.5 font-medium">Prices</th>
-                  <th className="px-4 py-2.5 font-medium">Store Sync</th>
+                  <th className="px-4 py-2.5 font-medium">{L('Produto', 'Producto', 'Product')}</th>
+                  <th className="px-4 py-2.5 font-medium">{L('Coleção', 'Colección', 'Collection')}</th>
+                  <th className="px-4 py-2.5 font-medium">{L('Preços', 'Precios', 'Prices')}</th>
+                  <th className="px-4 py-2.5 font-medium">{L('Sincronização Loja', 'Sincronización Tienda', 'Store Sync')}</th>
                   <th className="px-4 py-2.5 font-medium text-right">{t.common.actions}</th>
                 </tr>
               </thead>
@@ -365,10 +367,10 @@ export function PaymentsProductsTab({
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
               <tr>
-                <th className="px-4 py-2.5 font-medium">Product / Variant</th>
+                <th className="px-4 py-2.5 font-medium">{L('Produto / Variante', 'Producto / Variante', 'Product / Variant')}</th>
                 <th className="px-4 py-2.5 font-medium">SKU</th>
-                <th className="px-4 py-2.5 font-medium">Price</th>
-                <th className="px-4 py-2.5 font-medium">Stock</th>
+                <th className="px-4 py-2.5 font-medium">{L('Preço', 'Precio', 'Price')}</th>
+                <th className="px-4 py-2.5 font-medium">{L('Estoque', 'Stock', 'Stock')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -428,27 +430,27 @@ export function PaymentsProductsTab({
               required
               value={productForm.title}
               onChange={(e) => setProductForm({ ...productForm, title: e.target.value })}
-              placeholder="Product title"
+              placeholder={L('Título do produto', 'Título del producto', 'Product title')}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200"
             />
             <textarea
               rows={2}
               value={productForm.description}
               onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
-              placeholder="Description"
+              placeholder={L('Descrição', 'Descripción', 'Description')}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200"
             />
             <div className="grid grid-cols-2 gap-2">
               <input
                 value={productForm.collection}
                 onChange={(e) => setProductForm({ ...productForm, collection: e.target.value })}
-                placeholder="Collection"
+                placeholder={L('Coleção', 'Colección', 'Collection')}
                 className="px-3 py-2 text-xs rounded-lg border border-slate-200"
               />
               <input
                 value={productForm.sku}
                 onChange={(e) => setProductForm({ ...productForm, sku: e.target.value })}
-                placeholder="SKU (optional)"
+                placeholder={L('SKU (opcional)', 'SKU (opcional)', 'SKU (optional)')}
                 className="px-3 py-2 text-xs rounded-lg border border-slate-200"
               />
             </div>
@@ -458,7 +460,7 @@ export function PaymentsProductsTab({
                 step="0.01"
                 value={productForm.priceDollars}
                 onChange={(e) => setProductForm({ ...productForm, priceDollars: e.target.value })}
-                placeholder="Price ($)"
+                placeholder={L('Preço ($)', 'Precio ($)', 'Price ($)')}
                 className="px-3 py-2 text-xs rounded-lg border border-slate-200"
               />
               <select
@@ -532,6 +534,8 @@ export function PaymentsCouponsTab({
   onReload,
 }: CouponsTabProps) {
   const t = getCrmS07Translations(locale);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const authHeaders = useMemo(
     () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }),
     [token]
@@ -639,9 +643,9 @@ export function PaymentsCouponsTab({
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
             <tr>
-              <th className="px-4 py-2.5 font-medium">Name / Code</th>
-              <th className="px-4 py-2.5 font-medium">Discount</th>
-              <th className="px-4 py-2.5 font-medium">Redemptions</th>
+              <th className="px-4 py-2.5 font-medium">{L('Nome / Código', 'Nombre / Código', 'Name / Code')}</th>
+              <th className="px-4 py-2.5 font-medium">{L('Desconto', 'Descuento', 'Discount')}</th>
+              <th className="px-4 py-2.5 font-medium">{L('Resgates', 'Canjes', 'Redemptions')}</th>
               <th className="px-4 py-2.5 font-medium">{t.common.status}</th>
               <th className="px-4 py-2.5 font-medium text-right">{t.common.actions}</th>
             </tr>
@@ -710,7 +714,7 @@ export function PaymentsCouponsTab({
               required
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="Coupon name"
+              placeholder={L('Nome do cupom', 'Nombre del cupón', 'Coupon name')}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200"
             />
             <div className="flex gap-2">
@@ -817,6 +821,8 @@ export function PaymentsGiftCardsTab({
   onReload,
 }: GiftCardsTabProps) {
   const t = getCrmS07Translations(locale);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const authHeaders = useMemo(
     () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }),
     [token]
@@ -989,7 +995,7 @@ export function PaymentsGiftCardsTab({
                 min="1"
                 value={form.amountDollars}
                 onChange={(e) => setForm({ ...form, amountDollars: e.target.value })}
-                placeholder="Amount ($)"
+                placeholder={L('Valor ($)', 'Monto ($)', 'Amount ($)')}
                 className="px-3 py-2 text-xs rounded-lg border border-slate-200"
               />
               <input
@@ -1046,7 +1052,7 @@ export function PaymentsGiftCardsTab({
             <input
               value={redeemNote}
               onChange={(e) => setRedeemNote(e.target.value)}
-              placeholder="Order reference / note"
+              placeholder={L('Referência do pedido / nota', 'Referencia del pedido / nota', 'Order reference / note')}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200"
             />
             <div className="flex justify-end gap-2 pt-2">
@@ -1087,6 +1093,8 @@ export function PaymentsSettingsTab({
   onReload,
 }: SettingsTabProps) {
   const t = getCrmS07Translations(locale);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const authHeaders = useMemo(
     () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }),
     [token]
@@ -1206,14 +1214,14 @@ export function PaymentsSettingsTab({
                   setDraft({ ...draft, receipts: { ...draft.receipts, enabled: e.target.checked } })
                 }
               />
-              Auto-send email receipts
+              {L('Enviar recibos por e-mail automaticamente', 'Enviar recibos por correo automáticamente', 'Auto-send email receipts')}
             </label>
             <input
               value={draft.receipts.title}
               onChange={(e) =>
                 setDraft({ ...draft, receipts: { ...draft.receipts, title: e.target.value } })
               }
-              placeholder="Title"
+              placeholder={L('Título', 'Título', 'Title')}
               className="px-3 py-2 rounded-lg border border-slate-200"
             />
             <div className="flex gap-2">
@@ -1242,7 +1250,7 @@ export function PaymentsSettingsTab({
               onChange={(e) =>
                 setDraft({ ...draft, receipts: { ...draft.receipts, fromName: e.target.value } })
               }
-              placeholder="From Name"
+              placeholder={L('Nome do Remetente', 'Nombre del Remitente', 'From Name')}
               className="px-3 py-2 rounded-lg border border-slate-200"
             />
             <input
@@ -1250,7 +1258,7 @@ export function PaymentsSettingsTab({
               onChange={(e) =>
                 setDraft({ ...draft, receipts: { ...draft.receipts, fromEmail: e.target.value } })
               }
-              placeholder="From Email"
+              placeholder={L('E-mail do Remetente', 'Correo del Remitente', 'From Email')}
               className="px-3 py-2 rounded-lg border border-slate-200"
             />
             <input
@@ -1258,7 +1266,7 @@ export function PaymentsSettingsTab({
               onChange={(e) =>
                 setDraft({ ...draft, receipts: { ...draft.receipts, subject: e.target.value } })
               }
-              placeholder="Email Subject"
+              placeholder={L('Assunto do E-mail', 'Asunto del Correo', 'Email Subject')}
               className="sm:col-span-2 px-3 py-2 rounded-lg border border-slate-200"
             />
             <textarea
@@ -1267,7 +1275,7 @@ export function PaymentsSettingsTab({
               onChange={(e) =>
                 setDraft({ ...draft, receipts: { ...draft.receipts, notes: e.target.value } })
               }
-              placeholder="Footer notes"
+              placeholder={L('Notas do rodapé', 'Notas del pie', 'Footer notes')}
               className="sm:col-span-2 px-3 py-2 rounded-lg border border-slate-200"
             />
           </div>
@@ -1277,7 +1285,9 @@ export function PaymentsSettingsTab({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div className="space-y-3">
               <label className="block">
-                <span className="text-slate-600 font-medium">Theme</span>
+                <span className="text-slate-600 font-medium">
+                  {L('Tema', 'Tema', 'Theme')}
+                </span>
                 <select
                   value={draft.paymentLinks.theme}
                   onChange={(e) =>
@@ -1291,14 +1301,16 @@ export function PaymentsSettingsTab({
                   }
                   className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
                 >
-                  <option value="light">Light</option>
-                  <option value="slate">Slate</option>
-                  <option value="brand">Brand Board</option>
+                  <option value="light">{L('Claro', 'Claro', 'Light')}</option>
+                  <option value="slate">{L('Ardósia', 'Pizarra', 'Slate')}</option>
+                  <option value="brand">{L('Identidade da Marca', 'Identidad de Marca', 'Brand Board')}</option>
                 </select>
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <label className="block">
-                  <span className="text-slate-600 font-medium">Background</span>
+                  <span className="text-slate-600 font-medium">
+                    {L('Fundo', 'Fondo', 'Background')}
+                  </span>
                   <input
                     type="color"
                     value={draft.paymentLinks.backgroundColor}
@@ -1312,7 +1324,9 @@ export function PaymentsSettingsTab({
                   />
                 </label>
                 <label className="block">
-                  <span className="text-slate-600 font-medium">Button</span>
+                  <span className="text-slate-600 font-medium">
+                    {L('Botão', 'Botón', 'Button')}
+                  </span>
                   <input
                     type="color"
                     value={draft.paymentLinks.buttonColor}
@@ -1394,7 +1408,11 @@ export function PaymentsSettingsTab({
                   })
                 }
               />
-              Enable processing / convenience fee
+              {L(
+                'Ativar taxa de processamento / conveniência',
+                'Activar cargo de procesamiento / conveniencia',
+                'Enable processing / convenience fee'
+              )}
             </label>
             <input
               value={draft.miscellaneousCharges.label}
@@ -1404,7 +1422,7 @@ export function PaymentsSettingsTab({
                   miscellaneousCharges: { ...draft.miscellaneousCharges, label: e.target.value },
                 })
               }
-              placeholder="Fee label"
+              placeholder={L('Rótulo da taxa', 'Etiqueta del cargo', 'Fee label')}
               className="px-3 py-2 rounded-lg border border-slate-200"
             />
             <input
@@ -1444,7 +1462,9 @@ export function PaymentsSettingsTab({
         {section === 'subscriptions' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <label className="block">
-              <span className="text-slate-600">Retry count</span>
+              <span className="text-slate-600">
+                {L('Número de tentativas', 'Número de reintentos', 'Retry count')}
+              </span>
               <input
                 type="number"
                 value={draft.subscriptions.retryCount}
@@ -1461,7 +1481,9 @@ export function PaymentsSettingsTab({
               />
             </label>
             <label className="block">
-              <span className="text-slate-600">Retry interval (days)</span>
+              <span className="text-slate-600">
+                {L('Intervalo entre tentativas (dias)', 'Intervalo entre reintentos (días)', 'Retry interval (days)')}
+              </span>
               <input
                 type="number"
                 value={draft.subscriptions.retryIntervalDays}
@@ -1478,7 +1500,9 @@ export function PaymentsSettingsTab({
               />
             </label>
             <label className="sm:col-span-2 block">
-              <span className="text-slate-600">Final failure action</span>
+              <span className="text-slate-600">
+                {L('Ação final em caso de falha', 'Acción final en caso de fallo', 'Final failure action')}
+              </span>
               <select
                 value={draft.subscriptions.finalFailureAction}
                 onChange={(e) =>
@@ -1492,9 +1516,9 @@ export function PaymentsSettingsTab({
                 }
                 className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
               >
-                <option value="cancel">Cancel subscription</option>
-                <option value="mark_unpaid">Mark unpaid</option>
-                <option value="leave_active">Leave active</option>
+                <option value="cancel">{L('Cancelar assinatura', 'Cancelar suscripción', 'Cancel subscription')}</option>
+                <option value="mark_unpaid">{L('Marcar como não paga', 'Marcar como impaga', 'Mark unpaid')}</option>
+                <option value="leave_active">{L('Manter ativa', 'Dejar activa', 'Leave active')}</option>
               </select>
             </label>
             <label className="sm:col-span-2 flex items-center gap-2 text-slate-700">
@@ -1511,7 +1535,11 @@ export function PaymentsSettingsTab({
                   })
                 }
               />
-              Auto-create invoice on failed charge
+              {L(
+                'Gerar fatura automaticamente em cobrança recusada',
+                'Crear factura automáticamente en cobro fallido',
+                'Auto-create invoice on failed charge'
+              )}
             </label>
           </div>
         )}
@@ -1537,7 +1565,7 @@ export function PaymentsSettingsTab({
                     taxes: { ...draft.taxes, defaultRatePct: Number(e.target.value) || 0 },
                   })
                 }
-                placeholder="Default Rate (%)"
+                placeholder={L('Alíquota padrão (%)', 'Tasa predeterminada (%)', 'Default Rate (%)')}
                 className="px-3 py-2 rounded-lg border border-slate-200"
               />
             </div>
@@ -1552,7 +1580,7 @@ export function PaymentsSettingsTab({
                   })
                 }
               />
-              Prices already include tax
+              {L('Os preços já incluem impostos', 'Los precios ya incluyen impuestos', 'Prices already include tax')}
             </label>
           </div>
         )}
@@ -1718,6 +1746,8 @@ export function PaymentsIntegrationsTab({
   onReload,
 }: IntegrationsTabProps) {
   const t = getCrmS07Translations(locale);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const authHeaders = useMemo(
     () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }),
     [token]

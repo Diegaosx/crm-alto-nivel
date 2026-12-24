@@ -66,6 +66,8 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
   onNavigateSubPath,
 }) => {
   const t = useMemo(() => getCrmS11Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [activeTab, setActiveTab] = useState<ReputationTabKey>(() => resolveTab(activeSubPath));
   const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
@@ -168,32 +170,32 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
         <div className="space-y-4 text-xs">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <div className="text-slate-500">Invites Sent</div>
+              <div className="text-slate-500">{L('Convites Enviados', 'Invitaciones Enviadas', 'Invites Sent')}</div>
               <div className="text-2xl font-bold text-slate-900 mt-1">
                 {overview.invitesSent}{' '}
                 <span className="text-xs font-normal text-slate-400">/ {overview.invitesGoal}</span>
               </div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <div className="text-slate-500">Reviews Received</div>
+              <div className="text-slate-500">{L('Avaliações Recebidas', 'Reseñas Recibidas', 'Reviews Received')}</div>
               <div className="text-2xl font-bold text-slate-900 mt-1">{overview.reviewsReceived}</div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <div className="text-slate-500">Average Rating</div>
+              <div className="text-slate-500">{L('Nota Média', 'Calificación Promedio', 'Average Rating')}</div>
               <div className="text-2xl font-bold text-amber-600 mt-1 flex items-center gap-1">
                 {overview.avgRating}
                 <Star className="w-5 h-5 fill-amber-400 text-amber-400" />
               </div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <div className="text-slate-500">Response Rate</div>
+              <div className="text-slate-500">{L('Taxa de Resposta', 'Tasa de Respuesta', 'Response Rate')}</div>
               <div className="text-2xl font-bold text-emerald-600 mt-1">{overview.responseRate}%</div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-              <div className="font-bold text-sm text-slate-900">Onboarding Checklist (6 steps)</div>
+              <div className="font-bold text-sm text-slate-900">{L('Checklist de Onboarding (6 etapas)', 'Lista de Onboarding (6 pasos)', 'Onboarding Checklist (6 steps)')}</div>
               <div className="space-y-2">
                 {overview.checklist.map((item) => (
                   <div
@@ -226,7 +228,7 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
                       onClick={() => handleSelectTab(item.targetTab)}
                       className="text-blue-600 font-semibold hover:underline cursor-pointer"
                     >
-                      Open
+                      {L('Abrir', 'Abrir', 'Open')}
                     </button>
                   </div>
                 ))}
@@ -234,7 +236,7 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
             </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-              <div className="font-bold text-sm text-slate-900">Sentiment Breakdown</div>
+              <div className="font-bold text-sm text-slate-900">{L('Análise de Sentimento', 'Análisis de Sentimiento', 'Sentiment Breakdown')}</div>
               {(['positive', 'neutral', 'negative'] as const).map((k) => {
                 const count = overview.sentiment[k];
                 const total = Math.max(1, overview.reviewsReceived);
@@ -268,21 +270,21 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
           <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-2 items-center">
             <input
               type="text"
-              placeholder="Contact name"
+              placeholder={L('Nome do contato', 'Nombre del contacto', 'Contact name')}
               value={reqName}
               onChange={(e) => setReqName(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200"
             />
             <input
               type="email"
-              placeholder="Email"
+              placeholder={L('E-mail', 'Correo', 'Email')}
               value={reqEmail}
               onChange={(e) => setReqEmail(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200"
             />
             <input
               type="text"
-              placeholder="Phone"
+              placeholder={L('Telefone', 'Teléfono', 'Phone')}
               value={reqPhone}
               onChange={(e) => setReqPhone(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200"
@@ -330,10 +332,10 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
             <table className="w-full text-left">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                 <tr>
-                  <th className="px-4 py-2">Contact</th>
-                  <th className="px-4 py-2">Channel</th>
-                  <th className="px-4 py-2">Status</th>
-                  <th className="px-4 py-2">Sent</th>
+                  <th className="px-4 py-2">{L('Contato', 'Contacto', 'Contact')}</th>
+                  <th className="px-4 py-2">{L('Canal', 'Canal', 'Channel')}</th>
+                  <th className="px-4 py-2">{L('Status', 'Estado', 'Status')}</th>
+                  <th className="px-4 py-2">{L('Enviado em', 'Enviado el', 'Sent')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -364,7 +366,7 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
       {activeTab === 'reviews' && (
         <div className="space-y-4 text-xs">
           <div className="flex items-center justify-between bg-white border border-slate-200 rounded-xl p-4">
-            <div className="font-bold text-sm text-slate-900">Customer Reviews ({reviews.length})</div>
+            <div className="font-bold text-sm text-slate-900">{L('Avaliações de Clientes', 'Reseñas de Clientes', 'Customer Reviews')} ({reviews.length})</div>
             <button
               type="button"
               onClick={async () => {
@@ -423,14 +425,14 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
                 <p className="text-slate-700">{rev.comment}</p>
                 {rev.replyText ? (
                   <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-600">
-                    <span className="font-semibold text-slate-800">Owner reply: </span>
+                    <span className="font-semibold text-slate-800">{L('Resposta do proprietário: ', 'Respuesta del propietario: ', 'Owner reply: ')}</span>
                     {rev.replyText}
                   </div>
                 ) : (
                   <div className="flex gap-2 pt-1">
                     <input
                       type="text"
-                      placeholder="Write a reply..."
+                      placeholder={L('Escreva uma resposta...', 'Escribe una respuesta...', 'Write a reply...')}
                       value={replyDrafts[rev.id] || ''}
                       onChange={(e) =>
                         setReplyDrafts({ ...replyDrafts, [rev.id]: e.target.value })
@@ -655,10 +657,10 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
           <table className="w-full text-left">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
               <tr>
-                <th className="px-4 py-2">Directory</th>
-                <th className="px-4 py-2">NAP Status</th>
-                <th className="px-4 py-2">Profile URL</th>
-                <th className="px-4 py-2">Last Checked</th>
+                <th className="px-4 py-2">{L('Diretório', 'Directorio', 'Directory')}</th>
+                <th className="px-4 py-2">{L('Status NAP', 'Estado NAP', 'NAP Status')}</th>
+                <th className="px-4 py-2">{L('URL do Perfil', 'URL del Perfil', 'Profile URL')}</th>
+                <th className="px-4 py-2">{L('Última Verificação', 'Última Verificación', 'Last Checked')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

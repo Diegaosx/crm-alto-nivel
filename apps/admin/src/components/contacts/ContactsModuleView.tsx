@@ -96,6 +96,8 @@ export function ContactsModuleView({
   onNavigateSubPath,
 }: ContactsModuleViewProps) {
   const t = getCrmS04Translations(locale).contacts;
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const authHeaders = useMemo(
     () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }),
     [token]
@@ -629,12 +631,12 @@ export function ContactsModuleView({
                     }
                     className="px-2 py-1.5 rounded border border-slate-200"
                   >
-                    <option value="tag">Tag</option>
-                    <option value="source">Source</option>
-                    <option value="assignedTo">Assigned To</option>
-                    <option value="city">City</option>
-                    <option value="state">State</option>
-                    <option value="businessName">Business Name</option>
+                    <option value="tag">{L('Tag', 'Etiqueta', 'Tag')}</option>
+                    <option value="source">{L('Origem', 'Fuente', 'Source')}</option>
+                    <option value="assignedTo">{L('Responsável', 'Asignado a', 'Assigned To')}</option>
+                    <option value="city">{L('Cidade', 'Ciudad', 'City')}</option>
+                    <option value="state">{L('Estado', 'Estado', 'State')}</option>
+                    <option value="businessName">{L('Empresa', 'Empresa', 'Business Name')}</option>
                     <option value="dnd">DND</option>
                   </select>
                   <select
@@ -646,9 +648,9 @@ export function ContactsModuleView({
                     }
                     className="px-2 py-1.5 rounded border border-slate-200"
                   >
-                    <option value="contains">contains</option>
-                    <option value="equals">equals</option>
-                    <option value="not_equals">not equals</option>
+                    <option value="contains">{L('contém', 'contiene', 'contains')}</option>
+                    <option value="equals">{L('igual a', 'igual a', 'equals')}</option>
+                    <option value="not_equals">{L('diferente de', 'diferente de', 'not equals')}</option>
                   </select>
                   <input
                     value={rule.value}
@@ -657,7 +659,7 @@ export function ContactsModuleView({
                         prev.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r))
                       )
                     }
-                    placeholder="Value..."
+                    placeholder={L('Valor...', 'Valor...', 'Value...')}
                     className="px-2.5 py-1.5 rounded border border-slate-200 flex-1 min-w-[140px]"
                   />
                   {filterRules.length > 1 && (
@@ -823,7 +825,7 @@ export function ContactsModuleView({
                 <th className="text-left p-3">{t.bulkTable.user}</th>
                 <th className="text-left p-3">{t.bulkTable.created}</th>
                 <th className="text-left p-3">{t.bulkTable.statistics}</th>
-                <th className="text-right p-3">Action</th>
+                <th className="text-right p-3">{L('Ação', 'Acción', 'Action')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -1015,7 +1017,7 @@ export function ContactsModuleView({
                 <input
                   value={companySearch}
                   onChange={(e) => setCompanySearch(e.target.value)}
-                  placeholder="Search companies..."
+                  placeholder={L('Buscar empresas...', 'Buscar empresas...', 'Search companies...')}
                   className="pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs w-60"
                 />
               </div>
@@ -1041,7 +1043,7 @@ export function ContactsModuleView({
                       {t.companies.columns[col]}
                     </th>
                   ))}
-                  <th className="text-right p-3 font-semibold">Actions</th>
+                  <th className="text-right p-3 font-semibold">{L('Ações', 'Acciones', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1096,13 +1098,13 @@ export function ContactsModuleView({
           <form onSubmit={(e) => void handleCreateContact(e)} className="w-full max-w-md rounded-xl bg-white p-5 space-y-3 shadow-xl">
             <h3 className="text-sm font-semibold text-slate-900">{t.addContactTitle}</h3>
             <div className="grid grid-cols-2 gap-2">
-              <input required placeholder="First name" value={contactForm.firstName} onChange={(e) => setContactForm({ ...contactForm, firstName: e.target.value })} className="px-3 py-1.5 rounded border border-slate-300 text-xs" />
-              <input placeholder="Last name" value={contactForm.lastName} onChange={(e) => setContactForm({ ...contactForm, lastName: e.target.value })} className="px-3 py-1.5 rounded border border-slate-300 text-xs" />
+              <input required placeholder={L('Nome', 'Nombre', 'First name')} value={contactForm.firstName} onChange={(e) => setContactForm({ ...contactForm, firstName: e.target.value })} className="px-3 py-1.5 rounded border border-slate-300 text-xs" />
+              <input placeholder={L('Sobrenome', 'Apellido', 'Last name')} value={contactForm.lastName} onChange={(e) => setContactForm({ ...contactForm, lastName: e.target.value })} className="px-3 py-1.5 rounded border border-slate-300 text-xs" />
             </div>
-            <input placeholder="Email" value={contactForm.email} onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })} className="w-full px-3 py-1.5 rounded border border-slate-300 text-xs" />
-            <input placeholder="Phone" value={contactForm.phone} onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })} className="w-full px-3 py-1.5 rounded border border-slate-300 text-xs" />
-            <input placeholder="Business name" value={contactForm.businessName} onChange={(e) => setContactForm({ ...contactForm, businessName: e.target.value })} className="w-full px-3 py-1.5 rounded border border-slate-300 text-xs" />
-            <input placeholder="Tags (comma separated)" value={contactForm.tags} onChange={(e) => setContactForm({ ...contactForm, tags: e.target.value })} className="w-full px-3 py-1.5 rounded border border-slate-300 text-xs" />
+            <input placeholder={L('E-mail', 'Correo', 'Email')} value={contactForm.email} onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })} className="w-full px-3 py-1.5 rounded border border-slate-300 text-xs" />
+            <input placeholder={L('Telefone', 'Teléfono', 'Phone')} value={contactForm.phone} onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })} className="w-full px-3 py-1.5 rounded border border-slate-300 text-xs" />
+            <input placeholder={L('Nome da empresa', 'Nombre de empresa', 'Business name')} value={contactForm.businessName} onChange={(e) => setContactForm({ ...contactForm, businessName: e.target.value })} className="w-full px-3 py-1.5 rounded border border-slate-300 text-xs" />
+            <input placeholder={L('Tags (separadas por vírgula)', 'Etiquetas (separadas por coma)', 'Tags (comma separated)')} value={contactForm.tags} onChange={(e) => setContactForm({ ...contactForm, tags: e.target.value })} className="w-full px-3 py-1.5 rounded border border-slate-300 text-xs" />
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setShowAddContact(false)} className="px-3 py-1.5 rounded border border-slate-200 text-xs cursor-pointer">{t.common.cancel}</button>
               <button type="submit" className="px-3 py-1.5 rounded bg-blue-600 text-white text-xs font-semibold cursor-pointer">{t.common.save}</button>
@@ -1159,7 +1161,9 @@ export function ContactsModuleView({
             />
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setShowImportModal(false)} className="px-3 py-1.5 rounded border border-slate-200 text-xs cursor-pointer">{t.common.cancel}</button>
-              <button type="button" onClick={() => void handleImportCsv()} className="px-3 py-1.5 rounded bg-blue-600 text-white text-xs font-semibold cursor-pointer">Import</button>
+              <button type="button" onClick={() => void handleImportCsv()} className="px-3 py-1.5 rounded bg-blue-600 text-white text-xs font-semibold cursor-pointer">
+                {L('Importar', 'Importar', 'Import')}
+              </button>
             </div>
           </div>
         </div>

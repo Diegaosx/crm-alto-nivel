@@ -557,7 +557,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 className="px-2.5 py-1 text-[11px] font-medium bg-white border border-slate-300 rounded inline-flex items-center gap-1 cursor-pointer"
               >
                 {copiedBackup ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                <span>Copy</span>
+                <span>
+                  {locale === 'pt-BR' ? 'Copiar' : locale === 'es' ? 'Copiar' : 'Copy'}
+                </span>
               </button>
             </div>
             <p className="text-xs text-slate-600">{t.profile.mfaBackupCodesWarning}</p>

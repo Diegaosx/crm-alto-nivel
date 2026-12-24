@@ -39,6 +39,8 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
   onOpenBrandBoards,
 }) => {
   const t = useMemo(() => getCrmS12Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [profile, setProfile] = useState<CrmBusinessProfileSettings | null>(null);
   const [services, setServices] = useState<{
@@ -155,14 +157,14 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
       {settingKey === 'business_profile' && profile && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-900">Business Profile</h2>
+            <h2 className="text-sm font-bold text-slate-900">{L('Perfil da Empresa', 'Perfil de la Empresa', 'Business Profile')}</h2>
             <span className="font-mono text-[11px] bg-slate-100 px-2 py-1 rounded">
               ID: {profile.locationId}
             </span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <label className="space-y-1">
-              <span className="font-semibold text-slate-700">Friendly Business Name</span>
+              <span className="font-semibold text-slate-700">{L('Nome Fantasia', 'Nombre Comercial', 'Friendly Business Name')}</span>
               <input
                 type="text"
                 value={profile.friendlyName}
@@ -171,7 +173,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
               />
             </label>
             <label className="space-y-1">
-              <span className="font-semibold text-slate-700">Legal Business Name</span>
+              <span className="font-semibold text-slate-700">{L('Razão Social', 'Razón Social', 'Legal Business Name')}</span>
               <input
                 type="text"
                 value={profile.legalName}
@@ -180,7 +182,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
               />
             </label>
             <label className="space-y-1">
-              <span className="font-semibold text-slate-700">Branded Domain</span>
+              <span className="font-semibold text-slate-700">{L('Domínio da Marca', 'Dominio de Marca', 'Branded Domain')}</span>
               <input
                 type="text"
                 value={profile.brandedDomain}
@@ -189,7 +191,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
               />
             </label>
             <label className="space-y-1">
-              <span className="font-semibold text-slate-700">Missed Call Text Back</span>
+              <span className="font-semibold text-slate-700">{L('SMS de Chamada Perdida', 'SMS de Llamada Perdida', 'Missed Call Text Back')}</span>
               <input
                 type="text"
                 value={profile.missedCallTextBackMessage}
@@ -201,11 +203,11 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2 border-t border-slate-100">
             {(
               [
-                ['allowDuplicateContact', 'Allow Duplicate Contact'],
-                ['allowDuplicateOpportunity', 'Allow Duplicate Opportunity'],
-                ['makeSmsCompliant', 'Make SMS Compliant (STOP opt-out)'],
-                ['makeEmailCompliant', 'Make Email Compliant (Unsubscribe link)'],
-                ['missedCallTextBackEnabled', 'Enable Missed Call Text Back'],
+                ['allowDuplicateContact', L('Permitir Contato Duplicado', 'Permitir Contacto Duplicado', 'Allow Duplicate Contact')],
+                ['allowDuplicateOpportunity', L('Permitir Oportunidade Duplicada', 'Permitir Oportunidad Duplicada', 'Allow Duplicate Opportunity')],
+                ['makeSmsCompliant', L('SMS em Conformidade (opt-out STOP)', 'SMS en Cumplimiento (opt-out STOP)', 'Make SMS Compliant (STOP opt-out)')],
+                ['makeEmailCompliant', L('E-mail em Conformidade (descadastro)', 'Correo en Cumplimiento (cancelar suscripción)', 'Make Email Compliant (Unsubscribe link)')],
+                ['missedCallTextBackEnabled', L('Ativar SMS de Chamada Perdida', 'Activar SMS de Llamada Perdida', 'Enable Missed Call Text Back')],
               ] as const
             ).map(([k, label]) => (
               <label key={k} className="flex items-center gap-2 cursor-pointer">
@@ -226,7 +228,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
                 headers,
                 body: JSON.stringify(profile),
               });
-              if (res.ok) showToast('ok', 'Business profile saved');
+              if (res.ok) showToast('ok', L('Perfil da empresa salvo', 'Perfil de la empresa guardado', 'Business profile saved'));
             }}
             className="px-4 py-2 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
           >
@@ -238,20 +240,20 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
       {settingKey === 'billing' && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
           <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-medium">
-            Only Visible to You — Do not add your own agency card to client sub-accounts.
+            {L('Visível Apenas para Você — Não adicione o cartão da agência às sub-contas de clientes.', 'Visible Solo para Ti — No agregues la tarjeta de tu agencia a subcuentas de clientes.', 'Only Visible to You — Do not add your own agency card to client sub-accounts.')}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="border border-slate-200 rounded-lg p-4">
-              <div className="text-slate-500">Wallet Credits</div>
+              <div className="text-slate-500">{L('Créditos da Carteira', 'Créditos de Cartera', 'Wallet Credits')}</div>
               <div className="text-2xl font-bold text-slate-900 mt-1">$17.00</div>
             </div>
             <div className="border border-slate-200 rounded-lg p-4">
-              <div className="text-slate-500">Auto-Recharge</div>
-              <div className="text-sm font-bold text-emerald-600 mt-2">When below $10, recharge $25</div>
+              <div className="text-slate-500">{L('Recarga Automática', 'Recarga Automática', 'Auto-Recharge')}</div>
+              <div className="text-sm font-bold text-emerald-600 mt-2">{L('Abaixo de $10, recarregar $25', 'Al bajar de $10, recargar $25', 'When below $10, recharge $25')}</div>
             </div>
             <div className="border border-slate-200 rounded-lg p-4">
-              <div className="text-slate-500">Payment Method</div>
-              <div className="text-sm font-bold text-slate-700 mt-2">Not Added</div>
+              <div className="text-slate-500">{L('Método de Pagamento', 'Método de Pago', 'Payment Method')}</div>
+              <div className="text-sm font-bold text-slate-700 mt-2">{L('Não adicionado', 'No agregado', 'Not Added')}</div>
             </div>
           </div>
         </div>
@@ -259,14 +261,14 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
 
       {settingKey === 'email_services' && services.emailServices && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-          <h2 className="text-sm font-bold text-slate-900">Email Services & Dedicated Domain</h2>
+          <h2 className="text-sm font-bold text-slate-900">{L('Serviços de E-mail e Domínio Dedicado', 'Servicios de Correo y Dominio Dedicado', 'Email Services & Dedicated Domain')}</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="border border-slate-200 rounded-lg p-3">
-              <div className="text-slate-500">Active Provider</div>
+              <div className="text-slate-500">{L('Provedor Ativo', 'Proveedor Activo', 'Active Provider')}</div>
               <div className="font-bold text-slate-900 mt-1">{services.emailServices.provider}</div>
             </div>
             <div className="border border-slate-200 rounded-lg p-3">
-              <div className="text-slate-500">Dedicated Sending Domain</div>
+              <div className="text-slate-500">{L('Domínio Dedicado de Envio', 'Dominio Dedicado de Envío', 'Dedicated Sending Domain')}</div>
               <div className="font-mono font-bold text-slate-900 mt-1">{services.emailServices.dedicatedDomain}</div>
             </div>
           </div>
@@ -285,7 +287,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
                     valid ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
                   }`}
                 >
-                  {rec}: {valid ? 'Verified' : 'Pending'}
+                  {rec}: {valid ? L('Verificado', 'Verificado', 'Verified') : L('Pendente', 'Pendiente', 'Pending')}
                 </span>
               );
             })}
@@ -311,7 +313,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="border border-slate-200 rounded-lg p-3">
-              <div className="text-slate-500">Active Number</div>
+              <div className="text-slate-500">{L('Número Ativo', 'Número Activo', 'Active Number')}</div>
               <div className="font-mono font-bold text-slate-900 mt-1">{services.phoneSystem.activeNumber}</div>
             </div>
             <div className="border border-slate-200 rounded-lg p-3">
@@ -319,9 +321,9 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
               <div className="font-bold text-emerald-600 mt-1">{services.phoneSystem.a2pStatus}</div>
             </div>
             <div className="border border-slate-200 rounded-lg p-3">
-              <div className="text-slate-500">Recording / Timeout</div>
+              <div className="text-slate-500">{L('Gravação / Timeout', 'Grabación / Tiempo límite', 'Recording / Timeout')}</div>
               <div className="font-bold text-slate-900 mt-1">
-                {services.phoneSystem.recordingEnabled ? 'Enabled' : 'Disabled'} | {services.phoneSystem.callTimeoutSec}s
+                {services.phoneSystem.recordingEnabled ? L('Ativa', 'Activa', 'Enabled') : L('Inativa', 'Inactiva', 'Disabled')} | {services.phoneSystem.callTimeoutSec}s
               </div>
             </div>
           </div>
@@ -352,7 +354,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
               }}
               className="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer"
             >
-              {services.whatsapp.subscribed ? 'Active (Manage)' : 'Subscribe to WhatsApp'}
+              {services.whatsapp.subscribed ? L('Ativo (Gerenciar)', 'Activo (Gestionar)', 'Active (Manage)') : L('Assinar WhatsApp', 'Suscribirse a WhatsApp', 'Subscribe to WhatsApp')}
             </button>
           </div>
         </div>
@@ -363,14 +365,14 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
           <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-2">
             <input
               type="text"
-              placeholder="Singular (e.g. Vehicle)"
+              placeholder={L('Singular (ex.: Veículo)', 'Singular (ej.: Vehículo)', 'Singular (e.g. Vehicle)')}
               value={newObjSingular}
               onChange={(e) => setNewObjSingular(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200"
             />
             <input
               type="text"
-              placeholder="Plural (e.g. Vehicles)"
+              placeholder={L('Plural (ex.: Veículos)', 'Plural (ej.: Vehículos)', 'Plural (e.g. Vehicles)')}
               value={newObjPlural}
               onChange={(e) => setNewObjPlural(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200"
@@ -389,13 +391,13 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
                   setObjects([...objects, d.object]);
                   setNewObjSingular('');
                   setNewObjPlural('');
-                  showToast('ok', 'Custom object created');
+                  showToast('ok', L('Objeto personalizado criado', 'Objeto personalizado creado', 'Custom object created'));
                 }
               }}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              Add custom object
+              {L('Adicionar objeto personalizado', 'Agregar objeto personalizado', 'Add custom object')}
             </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -408,7 +410,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
                   </div>
                 </div>
                 <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600">
-                  {o.standard ? 'Standard' : 'Custom'}
+                  {o.standard ? L('Padrão', 'Estándar', 'Standard') : L('Personalizado', 'Personalizado', 'Custom')}
                 </span>
               </div>
             ))}
@@ -436,7 +438,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
             <div className="flex gap-2">
               <input
                 type="text"
-                placeholder="New field name"
+                placeholder={L('Nome do novo campo', 'Nombre del nuevo campo', 'New field name')}
                 value={newFieldName}
                 onChange={(e) => setNewFieldName(e.target.value)}
                 className="px-3 py-1.5 rounded-lg border border-slate-200"
@@ -468,11 +470,11 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
             <table className="w-full text-left">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 sticky top-0">
                 <tr>
-                  <th className="px-4 py-2">Name</th>
-                  <th className="px-4 py-2">Scope</th>
-                  <th className="px-4 py-2">Folder</th>
-                  <th className="px-4 py-2">Key</th>
-                  <th className="px-4 py-2">Type</th>
+                  <th className="px-4 py-2">{L('Nome', 'Nombre', 'Name')}</th>
+                  <th className="px-4 py-2">{L('Escopo', 'Ámbito', 'Scope')}</th>
+                  <th className="px-4 py-2">{L('Pasta', 'Carpeta', 'Folder')}</th>
+                  <th className="px-4 py-2">{L('Chave', 'Clave', 'Key')}</th>
+                  <th className="px-4 py-2">{L('Tipo', 'Tipo', 'Type')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -497,14 +499,14 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
             <div className="flex flex-wrap gap-2">
               <input
                 type="text"
-                placeholder="Value name"
+                placeholder={L('Nome do valor', 'Nombre del valor', 'Value name')}
                 value={newValName}
                 onChange={(e) => setNewValName(e.target.value)}
                 className="px-3 py-1.5 rounded-lg border border-slate-200"
               />
               <input
                 type="text"
-                placeholder="Value content"
+                placeholder={L('Conteúdo do valor', 'Contenido del valor', 'Value content')}
                 value={newValValue}
                 onChange={(e) => setNewValValue(e.target.value)}
                 className="px-3 py-1.5 rounded-lg border border-slate-200"
@@ -540,7 +542,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
                 if (res.ok) {
                   const d = (await res.json()) as { values: CrmCustomValueDef[] };
                   setCustomValues(d.values);
-                  showToast('ok', 'Custom Values synced with Turbo-Static');
+                  showToast('ok', L('Valores personalizados sincronizados com Turbo-Static', 'Valores personalizados sincronizados con Turbo-Static', 'Custom Values synced with Turbo-Static'));
                 }
               }}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer"
@@ -553,9 +555,9 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
             <table className="w-full text-left">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                 <tr>
-                  <th className="px-4 py-2">Name</th>
-                  <th className="px-4 py-2">Key</th>
-                  <th className="px-4 py-2">Value</th>
+                  <th className="px-4 py-2">{L('Nome', 'Nombre', 'Name')}</th>
+                  <th className="px-4 py-2">{L('Chave', 'Clave', 'Key')}</th>
+                  <th className="px-4 py-2">{L('Valor', 'Valor', 'Value')}</th>
                   <th className="px-4 py-2">Turbo-Static</th>
                 </tr>
               </thead>
@@ -568,10 +570,10 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
                     <td className="px-4 py-2">
                       {cv.syncedToTurboStatic ? (
                         <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Synced
+                          <CheckCircle2 className="w-3.5 h-3.5" /> {L('Sincronizado', 'Sincronizado', 'Synced')}
                         </span>
                       ) : (
-                        <span className="text-slate-400">Pending</span>
+                        <span className="text-slate-400">{L('Pendente', 'Pendiente', 'Pending')}</span>
                       )}
                     </td>
                   </tr>
@@ -584,9 +586,13 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
 
       {settingKey === 'import_data' && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-          <h2 className="text-sm font-bold text-slate-900">Import Data Wizard</h2>
+          <h2 className="text-sm font-bold text-slate-900">{L('Assistente de Importação de Dados', 'Asistente de Importación de Datos', 'Import Data Wizard')}</h2>
           <p className="text-slate-600">
-            Import Contacts, Opportunities, Companies or Custom Objects via CSV or direct connector (HubSpot, Mailchimp, Pipedrive, RD Station).
+            {L(
+              'Importe Contatos, Oportunidades, Empresas ou Objetos Personalizados via CSV ou conector direto (HubSpot, Mailchimp, Pipedrive, RD Station).',
+              'Importa Contactos, Oportunidades, Empresas u Objetos Personalizados vía CSV o conector directo (HubSpot, Mailchimp, Pipedrive, RD Station).',
+              'Import Contacts, Opportunities, Companies or Custom Objects via CSV or direct connector (HubSpot, Mailchimp, Pipedrive, RD Station).',
+            )}
           </p>
           <div className="flex flex-wrap gap-2">
             {['Contacts CSV', 'Opportunities CSV', 'Companies CSV', 'HubSpot Import'].map((src) => (
@@ -608,7 +614,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
           <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-2">
             <input
               type="text"
-              placeholder="Rule trigger (e.g. Form Submitted)"
+              placeholder={L('Gatilho da regra (ex.: Formulário Enviado)', 'Disparador de regla (ej.: Formulario Enviado)', 'Rule trigger (e.g. Form Submitted)')}
               value={newRuleAction}
               onChange={(e) => setNewRuleAction(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200 flex-1"
@@ -643,7 +649,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
             <div key={p.id} className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-slate-900">{p.name}</span>
-                <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">Live</span>
+                <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">{L('Ativo', 'Activo', 'Live')}</span>
               </div>
               <div className="divide-y divide-slate-100">
                 {p.rules.map((r) => (
@@ -712,7 +718,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
               }}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 cursor-pointer"
             >
-              <Copy className="w-3.5 h-3.5" /> Copy
+              <Copy className="w-3.5 h-3.5" /> {L('Copiar', 'Copiar', 'Copy')}
             </button>
           </div>
         </div>
@@ -745,7 +751,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
                   intg.connected ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-600 text-white'
                 }`}
               >
-                {intg.connected ? 'Connected' : 'Connect'}
+                {intg.connected ? L('Conectado', 'Conectado', 'Connected') : L('Conectar', 'Conectar', 'Connect')}
               </button>
             </div>
           ))}
@@ -757,7 +763,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
           <div className="bg-white border border-slate-200 rounded-xl p-4 flex gap-2">
             <input
               type="text"
-              placeholder="New tag name"
+              placeholder={L('Nome da nova tag', 'Nombre de la nueva etiqueta', 'New tag name')}
               value={newTagName}
               onChange={(e) => setNewTagName(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200"
@@ -786,9 +792,9 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
             <table className="w-full text-left">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                 <tr>
-                  <th className="px-4 py-2">Tag name</th>
-                  <th className="px-4 py-2">Description</th>
-                  <th className="px-4 py-2">Category</th>
+                  <th className="px-4 py-2">{L('Nome da tag', 'Nombre de etiqueta', 'Tag name')}</th>
+                  <th className="px-4 py-2">{L('Descrição', 'Descripción', 'Description')}</th>
+                  <th className="px-4 py-2">{L('Categoria', 'Categoría', 'Category')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -812,7 +818,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
               <div>
                 <div className="font-bold text-slate-900">{lab.title}</div>
                 <div className="text-slate-600">{lab.description}</div>
-                <div className="text-[11px] text-amber-600 mt-1">Live in {lab.daysUntilLive} days</div>
+                <div className="text-[11px] text-amber-600 mt-1">{L(`Lançamento em ${lab.daysUntilLive} dias`, `Disponible en ${lab.daysUntilLive} días`, `Live in ${lab.daysUntilLive} days`)}</div>
               </div>
               <input
                 type="checkbox"
@@ -836,7 +842,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
           <div className="bg-white border border-slate-200 rounded-xl p-4 flex gap-2">
             <input
               type="text"
-              placeholder="Token name (e.g. ERP Sync)"
+              placeholder={L('Nome do token (ex.: Sincronização ERP)', 'Nombre del token (ej.: Sincronización ERP)', 'Token name (e.g. ERP Sync)')}
               value={newTokenName}
               onChange={(e) => setNewTokenName(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200 flex-1"
@@ -865,7 +871,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
           </div>
           {revealedSecret && (
             <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 font-mono text-[11px] break-all">
-              Copy now (shown once): <strong>{revealedSecret}</strong>
+              {L('Copie agora (exibido uma única vez):', 'Copia ahora (mostrado una sola vez):', 'Copy now (shown once):')} <strong>{revealedSecret}</strong>
             </div>
           )}
           <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
@@ -878,7 +884,7 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
                   </div>
                 </div>
                 {tk.revoked ? (
-                  <span className="text-rose-600 font-semibold">Revoked</span>
+                  <span className="text-rose-600 font-semibold">{L('Revogado', 'Revocado', 'Revoked')}</span>
                 ) : (
                   <button
                     type="button"
@@ -904,15 +910,15 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-4 py-3 border-b border-slate-200 flex items-center gap-2 font-bold text-slate-900">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            Immutable Audit Logs
+            {L('Logs de Auditoria Imutáveis', 'Registros de Auditoría Inmutables', 'Immutable Audit Logs')}
           </div>
           <table className="w-full text-left">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
               <tr>
-                <th className="px-4 py-2">Action</th>
-                <th className="px-4 py-2">Done By</th>
-                <th className="px-4 py-2">Resource</th>
-                <th className="px-4 py-2">Date & Time</th>
+                <th className="px-4 py-2">{L('Ação', 'Acción', 'Action')}</th>
+                <th className="px-4 py-2">{L('Executado por', 'Realizado por', 'Done By')}</th>
+                <th className="px-4 py-2">{L('Recurso', 'Recurso', 'Resource')}</th>
+                <th className="px-4 py-2">{L('Data e Hora', 'Fecha y Hora', 'Date & Time')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -932,15 +938,15 @@ export const SubAccountSettingsModuleView: React.FC<SubAccountSettingsModuleView
       {settingKey === 'brand_boards' && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 flex items-center justify-between">
           <div>
-            <h2 className="text-sm font-bold text-slate-900">Brand Boards</h2>
-            <p className="text-slate-600">Design Kit & Brand Voice synced with Turbo-Static and Payments.</p>
+            <h2 className="text-sm font-bold text-slate-900">{L('Quadros da Marca', 'Paneles de Marca', 'Brand Boards')}</h2>
+            <p className="text-slate-600">{L('Kit de Design e Voz da Marca sincronizados com Turbo-Static e Pagamentos.', 'Kit de Diseño y Voz de Marca sincronizados con Turbo-Static y Pagos.', 'Design Kit & Brand Voice synced with Turbo-Static and Payments.')}</p>
           </div>
           <button
             type="button"
             onClick={onOpenBrandBoards}
             className="px-4 py-2 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
           >
-            Open Brand Boards
+            {L('Abrir Quadros da Marca', 'Abrir Paneles de Marca', 'Open Brand Boards')}
           </button>
         </div>
       )}

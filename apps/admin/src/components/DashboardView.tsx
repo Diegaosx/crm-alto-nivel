@@ -213,7 +213,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ token, user, local
         <div
           className="flex items-center gap-1 p-1 bg-slate-100 rounded-md self-start sm:self-auto"
           role="group"
-          aria-label="Time range"
+          aria-label={locale === 'pt-BR' ? 'Período' : locale === 'es' ? 'Período' : 'Time range'}
         >
           {([7, 14, 30] as const).map((d) => (
             <button
@@ -343,7 +343,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ token, user, local
               {t.dashboard.chartLoginsTitle}
             </h2>
             <span className="font-mono text-xs text-slate-500 tabular-nums">
-              {series[series.length - 1]?.loginsCount ?? 0} hoje
+              {series[series.length - 1]?.loginsCount ?? 0}{' '}
+              {locale === 'pt-BR' ? 'hoje' : locale === 'es' ? 'hoy' : 'today'}
             </span>
           </div>
 
@@ -395,7 +396,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ token, user, local
             {t.dashboard.chartActionsTitle}
           </h2>
           <span className="font-mono text-xs text-slate-500 tabular-nums">
-            {series[series.length - 1]?.actionsCount ?? 0} eventos hoje
+            {series[series.length - 1]?.actionsCount ?? 0}{' '}
+            {locale === 'pt-BR' ? 'eventos hoje' : locale === 'es' ? 'eventos hoy' : 'events today'}
           </span>
         </div>
 
@@ -503,7 +505,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ token, user, local
                     Rate Limit: {infra?.security.rateLimitMaxRequests ?? 120} req/min
                   </div>
                   <div>Webhook: HMAC-SHA256</div>
-                  <div>Upload Guard: Max 5 MB · Magic Bytes</div>
+                  <div>
+                    {locale === 'pt-BR'
+                      ? 'Upload Guard: Máx 5 MB · Magic Bytes'
+                      : locale === 'es'
+                        ? 'Upload Guard: Máx 5 MB · Magic Bytes'
+                        : 'Upload Guard: Max 5 MB · Magic Bytes'}
+                  </div>
                 </div>
               </div>
 
@@ -601,7 +609,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ token, user, local
                 </h2>
                 <button
                   type="button"
-                  aria-label="Refresh logs"
+                  aria-label={
+                    locale === 'pt-BR'
+                      ? 'Atualizar logs'
+                      : locale === 'es'
+                        ? 'Actualizar registros'
+                        : 'Refresh logs'
+                  }
                   onClick={fetchAdminData}
                   className="p-1.5 text-slate-500 hover:text-slate-900 rounded hover:bg-slate-100 transition-colors cursor-pointer"
                 >
@@ -623,7 +637,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ token, user, local
                 </div>
 
                 <select
-                  aria-label="Filter log category"
+                  aria-label={
+                    locale === 'pt-BR'
+                      ? 'Filtrar categoria de log'
+                      : locale === 'es'
+                        ? 'Filtrar categoría de registro'
+                        : 'Filter log category'
+                  }
                   value={logCategory}
                   onChange={(e) => setLogCategory(e.target.value)}
                   className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:border-slate-900 text-slate-700"

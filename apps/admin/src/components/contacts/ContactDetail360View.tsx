@@ -199,7 +199,13 @@ export function ContactDetail360View({
   if (!contact) {
     return (
       <div className="py-16 text-center space-y-3">
-        <div className="text-sm text-slate-600">Contact not found.</div>
+        <div className="text-sm text-slate-600">
+          {locale === 'pt-BR'
+            ? 'Contato não encontrado.'
+            : locale === 'es'
+              ? 'Contacto no encontrado.'
+              : 'Contact not found.'}
+        </div>
         <button type="button" onClick={onBack} className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer">
           {t.backToList}
         </button>
@@ -357,7 +363,14 @@ export function ContactDetail360View({
 
             <details className="rounded-lg border border-slate-200 p-2.5 text-xs">
               <summary className="font-semibold text-slate-800 cursor-pointer">{t.opportunities}</summary>
-              <div className="mt-2 text-slate-600">Active Opportunities: <strong>{contact.opportunitiesCount}</strong></div>
+              <div className="mt-2 text-slate-600">
+                {locale === 'pt-BR'
+                  ? 'Oportunidades Ativas:'
+                  : locale === 'es'
+                    ? 'Oportunidades Activas:'
+                    : 'Active Opportunities:'}{' '}
+                <strong>{contact.opportunitiesCount}</strong>
+              </div>
             </details>
 
             <details className="rounded-lg border border-slate-200 p-2.5 text-xs">
@@ -511,9 +524,26 @@ export function ContactDetail360View({
             {rightTab === 'tasks' && (
               <div className="space-y-3">
                 <form onSubmit={(e) => void handleAddTask(e)} className="space-y-2">
-                  <input value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} placeholder="New task title..." className="w-full px-2.5 py-1.5 rounded border border-slate-300" />
+                  <input
+                    value={taskTitle}
+                    onChange={(e) => setTaskTitle(e.target.value)}
+                    placeholder={
+                      locale === 'pt-BR'
+                        ? 'Título da nova tarefa...'
+                        : locale === 'es'
+                          ? 'Título de la nueva tarea...'
+                          : 'New task title...'
+                    }
+                    className="w-full px-2.5 py-1.5 rounded border border-slate-300"
+                  />
                   <input type="date" value={taskDue} onChange={(e) => setTaskDue(e.target.value)} className="w-full px-2.5 py-1.5 rounded border border-slate-300" />
-                  <button type="submit" className="w-full py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer">Add Task</button>
+                  <button type="submit" className="w-full py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer">
+                    {locale === 'pt-BR'
+                      ? 'Adicionar Tarefa'
+                      : locale === 'es'
+                        ? 'Agregar Tarea'
+                        : 'Add Task'}
+                  </button>
                 </form>
                 <div className="space-y-2">
                   {tasks.map((tk) => (

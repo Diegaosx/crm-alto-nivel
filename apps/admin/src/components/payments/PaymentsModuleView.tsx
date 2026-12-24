@@ -76,6 +76,8 @@ export function PaymentsModuleView({
   onNavigateSubPath,
 }: PaymentsModuleViewProps) {
   const t = getCrmS07Translations(locale);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const authHeaders = useMemo(
     () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }),
     [token]
@@ -645,9 +647,9 @@ export function PaymentsModuleView({
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
                   <tr>
-                    <th className="px-4 py-2.5 font-medium">Number / Title</th>
+                    <th className="px-4 py-2.5 font-medium">{L('Número / Título', 'Número / Título', 'Number / Title')}</th>
                     <th className="px-4 py-2.5 font-medium">{t.common.customer}</th>
-                    <th className="px-4 py-2.5 font-medium">Due</th>
+                    <th className="px-4 py-2.5 font-medium">{L('Vencimento', 'Vencimiento', 'Due')}</th>
                     <th className="px-4 py-2.5 font-medium">{t.common.amount}</th>
                     <th className="px-4 py-2.5 font-medium">{t.common.status}</th>
                     <th className="px-4 py-2.5 font-medium text-right">{t.common.actions}</th>
@@ -816,7 +818,7 @@ export function PaymentsModuleView({
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
                 <tr>
-                  <th className="px-4 py-2.5 font-medium">Document</th>
+                  <th className="px-4 py-2.5 font-medium">{L('Documento', 'Documento', 'Document')}</th>
                   <th className="px-4 py-2.5 font-medium">{t.common.customer}</th>
                   <th className="px-4 py-2.5 font-medium">{t.common.amount}</th>
                   <th className="px-4 py-2.5 font-medium">{t.common.status}</th>
@@ -932,11 +934,11 @@ export function PaymentsModuleView({
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
                   <tr>
-                    <th className="px-4 py-2.5 font-medium">Order</th>
+                    <th className="px-4 py-2.5 font-medium">{L('Pedido', 'Pedido', 'Order')}</th>
                     <th className="px-4 py-2.5 font-medium">{t.common.customer}</th>
-                    <th className="px-4 py-2.5 font-medium">Source</th>
+                    <th className="px-4 py-2.5 font-medium">{L('Origem', 'Fuente', 'Source')}</th>
                     <th className="px-4 py-2.5 font-medium">Total</th>
-                    <th className="px-4 py-2.5 font-medium">Fulfillment</th>
+                    <th className="px-4 py-2.5 font-medium">{L('Entrega', 'Envío', 'Fulfillment')}</th>
                     <th className="px-4 py-2.5 font-medium text-right">{t.common.actions}</th>
                   </tr>
                 </thead>
@@ -1013,8 +1015,8 @@ export function PaymentsModuleView({
                 <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
                   <tr>
                     <th className="px-4 py-2.5 font-medium">{t.common.customer}</th>
-                    <th className="px-4 py-2.5 font-medium">Summary</th>
-                    <th className="px-4 py-2.5 font-medium">Value</th>
+                    <th className="px-4 py-2.5 font-medium">{L('Resumo', 'Resumen', 'Summary')}</th>
+                    <th className="px-4 py-2.5 font-medium">{L('Valor', 'Valor', 'Value')}</th>
                     <th className="px-4 py-2.5 font-medium">{t.common.status}</th>
                     <th className="px-4 py-2.5 font-medium text-right">{t.common.actions}</th>
                   </tr>
@@ -1081,7 +1083,7 @@ export function PaymentsModuleView({
               <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">{t.common.customer}</th>
-                  <th className="px-4 py-2.5 font-medium">Plan</th>
+                  <th className="px-4 py-2.5 font-medium">{L('Plano', 'Plan', 'Plan')}</th>
                   <th className="px-4 py-2.5 font-medium">{t.common.amount}</th>
                   <th className="px-4 py-2.5 font-medium">{t.common.status}</th>
                   <th className="px-4 py-2.5 font-medium text-right">{t.common.actions}</th>
@@ -1288,9 +1290,9 @@ export function PaymentsModuleView({
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
                 <tr>
-                  <th className="px-4 py-2.5 font-medium">Receipt</th>
+                  <th className="px-4 py-2.5 font-medium">{L('Recibo', 'Recibo', 'Receipt')}</th>
                   <th className="px-4 py-2.5 font-medium">{t.common.customer}</th>
-                  <th className="px-4 py-2.5 font-medium">Provider / Method</th>
+                  <th className="px-4 py-2.5 font-medium">{L('Provedor / Método', 'Proveedor / Método', 'Provider / Method')}</th>
                   <th className="px-4 py-2.5 font-medium">{t.common.amount}</th>
                   <th className="px-4 py-2.5 font-medium">{t.common.status}</th>
                   <th className="px-4 py-2.5 font-medium text-right">{t.common.actions}</th>
@@ -1420,15 +1422,15 @@ export function PaymentsModuleView({
               }
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white"
             >
-              <option value="invoice">Invoice</option>
-              <option value="recurring_invoice">Recurring Invoice</option>
-              <option value="estimate">Estimate</option>
+              <option value="invoice">{L('Fatura', 'Factura', 'Invoice')}</option>
+              <option value="recurring_invoice">{L('Fatura Recorrente', 'Factura Recurrente', 'Recurring Invoice')}</option>
+              <option value="estimate">{L('Orçamento', 'Presupuesto', 'Estimate')}</option>
             </select>
             <input
               required
               value={invForm.title}
               onChange={(e) => setInvForm({ ...invForm, title: e.target.value })}
-              placeholder="Title"
+              placeholder={L('Título', 'Título', 'Title')}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200"
             />
             <div className="grid grid-cols-2 gap-2">
@@ -1436,7 +1438,7 @@ export function PaymentsModuleView({
                 required
                 value={invForm.contactName}
                 onChange={(e) => setInvForm({ ...invForm, contactName: e.target.value })}
-                placeholder="Customer Name"
+                placeholder={L('Nome do Cliente', 'Nombre del Cliente', 'Customer Name')}
                 className="px-3 py-2 text-xs rounded-lg border border-slate-200"
               />
               <input
@@ -1468,7 +1470,7 @@ export function PaymentsModuleView({
               rows={2}
               value={invForm.notes}
               onChange={(e) => setInvForm({ ...invForm, notes: e.target.value })}
-              placeholder="Notes"
+              placeholder={L('Notas', 'Notas', 'Notes')}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200"
             />
             <div className="flex justify-end gap-2 pt-2">
@@ -1506,14 +1508,18 @@ export function PaymentsModuleView({
               required
               value={docForm.title}
               onChange={(e) => setDocForm({ ...docForm, title: e.target.value })}
-              placeholder="Proposal / Contract title"
+              placeholder={L(
+                'Título da proposta / contrato',
+                'Título de propuesta / contrato',
+                'Proposal / Contract title'
+              )}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200"
             />
             <div className="grid grid-cols-2 gap-2">
               <input
                 value={docForm.contactName}
                 onChange={(e) => setDocForm({ ...docForm, contactName: e.target.value })}
-                placeholder="Signer Name"
+                placeholder={L('Nome do signatário', 'Nombre del firmante', 'Signer Name')}
                 className="px-3 py-2 text-xs rounded-lg border border-slate-200"
               />
               <input
@@ -1538,7 +1544,7 @@ export function PaymentsModuleView({
                 checked={docForm.isTemplate}
                 onChange={(e) => setDocForm({ ...docForm, isTemplate: e.target.checked })}
               />
-              Save as Template
+              {L('Salvar como Modelo', 'Guardar como Plantilla', 'Save as Template')}
             </label>
             <div className="flex justify-end gap-2 pt-2">
               <button
@@ -1578,7 +1584,7 @@ export function PaymentsModuleView({
               required
               value={signForm.signerName}
               onChange={(e) => setSignForm({ ...signForm, signerName: e.target.value })}
-              placeholder="Full Name"
+              placeholder={L('Nome completo', 'Nombre completo', 'Full Name')}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200"
             />
             <input
@@ -1586,14 +1592,14 @@ export function PaymentsModuleView({
               required
               value={signForm.signerEmail}
               onChange={(e) => setSignForm({ ...signForm, signerEmail: e.target.value })}
-              placeholder="Email"
+              placeholder={L('E-mail', 'Correo', 'Email')}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200"
             />
             <input
               required
               value={signForm.signatureText}
               onChange={(e) => setSignForm({ ...signForm, signatureText: e.target.value })}
-              placeholder="Typed Signature"
+              placeholder={L('Assinatura digitada', 'Firma escrita', 'Typed Signature')}
               className="w-full px-3 py-2 text-base italic rounded-lg border border-slate-300 bg-slate-50"
             />
             <div className="flex justify-end gap-2 pt-2">
@@ -1631,7 +1637,7 @@ export function PaymentsModuleView({
               required
               value={subForm.customerName}
               onChange={(e) => setSubForm({ ...subForm, customerName: e.target.value })}
-              placeholder="Customer Name"
+              placeholder={L('Nome do cliente', 'Nombre del cliente', 'Customer Name')}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200"
             />
             <input
@@ -1645,7 +1651,7 @@ export function PaymentsModuleView({
               required
               value={subForm.planName}
               onChange={(e) => setSubForm({ ...subForm, planName: e.target.value })}
-              placeholder="Plan Name"
+              placeholder={L('Nome do plano', 'Nombre del plan', 'Plan Name')}
               className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200"
             />
             <div className="grid grid-cols-2 gap-2">

@@ -88,7 +88,9 @@ export function GhlHeader({
         <button
           type="button"
           onClick={onOpenMobileMenu}
-          aria-label="Open menu"
+          aria-label={
+            locale === 'pt-BR' ? 'Abrir menu' : locale === 'es' ? 'Abrir menú' : 'Open menu'
+          }
           className="lg:hidden p-1.5 -ml-1 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md cursor-pointer shrink-0"
         >
           <Menu className="w-4 h-4" />

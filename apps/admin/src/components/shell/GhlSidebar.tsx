@@ -181,7 +181,13 @@ export function GhlSidebar({
           <button
             type="button"
             onClick={onCloseMobile}
-            aria-label="Close sidebar"
+            aria-label={
+              locale === 'pt-BR'
+                ? 'Fechar barra lateral'
+                : locale === 'es'
+                  ? 'Cerrar barra lateral'
+                  : 'Close sidebar'
+            }
             className="lg:hidden p-1 text-slate-400 hover:text-white rounded cursor-pointer"
           >
             <X className="w-4 h-4" />

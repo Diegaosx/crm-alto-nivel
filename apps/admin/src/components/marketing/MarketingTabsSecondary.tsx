@@ -266,7 +266,9 @@ export const BrandBoardsTab: React.FC<
       {sub === 'design_kit' ? (
         <div className="bg-white border border-slate-200 rounded-xl p-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
           <div>
-            <label className="block font-semibold text-slate-600 mb-1">Brand Name</label>
+            <label className="block font-semibold text-slate-600 mb-1">
+              {locale === 'pt-BR' ? 'Nome da Marca' : locale === 'es' ? 'Nombre de la Marca' : 'Brand Name'}
+            </label>
             <input
               type="text"
               value={draft.brandName}
@@ -290,7 +292,9 @@ export const BrandBoardsTab: React.FC<
             ))}
           </div>
           <div>
-            <label className="block font-semibold text-slate-600 mb-1">Heading Font</label>
+            <label className="block font-semibold text-slate-600 mb-1">
+              {locale === 'pt-BR' ? 'Fonte dos Títulos' : locale === 'es' ? 'Fuente de Títulos' : 'Heading Font'}
+            </label>
             <input
               type="text"
               value={draft.fontHeading}
@@ -299,7 +303,9 @@ export const BrandBoardsTab: React.FC<
             />
           </div>
           <div>
-            <label className="block font-semibold text-slate-600 mb-1">Body Font</label>
+            <label className="block font-semibold text-slate-600 mb-1">
+              {locale === 'pt-BR' ? 'Fonte do Corpo' : locale === 'es' ? 'Fuente del Cuerpo' : 'Body Font'}
+            </label>
             <input
               type="text"
               value={draft.fontBody}
@@ -311,7 +317,9 @@ export const BrandBoardsTab: React.FC<
       ) : (
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 text-xs">
           <div>
-            <label className="block font-semibold text-slate-600 mb-1">Tone of Voice</label>
+            <label className="block font-semibold text-slate-600 mb-1">
+              {locale === 'pt-BR' ? 'Tom de Voz' : locale === 'es' ? 'Tono de Voz' : 'Tone of Voice'}
+            </label>
             <input
               type="text"
               value={draft.toneOfVoice}
@@ -320,7 +328,9 @@ export const BrandBoardsTab: React.FC<
             />
           </div>
           <div>
-            <label className="block font-semibold text-slate-600 mb-1">Brand Persona</label>
+            <label className="block font-semibold text-slate-600 mb-1">
+              {locale === 'pt-BR' ? 'Persona da Marca' : locale === 'es' ? 'Persona de Marca' : 'Brand Persona'}
+            </label>
             <input
               type="text"
               value={draft.persona}
@@ -463,7 +473,7 @@ export const ProspectingTab: React.FC<
           type="text"
           value={businessName}
           onChange={(e) => setBusinessName(e.target.value)}
-          placeholder="Business name"
+          placeholder={locale === 'pt-BR' ? 'Nome da empresa' : locale === 'es' ? 'Nombre del negocio' : 'Business name'}
           className="flex-1 min-w-[160px] px-3 py-1.5 rounded-lg border border-slate-200 text-xs"
         />
         <input
@@ -477,7 +487,7 @@ export const ProspectingTab: React.FC<
           type="text"
           value={city}
           onChange={(e) => setCity(e.target.value)}
-          placeholder="City"
+          placeholder={locale === 'pt-BR' ? 'Cidade' : locale === 'es' ? 'Ciudad' : 'City'}
           className="w-36 px-3 py-1.5 rounded-lg border border-slate-200 text-xs"
         />
         <button

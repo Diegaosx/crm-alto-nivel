@@ -311,7 +311,9 @@ export function PublicBookingWidgetModal({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Notes</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      {locale === 'pt-BR' ? 'Notas' : locale === 'es' ? 'Notas' : 'Notes'}
+                    </label>
                     <input
                       type="text"
                       value={notes}

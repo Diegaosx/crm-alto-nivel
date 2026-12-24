@@ -117,6 +117,8 @@ export function CalendarsModuleView({
   forceTab,
 }: CalendarsModuleViewProps) {
   const t = getCrmS05Translations(locale);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
 
   const activeTab: MainTab = useMemo(() => {
     if (forceTab) return forceTab;
@@ -612,7 +614,7 @@ export function CalendarsModuleView({
                   <button
                     type="button"
                     onClick={() => stepAnchor(-1)}
-                    aria-label="Previous"
+                    aria-label={L('Anterior', 'Anterior', 'Previous')}
                     className="px-2 py-1.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
@@ -623,7 +625,7 @@ export function CalendarsModuleView({
                   <button
                     type="button"
                     onClick={() => stepAnchor(1)}
-                    aria-label="Next"
+                    aria-label={L('Próximo', 'Siguiente', 'Next')}
                     className="px-2 py-1.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
                   >
                     <ChevronRight className="w-4 h-4" />
@@ -652,7 +654,7 @@ export function CalendarsModuleView({
 
                 <div className="relative">
                   <select
-                    aria-label="Category"
+                    aria-label={L('Categoria', 'Categoría', 'Category')}
                     value={categoryFilter}
                     onChange={(e) => setCategoryFilter(e.target.value as CategoryFilter)}
                     className="appearance-none pl-3 pr-8 py-1.5 rounded-md border border-blue-200 bg-blue-50/70 text-[12.5px] font-medium text-[#155eef] cursor-pointer focus:outline-none"
@@ -1012,7 +1014,7 @@ export function CalendarsModuleView({
                 <button
                   type="button"
                   onClick={() => setFilterOpen(false)}
-                  aria-label="Close"
+                  aria-label={L('Fechar', 'Cerrar', 'Close')}
                   className="p-1 rounded-md text-slate-500 hover:bg-slate-100 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -1448,12 +1450,12 @@ export function CalendarsModuleView({
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                     <tr>
-                      <th className="px-4 py-2.5">Service</th>
-                      <th className="px-4 py-2.5">Category</th>
-                      <th className="px-4 py-2.5">Duration</th>
-                      <th className="px-4 py-2.5">Price</th>
-                      <th className="px-4 py-2.5">Staff / Room</th>
-                      <th className="px-4 py-2.5 text-right">Actions</th>
+                      <th className="px-4 py-2.5">{L('Serviço', 'Servicio', 'Service')}</th>
+                      <th className="px-4 py-2.5">{L('Categoria', 'Categoría', 'Category')}</th>
+                      <th className="px-4 py-2.5">{L('Duração', 'Duración', 'Duration')}</th>
+                      <th className="px-4 py-2.5">{L('Preço', 'Precio', 'Price')}</th>
+                      <th className="px-4 py-2.5">{L('Equipe / Sala', 'Equipo / Sala', 'Staff / Room')}</th>
+                      <th className="px-4 py-2.5 text-right">{L('Ações', 'Acciones', 'Actions')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1509,11 +1511,11 @@ export function CalendarsModuleView({
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                     <tr>
-                      <th className="px-4 py-2.5">Resource</th>
-                      <th className="px-4 py-2.5">Stock</th>
-                      <th className="px-4 py-2.5">Price / Day</th>
-                      <th className="px-4 py-2.5">Deposit</th>
-                      <th className="px-4 py-2.5 text-right">Actions</th>
+                      <th className="px-4 py-2.5">{L('Recurso', 'Recurso', 'Resource')}</th>
+                      <th className="px-4 py-2.5">{L('Estoque', 'Stock', 'Stock')}</th>
+                      <th className="px-4 py-2.5">{L('Preço / Dia', 'Precio / Día', 'Price / Day')}</th>
+                      <th className="px-4 py-2.5">{L('Caução', 'Depósito', 'Deposit')}</th>
+                      <th className="px-4 py-2.5 text-right">{L('Ações', 'Acciones', 'Actions')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1636,7 +1638,7 @@ export function CalendarsModuleView({
             </div>
             <div className="p-5 flex-1 overflow-y-auto space-y-4 text-xs">
               <div className="space-y-1">
-                <div className="text-slate-500">Status</div>
+                <div className="text-slate-500">{L('Status', 'Estado', 'Status')}</div>
                 <div className="flex flex-wrap gap-1.5">
                   {APPOINTMENT_STATUSES.map((st) => (
                     <button
@@ -1675,7 +1677,7 @@ export function CalendarsModuleView({
               </div>
               {selectedAppt.notes && (
                 <div>
-                  <div className="text-slate-500 mb-1">Notes</div>
+                  <div className="text-slate-500 mb-1">{L('Notas', 'Notas', 'Notes')}</div>
                   <div className="p-3 rounded-lg border border-slate-200 text-slate-700">
                     {selectedAppt.notes}
                   </div>
@@ -1725,7 +1727,9 @@ export function CalendarsModuleView({
             </div>
             <div className="p-5 space-y-3 text-xs">
               <div>
-                <label className="block font-medium text-slate-700 mb-1">Calendar</label>
+                <label className="block font-medium text-slate-700 mb-1">
+                  {L('Calendário', 'Calendario', 'Calendar')}
+                </label>
                 <select
                   value={bookForm.calendarId}
                   onChange={(e) => setBookForm({ ...bookForm, calendarId: e.target.value })}
@@ -1739,7 +1743,9 @@ export function CalendarsModuleView({
                 </select>
               </div>
               <div>
-                <label className="block font-medium text-slate-700 mb-1">Title</label>
+                <label className="block font-medium text-slate-700 mb-1">
+                  {L('Título', 'Título', 'Title')}
+                </label>
                 <input
                   type="text"
                   value={bookForm.title}
@@ -1752,14 +1758,14 @@ export function CalendarsModuleView({
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     type="text"
-                    placeholder="Contact name"
+                    placeholder={L('Nome do contato', 'Nombre del contacto', 'Contact name')}
                     value={bookForm.contactName}
                     onChange={(e) => setBookForm({ ...bookForm, contactName: e.target.value })}
                     className="px-3 py-2 rounded-lg border border-slate-300"
                   />
                   <input
                     type="email"
-                    placeholder="Contact email"
+                    placeholder={L('E-mail do contato', 'Correo del contacto', 'Contact email')}
                     value={bookForm.contactEmail}
                     onChange={(e) => setBookForm({ ...bookForm, contactEmail: e.target.value })}
                     className="px-3 py-2 rounded-lg border border-slate-300"
@@ -1831,7 +1837,9 @@ export function CalendarsModuleView({
             </div>
             <div className="p-5 space-y-3 text-xs">
               <div>
-                <label className="block font-medium text-slate-700 mb-1">Name</label>
+                <label className="block font-medium text-slate-700 mb-1">
+                  {L('Nome', 'Nombre', 'Name')}
+                </label>
                 <input
                   type="text"
                   value={newCalName}
@@ -1920,7 +1928,9 @@ export function CalendarsModuleView({
                 <>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-medium text-slate-700 mb-1">Name</label>
+                      <label className="block font-medium text-slate-700 mb-1">
+                        {L('Nome', 'Nombre', 'Name')}
+                      </label>
                       <input
                         type="text"
                         value={editingCalendar.name}
@@ -1932,7 +1942,7 @@ export function CalendarsModuleView({
                     </div>
                     <div>
                       <label className="block font-medium text-slate-700 mb-1">
-                        Duration (min)
+                        {L('Duração (min)', 'Duración (min)', 'Duration (min)')}
                       </label>
                       <input
                         type="number"

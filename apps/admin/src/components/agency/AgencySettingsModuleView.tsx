@@ -23,6 +23,8 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
   settingKey,
 }) => {
   const t = useMemo(() => getCrmS12Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [settings, setSettings] = useState<CrmAgencySettingsState | null>(null);
   const [stripeKey, setStripeKey] = useState('');
   const [linkTitle, setLinkTitle] = useState('');
@@ -85,20 +87,22 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
 
       {settingKey === 'company' && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-          <div className="font-bold text-sm text-slate-900">Agency Company & White-Label Branding</div>
+          <div className="font-bold text-sm text-slate-900">
+            {L('Empresa da Agência e Branding White-Label', 'Empresa de la Agencia y Branding White-Label', 'Agency Company & White-Label Branding')}
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <input
               type="text"
               value={settings.companyName}
               onChange={(e) => setSettings({ ...settings, companyName: e.target.value })}
-              placeholder="Company Name"
+              placeholder={L('Nome da Empresa', 'Nombre de la Empresa', 'Company Name')}
               className="px-3 py-1.5 rounded-lg border border-slate-200"
             />
             <input
               type="text"
               value={settings.whiteLabelDomain}
               onChange={(e) => setSettings({ ...settings, whiteLabelDomain: e.target.value })}
-              placeholder="White-Label Domain"
+              placeholder={L('Domínio White-Label', 'Dominio White-Label', 'White-Label Domain')}
               className="px-3 py-1.5 rounded-lg border border-slate-200 font-mono"
             />
           </div>
@@ -106,7 +110,7 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
             rows={3}
             value={settings.customCss}
             onChange={(e) => setSettings({ ...settings, customCss: e.target.value })}
-            placeholder="Custom CSS"
+            placeholder={L('CSS Personalizado', 'CSS Personalizado', 'Custom CSS')}
             className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono"
           />
           <button
@@ -121,9 +125,11 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
 
       {settingKey === 'stripe' && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-          <div className="font-bold text-sm text-slate-900">Stripe Connect (SaaS Billing & Rebilling)</div>
+          <div className="font-bold text-sm text-slate-900">
+            {L('Stripe Connect (Cobrança SaaS e Rebilling)', 'Stripe Connect (Facturación SaaS y Rebilling)', 'Stripe Connect (SaaS Billing & Rebilling)')}
+          </div>
           <div className="text-slate-600">
-            Status: {settings.stripeConnected ? `Connected (${settings.stripeAccountMasked})` : 'Not connected'}
+            {L('Status', 'Estado', 'Status')}: {settings.stripeConnected ? `${L('Conectado', 'Conectado', 'Connected')} (${settings.stripeAccountMasked})` : L('Não conectado', 'No conectado', 'Not connected')}
           </div>
           <div className="flex gap-2">
             <input
@@ -144,7 +150,7 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
                 if (res.ok) {
                   setSettings(((await res.json()) as { settings: CrmAgencySettingsState }).settings);
                   setStripeKey('');
-                  showToast('ok', 'Stripe Connect encrypted and saved');
+                  showToast('ok', L('Stripe Connect criptografado e salvo', 'Stripe Connect cifrado y guardado', 'Stripe Connect encrypted and saved'));
                 }
               }}
               className="px-4 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
@@ -157,7 +163,7 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
 
       {settingKey === 'compliance' && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-          <div className="font-bold text-sm text-slate-900">Compliance (HIPAA / LGPD / GDPR)</div>
+          <div className="font-bold text-sm text-slate-900">{L('Conformidade (HIPAA / LGPD / GDPR)', 'Cumplimiento (HIPAA / LGPD / GDPR)', 'Compliance (HIPAA / LGPD / GDPR)')}</div>
           {(['complianceHipaa', 'complianceLgpd', 'complianceGdpr'] as const).map((k) => (
             <label key={k} className="flex items-center gap-2 cursor-pointer">
               <input
@@ -183,7 +189,7 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
           <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-2">
             <input
               type="text"
-              placeholder="Link title"
+              placeholder={L('Título do link', 'Título del enlace', 'Link title')}
               value={linkTitle}
               onChange={(e) => setLinkTitle(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200"
@@ -208,9 +214,9 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
                   setSettings({ ...settings, customMenuLinks: [...settings.customMenuLinks, d.link] });
                   setLinkTitle('');
                   setLinkUrl('');
-                  showToast('ok', 'Custom menu link added');
+                  showToast('ok', L('Link personalizado adicionado', 'Enlace personalizado agregado', 'Custom menu link added'));
                 } else {
-                  showToast('error', 'Valid http(s) URL required');
+                  showToast('error', L('Informe uma URL http(s) válida', 'Se requiere una URL http(s) válida', 'Valid http(s) URL required'));
                 }
               }}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
@@ -237,14 +243,14 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
           <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
             <input
               type="text"
-              placeholder="Announcement title"
+              placeholder={L('Título do anúncio', 'Título del anuncio', 'Announcement title')}
               value={annTitle}
               onChange={(e) => setAnnTitle(e.target.value)}
               className="w-full px-3 py-1.5 rounded-lg border border-slate-200"
             />
             <textarea
               rows={2}
-              placeholder="Message body"
+              placeholder={L('Corpo da mensagem', 'Cuerpo del mensaje', 'Message body')}
               value={annBody}
               onChange={(e) => setAnnBody(e.target.value)}
               className="w-full px-3 py-1.5 rounded-lg border border-slate-200"
@@ -263,7 +269,7 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
                   setSettings({ ...settings, announcements: [d.announcement, ...settings.announcements] });
                   setAnnTitle('');
                   setAnnBody('');
-                  showToast('ok', 'Announcement published');
+                  showToast('ok', L('Anúncio publicado', 'Anuncio publicado', 'Announcement published'));
                 }
               }}
               className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
@@ -287,7 +293,7 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
           <div className="bg-white border border-slate-200 rounded-xl p-4 flex gap-2">
             <input
               type="text"
-              placeholder="Agency key name"
+              placeholder={L('Nome da chave da agência', 'Nombre de la clave de agencia', 'Agency key name')}
               value={newTokenName}
               onChange={(e) => setNewTokenName(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200 flex-1"
@@ -315,7 +321,7 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
           </div>
           {revealedSecret && (
             <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 font-mono text-[11px] break-all">
-              Agency Secret (shown once): <strong>{revealedSecret}</strong>
+              {L('Segredo da Agência (exibido uma única vez):', 'Secreto de la Agencia (mostrado una sola vez):', 'Agency Secret (shown once):')} <strong>{revealedSecret}</strong>
             </div>
           )}
           <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
@@ -332,7 +338,7 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
       {settingKey === 'security' && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
           <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" /> Global Security Policy (Kore-Base)
+            <ShieldCheck className="w-4 h-4 text-emerald-600" /> {L('Política Global de Segurança (Kore-Base)', 'Política Global de Seguridad (Kore-Base)', 'Global Security Policy (Kore-Base)')}
           </div>
           <label className="flex items-center gap-2 cursor-pointer">
             <input
@@ -340,13 +346,13 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
               checked={settings.requireAdmin2fa}
               onChange={(e) => setSettings({ ...settings, requireAdmin2fa: e.target.checked })}
             />
-            <span>Require 2FA / TOTP for all agency administrators</span>
+            <span>{L('Exigir 2FA / TOTP para todos os administradores da agência', 'Exigir 2FA / TOTP para todos los administradores de la agencia', 'Require 2FA / TOTP for all agency administrators')}</span>
           </label>
           <input
             type="text"
             value={settings.ipAllowlist}
             onChange={(e) => setSettings({ ...settings, ipAllowlist: e.target.value })}
-            placeholder="IP Allowlist (comma separated)"
+            placeholder={L('Lista de IPs permitidos (separados por vírgula)', 'Lista de IPs permitidas (separadas por coma)', 'IP Allowlist (comma separated)')}
             className="w-full px-3 py-1.5 rounded-lg border border-slate-200 font-mono"
           />
           <button
@@ -362,8 +368,8 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
       {settingKey === 'audit_logs' && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 flex items-center justify-between">
           <div>
-            <div className="font-bold text-sm text-slate-900">Agency Audit Logs</div>
-            <p className="text-slate-600">Download full immutable Kore-Base audit trail as sanitized CSV.</p>
+            <div className="font-bold text-sm text-slate-900">{L('Logs de Auditoria da Agência', 'Registros de Auditoría de la Agencia', 'Agency Audit Logs')}</div>
+            <p className="text-slate-600">{L('Baixe a trilha completa e imutável de auditoria do Kore-Base em CSV higienizado.', 'Descarga la pista completa e inmutable de auditoría de Kore-Base en CSV sanitizado.', 'Download full immutable Kore-Base audit trail as sanitized CSV.')}</p>
           </div>
           <button
             type="button"
@@ -396,7 +402,7 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
                 <div className="font-semibold text-slate-900">{tpl.label}</div>
                 <div className="text-[11px] text-slate-500">{tpl.subject}</div>
               </div>
-              <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">Enabled</span>
+              <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">{L('Ativo', 'Activo', 'Enabled')}</span>
             </div>
           ))}
         </div>
@@ -405,8 +411,8 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
       {settingKey === 'reviews_in_conversation' && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 flex items-center justify-between">
           <div>
-            <div className="font-bold text-sm text-slate-900">Reviews in Conversation</div>
-            <p className="text-slate-600">Mirror incoming Google & Facebook reviews into sub-account Conversation threads.</p>
+            <div className="font-bold text-sm text-slate-900">{L('Avaliações em Conversas', 'Reseñas en Conversaciones', 'Reviews in Conversation')}</div>
+            <p className="text-slate-600">{L('Espelhe avaliações recebidas do Google e Facebook nas threads de Conversas das sub-contas.', 'Refleja las reseñas entrantes de Google y Facebook en los hilos de Conversaciones de las subcuentas.', 'Mirror incoming Google & Facebook reviews into sub-account Conversation threads.')}</p>
           </div>
           <input
             type="checkbox"
@@ -421,7 +427,11 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-2">
           <div className="font-bold text-sm text-slate-900 capitalize">{settingKey.replace(/_/g, ' ')}</div>
           <p className="text-slate-600">
-            Agency configuration active (Phone: {settings.phoneProvider} | Email: {settings.emailProvider} | Max Concurrent Workflows: {settings.maxConcurrentWorkflows}).
+            {L(
+              `Configuração da agência ativa (Telefone: ${settings.phoneProvider} | E-mail: ${settings.emailProvider} | Máx. Workflows Simultâneos: ${settings.maxConcurrentWorkflows}).`,
+              `Configuración de agencia activa (Teléfono: ${settings.phoneProvider} | Correo: ${settings.emailProvider} | Máx. Workflows Simultáneos: ${settings.maxConcurrentWorkflows}).`,
+              `Agency configuration active (Phone: ${settings.phoneProvider} | Email: ${settings.emailProvider} | Max Concurrent Workflows: ${settings.maxConcurrentWorkflows}).`,
+            )}
           </p>
         </div>
       )}

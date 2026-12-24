@@ -44,6 +44,8 @@ export const AgentTemplatesTab: React.FC<
   }
 > = ({ apiBase, headers, locale, templates, onInstalled, showToast }) => {
   const t = useMemo(() => getCrmS09Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [kind, setKind] = useState<'all' | 'voice_ai' | 'conversation_ai'>('all');
   const [pricing, setPricing] = useState<'all' | 'free' | 'paid'>('all');
   const [search, setSearch] = useState('');
@@ -106,7 +108,7 @@ export const AgentTemplatesTab: React.FC<
             onChange={(e) => setPricing(e.target.value as 'all' | 'free' | 'paid')}
             className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white"
           >
-            <option value="all">All pricing</option>
+            <option value="all">{L('Todos os preços', 'Todos los precios', 'All pricing')}</option>
             <option value="free">{t.templates.free}</option>
             <option value="paid">{t.templates.paid}</option>
           </select>
@@ -185,6 +187,8 @@ export const ContentAiTab: React.FC<
   }
 > = ({ apiBase, headers, locale, items, totalWords, wordsPerDay, onRefresh, showToast }) => {
   const t = useMemo(() => getCrmS09Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [kind, setKind] = useState<'text' | 'image'>('text');
   const [source, setSource] = useState<ContentAiSource>('all');
   const [prompt, setPrompt] = useState('');
@@ -368,6 +372,8 @@ export const AgentLogsTab: React.FC<{
   onFilterChange: (product: string, search: string) => void;
 }> = ({ locale, logs, onFilterChange }) => {
   const t = useMemo(() => getCrmS09Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [view, setView] = useState<AgentLogView>('sessions');
   const [product, setProduct] = useState('all');
   const [search, setSearch] = useState('');
@@ -408,10 +414,10 @@ export const AgentLogsTab: React.FC<{
             }}
             className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-white"
           >
-            <option value="all">All products</option>
-            <option value="voice_ai">Voice AI</option>
-            <option value="conversation_ai">Conversation AI</option>
-            <option value="managed_agent">Managed Agents</option>
+            <option value="all">{L('Todos os produtos', 'Todos los productos', 'All products')}</option>
+            <option value="voice_ai">{L('Voz IA', 'Voz IA', 'Voice AI')}</option>
+            <option value="conversation_ai">{L('Conversa IA', 'Conversación IA', 'Conversation AI')}</option>
+            <option value="managed_agent">{L('Agentes Gerenciados', 'Agentes Gestionados', 'Managed Agents')}</option>
           </select>
           <input
             type="text"
@@ -429,23 +435,23 @@ export const AgentLogsTab: React.FC<{
       {view === 'metrics' && (
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <div className="text-xs text-slate-500 font-semibold">Sessions</div>
+            <div className="text-xs text-slate-500 font-semibold">{L('Sessões', 'Sesiones', 'Sessions')}</div>
             <div className="text-2xl font-bold text-slate-900 mt-1">{logs.length}</div>
           </div>
           <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <div className="text-xs text-slate-500 font-semibold">Total Tokens</div>
+            <div className="text-xs text-slate-500 font-semibold">{L('Total de Tokens', 'Total de Tokens', 'Total Tokens')}</div>
             <div className="text-2xl font-bold text-slate-900 mt-1">
               {stats.totalTokens.toLocaleString()}
             </div>
           </div>
           <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <div className="text-xs text-slate-500 font-semibold">Total Cost</div>
+            <div className="text-xs text-slate-500 font-semibold">{L('Custo Total', 'Costo Total', 'Total Cost')}</div>
             <div className="text-2xl font-bold text-slate-900 mt-1">
               ${(stats.totalCost / 100).toFixed(2)}
             </div>
           </div>
           <div className="bg-white border border-slate-200 rounded-xl p-4">
-            <div className="text-xs text-slate-500 font-semibold">Escalated / Errors</div>
+            <div className="text-xs text-slate-500 font-semibold">{L('Escalonados / Erros', 'Escalados / Errores', 'Escalated / Errors')}</div>
             <div className="text-2xl font-bold text-slate-900 mt-1">
               {stats.escalated} / {stats.errors}
             </div>
@@ -470,12 +476,12 @@ export const AgentLogsTab: React.FC<{
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
             <tr>
-              <th className="px-4 py-2.5">Agent</th>
-              <th className="px-4 py-2.5">Contact</th>
-              <th className="px-4 py-2.5">Product</th>
-              <th className="px-4 py-2.5">Channel</th>
+              <th className="px-4 py-2.5">{L('Agente', 'Agente', 'Agent')}</th>
+              <th className="px-4 py-2.5">{L('Contato', 'Contacto', 'Contact')}</th>
+              <th className="px-4 py-2.5">{L('Produto', 'Producto', 'Product')}</th>
+              <th className="px-4 py-2.5">{L('Canal', 'Canal', 'Channel')}</th>
               <th className="px-4 py-2.5">Tokens</th>
-              <th className="px-4 py-2.5">Cost</th>
+              <th className="px-4 py-2.5">{L('Custo', 'Costo', 'Cost')}</th>
               <th className="px-4 py-2.5">{t.common.status}</th>
             </tr>
           </thead>
@@ -611,6 +617,8 @@ export const AiUsageTab: React.FC<
   }
 > = ({ apiBase, headers, locale, usage, period, onPeriodChange, onUpdated, showToast }) => {
   const t = useMemo(() => getCrmS09Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [editingLimit, setEditingLimit] = useState(false);
   const [limitDollars, setLimitDollars] = useState('');
   const [planDraft, setPlanDraft] = useState<'pay_per_use' | 'unlimited'>('pay_per_use');

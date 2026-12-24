@@ -369,7 +369,9 @@ export function ConversationsModuleView({
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px]">
               <tr>
                 <th className="px-4 py-2.5">{t.manualActions.workflowCol}</th>
-                <th className="px-4 py-2.5">Contact</th>
+                <th className="px-4 py-2.5">
+                  {locale === 'pt-BR' ? 'Contato' : locale === 'es' ? 'Contacto' : 'Contact'}
+                </th>
                 <th className="px-4 py-2.5">{t.manualActions.assigneeCol}</th>
                 <th className="px-4 py-2.5">{t.manualActions.typeCol}</th>
                 <th className="px-4 py-2.5">{t.manualActions.statusCol}</th>

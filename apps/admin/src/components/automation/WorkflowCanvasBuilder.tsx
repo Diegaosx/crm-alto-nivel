@@ -93,6 +93,8 @@ export const WorkflowCanvasBuilder: React.FC<WorkflowCanvasBuilderProps> = ({
   onUpdated,
 }) => {
   const t = useMemo(() => getCrmS08Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [activeTab, setActiveTab] = useState<WorkflowBuilderTab>(initialTab);
   const [draft, setDraft] = useState<CrmWorkflow>(workflow);
   const [hmacSecretInput, setHmacSecretInput] = useState('');
@@ -932,7 +934,7 @@ export const WorkflowCanvasBuilder: React.FC<WorkflowCanvasBuilderProps> = ({
                       }
                       className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
                     >
-                      <option value="">-- Select target --</option>
+                      <option value="">{L('-- Selecionar destino --', '-- Seleccionar destino --', '-- Select target --')}</option>
                       {draft.nodes
                         .filter((n) => n.id !== selectedNode.id)
                         .map((n) => (
@@ -1116,8 +1118,8 @@ export const WorkflowCanvasBuilder: React.FC<WorkflowCanvasBuilderProps> = ({
                 }
                 className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
               >
-                <option value="account">Account Timezone</option>
-                <option value="contact">Contact Timezone</option>
+                <option value="account">{L('Fuso da Conta', 'Zona horaria de la Cuenta', 'Account Timezone')}</option>
+                <option value="contact">{L('Fuso do Contato', 'Zona horaria del Contacto', 'Contact Timezone')}</option>
               </select>
             </label>
 
@@ -1291,10 +1293,10 @@ export const WorkflowCanvasBuilder: React.FC<WorkflowCanvasBuilderProps> = ({
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                 <tr>
-                  <th className="px-4 py-2.5">Contact</th>
-                  <th className="px-4 py-2.5">Current Step</th>
-                  <th className="px-4 py-2.5">Status</th>
-                  <th className="px-4 py-2.5">Enrolled</th>
+                  <th className="px-4 py-2.5">{L('Contato', 'Contacto', 'Contact')}</th>
+                  <th className="px-4 py-2.5">{L('Etapa Atual', 'Paso Actual', 'Current Step')}</th>
+                  <th className="px-4 py-2.5">{L('Status', 'Estado', 'Status')}</th>
+                  <th className="px-4 py-2.5">{L('Inscrito em', 'Inscrito el', 'Enrolled')}</th>
                   <th className="px-4 py-2.5 text-right">{t.common.actions}</th>
                 </tr>
               </thead>
@@ -1367,10 +1369,10 @@ export const WorkflowCanvasBuilder: React.FC<WorkflowCanvasBuilderProps> = ({
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                 <tr>
-                  <th className="px-4 py-2.5">Node</th>
-                  <th className="px-4 py-2.5">Contact</th>
-                  <th className="px-4 py-2.5">Status</th>
-                  <th className="px-4 py-2.5">Executed</th>
+                  <th className="px-4 py-2.5">{L('Nó', 'Nodo', 'Node')}</th>
+                  <th className="px-4 py-2.5">{L('Contato', 'Contacto', 'Contact')}</th>
+                  <th className="px-4 py-2.5">{L('Status', 'Estado', 'Status')}</th>
+                  <th className="px-4 py-2.5">{L('Executado em', 'Ejecutado el', 'Executed')}</th>
                   <th className="px-4 py-2.5 text-right">{t.common.actions}</th>
                 </tr>
               </thead>
@@ -1523,7 +1525,7 @@ export const WorkflowCanvasBuilder: React.FC<WorkflowCanvasBuilderProps> = ({
                   type="text"
                   value={catalogSearch}
                   onChange={(e) => setCatalogSearch(e.target.value)}
-                  placeholder="Search catalog..."
+                  placeholder={L('Buscar catálogo...', 'Buscar catálogo...', 'Search catalog...')}
                   className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 text-xs outline-none focus:border-blue-500"
                 />
               </div>

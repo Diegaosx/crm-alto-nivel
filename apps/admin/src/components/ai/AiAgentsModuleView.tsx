@@ -656,7 +656,13 @@ export const AiAgentsModuleView: React.FC<AiAgentsModuleViewProps> = ({
                 type="text"
                 value={newConvName}
                 onChange={(e) => setNewConvName(e.target.value)}
-                placeholder="New conversation agent name"
+                placeholder={
+                  locale === 'pt-BR'
+                    ? 'Nome do novo agente de conversa'
+                    : locale === 'es'
+                      ? 'Nombre del nuevo agente de conversación'
+                      : 'New conversation agent name'
+                }
                 className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-slate-200 text-xs"
               />
               <button
@@ -743,10 +749,18 @@ export const AiAgentsModuleView: React.FC<AiAgentsModuleViewProps> = ({
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-500 text-[10px] uppercase">
                 <tr>
-                  <th className="px-4 py-2">Contact</th>
-                  <th className="px-4 py-2">Agent</th>
-                  <th className="px-4 py-2">Channel</th>
-                  <th className="px-4 py-2">Messages</th>
+                  <th className="px-4 py-2">
+                    {locale === 'pt-BR' ? 'Contato' : locale === 'es' ? 'Contacto' : 'Contact'}
+                  </th>
+                  <th className="px-4 py-2">
+                    {locale === 'pt-BR' ? 'Agente' : locale === 'es' ? 'Agente' : 'Agent'}
+                  </th>
+                  <th className="px-4 py-2">
+                    {locale === 'pt-BR' ? 'Canal' : locale === 'es' ? 'Canal' : 'Channel'}
+                  </th>
+                  <th className="px-4 py-2">
+                    {locale === 'pt-BR' ? 'Mensagens' : locale === 'es' ? 'Mensajes' : 'Messages'}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">

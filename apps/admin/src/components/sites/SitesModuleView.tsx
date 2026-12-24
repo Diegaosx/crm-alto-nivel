@@ -561,11 +561,15 @@ export const SitesModuleView: React.FC<SitesModuleViewProps> = ({
               {funnelInnerTab === 'settings' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div className="p-3 rounded-lg border border-slate-200">
-                    <div className="font-semibold text-slate-700">Domain</div>
+                    <div className="font-semibold text-slate-700">
+                      {locale === 'pt-BR' ? 'Domínio' : locale === 'es' ? 'Dominio' : 'Domain'}
+                    </div>
                     <div className="font-mono mt-1">{selectedFunnel.domain}</div>
                   </div>
                   <div className="p-3 rounded-lg border border-slate-200">
-                    <div className="font-semibold text-slate-700">SEO Title</div>
+                    <div className="font-semibold text-slate-700">
+                      {locale === 'pt-BR' ? 'Título SEO' : locale === 'es' ? 'Título SEO' : 'SEO Title'}
+                    </div>
                     <div className="mt-1">{selectedFunnel.seoTitle || selectedFunnel.name}</div>
                   </div>
                 </div>
@@ -574,7 +578,13 @@ export const SitesModuleView: React.FC<SitesModuleViewProps> = ({
               {funnelInnerTab === 'publishing' && (
                 <div className="p-4 rounded-lg bg-slate-50 flex items-center justify-between">
                   <div>
-                    <div className="font-semibold text-slate-900">Edge Publishing Status</div>
+                    <div className="font-semibold text-slate-900">
+                      {locale === 'pt-BR'
+                        ? 'Status de Publicação Edge'
+                        : locale === 'es'
+                          ? 'Estado de Publicación Edge'
+                          : 'Edge Publishing Status'}
+                    </div>
                     <div className="text-slate-500">
                       Turbo-Static ID: <span className="font-mono">{selectedFunnel.turboSiteId}</span>
                     </div>
@@ -589,10 +599,20 @@ export const SitesModuleView: React.FC<SitesModuleViewProps> = ({
                 <div className="p-4 rounded-lg bg-slate-50 space-y-1 text-slate-600">
                   <div className="font-semibold text-slate-900 flex items-center gap-1.5">
                     <Shield className="w-4 h-4 text-emerald-600" />
-                    <span>Frame-Ancestors & SSO Isolation Enforced</span>
+                    <span>
+                      {locale === 'pt-BR'
+                        ? 'Isolamento SSO e Frame-Ancestors Ativo'
+                        : locale === 'es'
+                          ? 'Aislamiento SSO y Frame-Ancestors Activo'
+                          : 'Frame-Ancestors & SSO Isolation Enforced'}
+                    </span>
                   </div>
                   <p>
-                    Short-lived JWT SSO (TTL 60s), strict tenant scoping by locationId, and CSP frame-ancestors restricted to authorized CRM origins.
+                    {locale === 'pt-BR'
+                      ? 'JWT SSO de curta duração (TTL 60s), isolamento estrito por locationId e CSP frame-ancestors restrito às origens autorizadas do CRM.'
+                      : locale === 'es'
+                        ? 'JWT SSO de corta duración (TTL 60s), aislamiento estricto por locationId y CSP frame-ancestors restringido a los orígenes autorizados del CRM.'
+                        : 'Short-lived JWT SSO (TTL 60s), strict tenant scoping by locationId, and CSP frame-ancestors restricted to authorized CRM origins.'}
                   </p>
                 </div>
               )}
@@ -602,7 +622,7 @@ export const SitesModuleView: React.FC<SitesModuleViewProps> = ({
       )}
 
       {activeTab === 'analytics' && (
-        <SitesAnalyticsTab totals={analyticsTotals} sites={analyticsSites} />
+        <SitesAnalyticsTab locale={locale} totals={analyticsTotals} sites={analyticsSites} />
       )}
       {activeTab === 'blogs' && (
         <SitesBlogsTab

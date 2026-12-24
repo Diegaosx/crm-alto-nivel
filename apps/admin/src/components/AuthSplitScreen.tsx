@@ -409,7 +409,13 @@ export const AuthSplitScreen: React.FC<AuthSplitScreenProps> = ({
           <div
             className="flex items-center gap-1 p-1 bg-slate-100 rounded-md"
             role="group"
-            aria-label="Language selector"
+            aria-label={
+              locale === 'pt-BR'
+                ? 'Seletor de idioma'
+                : locale === 'es'
+                  ? 'Selector de idioma'
+                  : 'Language selector'
+            }
           >
             {(['pt-BR', 'es', 'en'] as Locale[]).map((loc) => (
               <button
@@ -1145,7 +1151,13 @@ export const AuthSplitScreen: React.FC<AuthSplitScreenProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              aria-label="Previous slide"
+              aria-label={
+                locale === 'pt-BR'
+                  ? 'Slide anterior'
+                  : locale === 'es'
+                    ? 'Diapositiva anterior'
+                    : 'Previous slide'
+              }
               onClick={() => setSlideIndex((prev) => (prev - 1 + 3) % 3)}
               className="w-9 h-9 rounded-md border border-slate-800 bg-slate-900/80 hover:bg-slate-800 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer"
             >
@@ -1153,7 +1165,13 @@ export const AuthSplitScreen: React.FC<AuthSplitScreenProps> = ({
             </button>
             <button
               type="button"
-              aria-label="Next slide"
+              aria-label={
+                locale === 'pt-BR'
+                  ? 'Próximo slide'
+                  : locale === 'es'
+                    ? 'Siguiente diapositiva'
+                    : 'Next slide'
+              }
               onClick={() => setSlideIndex((prev) => (prev + 1) % 3)}
               className="w-9 h-9 rounded-md border border-slate-800 bg-slate-900/80 hover:bg-slate-800 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer"
             >

@@ -79,6 +79,8 @@ export function GhlDashboardView({
   onNavigateSubPath,
 }: GhlDashboardViewProps) {
   const t = getCrmS04Translations(locale).dashboard;
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const tc = getCrmS04Translations(locale).contacts.common;
 
   const [dashboards, setDashboards] = useState<CrmDashboard[]>([]);
@@ -486,9 +488,9 @@ export function GhlDashboardView({
               </text>
             </svg>
             <div className="text-xs space-y-1.5 text-slate-600">
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: accent }} />Open: <strong>8</strong></div>
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />Won: <strong>3</strong></div>
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />Lost: <strong>1</strong></div>
+              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: accent }} />{L('Abertas', 'Abiertas', 'Open')}: <strong>8</strong></div>
+              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />{L('Ganhas', 'Ganadas', 'Won')}: <strong>3</strong></div>
+              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />{L('Perdidas', 'Perdidas', 'Lost')}: <strong>1</strong></div>
             </div>
           </div>
         );
@@ -499,9 +501,9 @@ export function GhlDashboardView({
             <div className="text-2xl font-bold text-slate-900">$48,600</div>
             <div className="space-y-2 text-xs">
               {[
-                { label: 'Open', pct: 68, val: '$33,200', color: accent },
-                { label: 'Won', pct: 24, val: '$11,800', color: '#10b981' },
-                { label: 'Lost', pct: 8, val: '$3,600', color: '#94a3b8' },
+                { label: L('Abertas', 'Abiertas', 'Open'), pct: 68, val: '$33,200', color: accent },
+                { label: L('Ganhas', 'Ganadas', 'Won'), pct: 24, val: '$11,800', color: '#10b981' },
+                { label: L('Perdidas', 'Perdidas', 'Lost'), pct: 8, val: '$3,600', color: '#94a3b8' },
               ].map((b) => (
                 <div key={b.label}>
                   <div className="flex justify-between mb-1 text-slate-600">
@@ -525,7 +527,7 @@ export function GhlDashboardView({
               <path d="M 16 62 A 44 44 0 0 1 78 24" fill="none" stroke={accent} strokeWidth="12" strokeLinecap="round" />
               <text x="60" y="58" textAnchor="middle" className="fill-slate-900 font-bold text-[18px]">25.0%</text>
             </svg>
-            <div className="text-xs text-slate-500 mt-1">Won Revenue: <strong className="text-slate-800">$11,800</strong></div>
+            <div className="text-xs text-slate-500 mt-1">{L('Receita Ganha', 'Ingresos Ganados', 'Won Revenue')}: <strong className="text-slate-800">$11,800</strong></div>
           </div>
         );
 
@@ -569,9 +571,9 @@ export function GhlDashboardView({
               <circle cx="50" cy="50" r="35" fill="none" stroke="#10b981" strokeWidth="14" strokeDasharray="70 220" strokeDashoffset="-150" transform="rotate(-90 50 50)" />
             </svg>
             <div className="text-xs space-y-1 text-slate-600">
-              <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-blue-500" />New Lead (38%)</div>
-              <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-violet-500" />Qualified (30%)</div>
-              <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-emerald-500" />Proposal (32%)</div>
+              <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-blue-500" />{L('Novo Lead', 'Nuevo Lead', 'New Lead')} (38%)</div>
+              <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-violet-500" />{L('Qualificado', 'Calificado', 'Qualified')} (30%)</div>
+              <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-emerald-500" />{L('Proposta', 'Propuesta', 'Proposal')} (32%)</div>
             </div>
           </div>
         );
@@ -629,7 +631,7 @@ export function GhlDashboardView({
           <div className="grid grid-cols-3 gap-2 py-4 text-center">
             <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
               <div className="text-xl font-bold text-slate-900">2</div>
-              <div className="text-[11px] text-slate-500">Phone</div>
+              <div className="text-[11px] text-slate-500">{L('Telefone', 'Teléfono', 'Phone')}</div>
             </div>
             <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
               <div className="text-xl font-bold text-slate-900">4</div>
@@ -648,16 +650,16 @@ export function GhlDashboardView({
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="text-left py-1.5 font-medium">Source</th>
+                  <th className="text-left py-1.5 font-medium">{L('Origem', 'Fuente', 'Source')}</th>
                   <th className="text-right py-1.5 font-medium">Total</th>
-                  <th className="text-right py-1.5 font-medium">Won</th>
-                  <th className="text-right py-1.5 font-medium">Win %</th>
+                  <th className="text-right py-1.5 font-medium">{L('Ganhas', 'Ganadas', 'Won')}</th>
+                  <th className="text-right py-1.5 font-medium">{L('Conv. %', 'Conv. %', 'Win %')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {metrics.leadSources.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-4 text-center text-slate-400">No leads</td>
+                    <td colSpan={4} className="py-4 text-center text-slate-400">{L('Sem leads', 'Sin leads', 'No leads')}</td>
                   </tr>
                 ) : (
                   metrics.leadSources.map((ls) => (
@@ -678,11 +680,11 @@ export function GhlDashboardView({
         return (
           <div className="grid grid-cols-2 gap-3 py-3">
             <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-              <div className="text-[11px] text-slate-500">Total Views</div>
+              <div className="text-[11px] text-slate-500">{L('Visualizações', 'Vistas Totales', 'Total Views')}</div>
               <div className="text-xl font-bold text-slate-900">12,480</div>
             </div>
             <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-              <div className="text-[11px] text-slate-500">Sessions</div>
+              <div className="text-[11px] text-slate-500">{L('Sessões', 'Sesiones', 'Sessions')}</div>
               <div className="text-xl font-bold text-slate-900">8,914</div>
             </div>
           </div>
@@ -1075,10 +1077,10 @@ export function GhlDashboardView({
                         ? t.allTags
                         : t.allSources}
                 </option>
-                {field === 'pipeline' && <option value="sales">Sales Pipeline</option>}
+                {field === 'pipeline' && <option value="sales">{L('Pipeline de Vendas', 'Pipeline de Ventas', 'Sales Pipeline')}</option>}
                 {field === 'source' && (
                   <>
-                    <option value="Website Form">Website Form</option>
+                    <option value="Website Form">{L('Formulário do Site', 'Formulario Web', 'Website Form')}</option>
                     <option value="Instagram Ads">Instagram Ads</option>
                     <option value="Google Ads">Google Ads</option>
                   </>
@@ -1347,9 +1349,9 @@ export function GhlDashboardView({
                       onChange={(e) => setCmUnit(e.target.value as 'number' | 'currency' | 'percent')}
                       className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"
                     >
-                      <option value="currency">Currency ($)</option>
-                      <option value="percent">Percent (%)</option>
-                      <option value="number">Number (#)</option>
+                      <option value="currency">{L('Moeda ($)', 'Moneda ($)', 'Currency ($)')}</option>
+                      <option value="percent">{L('Percentual (%)', 'Porcentaje (%)', 'Percent (%)')}</option>
+                      <option value="number">{L('Número (#)', 'Número (#)', 'Number (#)')}</option>
                     </select>
                     <button
                       type="button"

@@ -431,7 +431,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ token, locale }) => 
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded"
                       >
                         <ExternalLink className="w-3 h-3" />
-                        <span>Open</span>
+                        <span>
+                          {locale === 'pt-BR' ? 'Abrir' : locale === 'es' ? 'Abrir' : 'Open'}
+                        </span>
                       </a>
                       <button
                         type="button"

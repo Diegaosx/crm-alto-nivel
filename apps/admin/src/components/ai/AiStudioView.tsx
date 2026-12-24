@@ -247,13 +247,23 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ token, locationId, l
                   type="text"
                   value={titleInput}
                   onChange={(e) => setTitleInput(e.target.value)}
-                  placeholder="Optional title"
+                  placeholder={
+                    locale === 'pt-BR'
+                      ? 'Título opcional'
+                      : locale === 'es'
+                        ? 'Título opcional'
+                        : 'Optional title'
+                  }
                   className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Asset Type
+                  {locale === 'pt-BR'
+                    ? 'Tipo de Ativo'
+                    : locale === 'es'
+                      ? 'Tipo de Activo'
+                      : 'Asset Type'}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {ASSET_TYPES.map((type) => (

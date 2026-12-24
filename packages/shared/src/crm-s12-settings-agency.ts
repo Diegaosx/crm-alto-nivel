@@ -423,22 +423,22 @@ export interface CrmS12I18nBundle {
 export const CRM_S12_TRANSLATIONS: Record<Locale, CrmS12I18nBundle> = {
   'pt-BR': {
     phoneSubTabs: {
-      phone_numbers: 'Numeros de Telefone',
-      regulatory_bundles: 'Pacotes Regulatorios',
+      phone_numbers: 'Números de Telefone',
+      regulatory_bundles: 'Pacotes Regulatórios',
       messaging: 'Mensagens',
       voice: 'Voz',
       trust_center: 'Trust Center',
-      additional_settings: 'Configuracoes Adicionais',
+      additional_settings: 'Configurações Adicionais',
     },
     externalTrackingTabs: {
-      installation: 'Instalacao',
-      troubleshoot: 'Diagnostico',
-      settings: 'Configuracoes',
+      installation: 'Instalação',
+      troubleshoot: 'Diagnóstico',
+      settings: 'Configurações',
     },
     aiSuiteTabs: {
       plans_limits: 'Planos e Limites',
       usage_dashboard: 'Painel de Uso',
-      ai_setup: 'Configuracao IA',
+      ai_setup: 'Configuração IA',
     },
     snapshotTabs: {
       my_snapshots: 'Meus snapshots',
@@ -452,7 +452,7 @@ export const CRM_S12_TRANSLATIONS: Record<Locale, CrmS12I18nBundle> = {
       marketplace: 'Marketplace',
     },
     affiliateTabs: {
-      promoter_reports: 'Relatorios',
+      promoter_reports: 'Relatórios',
       payment_details: 'Dados de Pagamento',
       payment_history: 'Pagamentos',
       invoice_history: 'Faturas',
@@ -465,7 +465,7 @@ export const CRM_S12_TRANSLATIONS: Record<Locale, CrmS12I18nBundle> = {
       marketplace: 'Marketplace',
     },
     labels: {
-      saveChanges: 'Salvar alteracoes',
+      saveChanges: 'Salvar alterações',
       createSubAccount: 'Criar Sub-Conta',
       switchToSubAccount: 'Entrar na Sub-Conta',
       createSnapshot: 'Criar snapshot',
@@ -482,7 +482,7 @@ export const CRM_S12_TRANSLATIONS: Record<Locale, CrmS12I18nBundle> = {
       publish: 'Publicar',
       addLink: 'Adicionar link',
       createAnnouncement: 'Criar comunicado',
-      editDefaults: 'Editar padroes',
+      editDefaults: 'Editar padrões',
       askBeforeChanges: 'Perguntar antes de alterar',
       askPlaceholder: 'Pergunte qualquer coisa ou digite @ para mencionar uma sub-conta...',
       connectStripe: 'Conectar Stripe',
@@ -494,7 +494,7 @@ export const CRM_S12_TRANSLATIONS: Record<Locale, CrmS12I18nBundle> = {
   },
   es: {
     phoneSubTabs: {
-      phone_numbers: 'Numeros de Telefono',
+      phone_numbers: 'Números de Teléfono',
       regulatory_bundles: 'Paquetes Regulatorios',
       messaging: 'Mensajes',
       voice: 'Voz',
@@ -502,14 +502,14 @@ export const CRM_S12_TRANSLATIONS: Record<Locale, CrmS12I18nBundle> = {
       additional_settings: 'Ajustes Adicionales',
     },
     externalTrackingTabs: {
-      installation: 'Instalacion',
-      troubleshoot: 'Diagnostico',
+      installation: 'Instalación',
+      troubleshoot: 'Diagnóstico',
       settings: 'Ajustes',
     },
     aiSuiteTabs: {
-      plans_limits: 'Planes y Limites',
+      plans_limits: 'Planes y Límites',
       usage_dashboard: 'Panel de Uso',
-      ai_setup: 'Configuracion IA',
+      ai_setup: 'Configuración IA',
     },
     snapshotTabs: {
       my_snapshots: 'Mis snapshots',
@@ -518,7 +518,7 @@ export const CRM_S12_TRANSLATIONS: Record<Locale, CrmS12I18nBundle> = {
       templates: 'Plantillas',
     },
     resellingTabs: {
-      subscription: 'Suscripcion',
+      subscription: 'Suscripción',
       usage: 'Consumo',
       marketplace: 'Marketplace',
     },
@@ -557,7 +557,7 @@ export const CRM_S12_TRANSLATIONS: Record<Locale, CrmS12I18nBundle> = {
       askBeforeChanges: 'Preguntar antes de cambiar',
       askPlaceholder: 'Pregunta lo que sea o escribe @ para mencionar una sub-cuenta...',
       connectStripe: 'Conectar Stripe',
-      runAudit: 'Ejecutar auditoria',
+      runAudit: 'Ejecutar auditoría',
       convertToSubAccount: 'Convertir en Sub-Cuenta',
       vote: 'Votar',
       exportLogs: 'Exportar logs',

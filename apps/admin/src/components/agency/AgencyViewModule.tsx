@@ -61,6 +61,8 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
   onNavigateSetting,
 }) => {
   const t = useMemo(() => getCrmS12Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
   const [aiTab, setAiTab] = useState<AgencyAiSuiteTabKey>('plans_limits');
@@ -208,7 +210,7 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
           {aiTab === 'plans_limits' && (
             <div className="space-y-3">
               <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-3 items-center justify-between">
-                <span>Default Monthly Spending Limit (USD):</span>
+                <span>{L('Limite Mensal Padrão (USD):', 'Límite Mensual Predeterminado (USD):', 'Default Monthly Spending Limit (USD):')}</span>
                 <div className="flex items-center gap-2">
                   <input
                     type="number"
@@ -236,10 +238,10 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
                 <table className="w-full text-left">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                     <tr>
-                      <th className="px-4 py-2">Sub-account</th>
-                      <th className="px-4 py-2">Plan</th>
-                      <th className="px-4 py-2">Charged to</th>
-                      <th className="px-4 py-2">Limit</th>
+                      <th className="px-4 py-2">{L('Sub-conta', 'Subcuenta', 'Sub-account')}</th>
+                      <th className="px-4 py-2">{L('Plano', 'Plan', 'Plan')}</th>
+                      <th className="px-4 py-2">{L('Cobrado em', 'Cobrado en', 'Charged to')}</th>
+                      <th className="px-4 py-2">{L('Limite', 'Límite', 'Limit')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -268,8 +270,8 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
         <div className="space-y-4">
           {!overview?.settings.stripeConnected ? (
             <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-3">
-              <div className="font-bold text-sm text-slate-900">Connect Stripe to get started</div>
-              <p className="text-slate-500">Please connect your Stripe account in Agency Settings to view live MRR and rebilling KPIs.</p>
+              <div className="font-bold text-sm text-slate-900">{L('Conecte o Stripe para começar', 'Conecta Stripe para comenzar', 'Connect Stripe to get started')}</div>
+              <p className="text-slate-500">{L('Conecte sua conta Stripe em Configurações da Agência para ver MRR e KPIs de rebilling em tempo real.', 'Conecta tu cuenta Stripe en Ajustes de Agencia para ver MRR y KPIs de rebilling en vivo.', 'Please connect your Stripe account in Agency Settings to view live MRR and rebilling KPIs.')}</p>
               <button
                 type="button"
                 onClick={() => showToast('ok', 'Open Agency Settings > Stripe to connect')}
@@ -281,7 +283,7 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
           ) : (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="bg-white border border-slate-200 rounded-xl p-4">
-                <div className="text-slate-500">Active Sub-Accounts</div>
+                <div className="text-slate-500">{L('Sub-contas Ativas', 'Subcuentas Activas', 'Active Sub-Accounts')}</div>
                 <div className="text-2xl font-bold text-slate-900 mt-1">{overview.locations.length}</div>
               </div>
               <div className="bg-white border border-slate-200 rounded-xl p-4">
@@ -306,14 +308,14 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
           <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-2">
             <input
               type="text"
-              placeholder="Sub-account name"
+              placeholder={L('Nome da sub-conta', 'Nombre de subcuenta', 'Sub-account name')}
               value={newLocName}
               onChange={(e) => setNewLocName(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200"
             />
             <input
               type="email"
-              placeholder="Owner email"
+              placeholder={L('E-mail do responsável', 'Correo del titular', 'Owner email')}
               value={newLocEmail}
               onChange={(e) => setNewLocEmail(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200"
@@ -382,7 +384,7 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
           <div className="bg-white border border-slate-200 rounded-xl p-4 flex gap-2">
             <input
               type="text"
-              placeholder="Snapshot name"
+              placeholder={L('Nome do snapshot', 'Nombre del snapshot', 'Snapshot name')}
               value={newSnapName}
               onChange={(e) => setNewSnapName(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200 flex-1"
@@ -485,7 +487,7 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
                         }
                       }}
                     />
-                    <span>Sub-account Management Enabled</span>
+                    <span>{L('Gerenciamento pela sub-conta habilitado', 'Gestión por subcuenta habilitada', 'Sub-account Management Enabled')}</span>
                   </label>
                 </div>
               );
@@ -514,7 +516,7 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
             <div className="flex gap-2">
               <input
                 type="text"
-                placeholder="Template title"
+                placeholder={L('Título do modelo', 'Título de plantilla', 'Template title')}
                 value={newTplTitle}
                 onChange={(e) => setNewTplTitle(e.target.value)}
                 className="px-3 py-1.5 rounded-lg border border-slate-200"

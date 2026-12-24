@@ -1017,7 +1017,13 @@ export const AiEngineSettingsView: React.FC<AiEngineSettingsViewProps> = ({ toke
               <div className="flex items-center gap-2">
                 <input
                   type="checkbox"
-                  aria-label="Enable Gemini"
+                  aria-label={
+                    locale === 'pt-BR'
+                      ? 'Ativar Gemini'
+                      : locale === 'es'
+                        ? 'Activar Gemini'
+                        : 'Enable Gemini'
+                  }
                   checked={config.gemini.enabled}
                   onChange={(e) =>
                     setConfig({
@@ -1089,7 +1095,13 @@ export const AiEngineSettingsView: React.FC<AiEngineSettingsViewProps> = ({ toke
               <div className="flex items-center gap-2">
                 <input
                   type="checkbox"
-                  aria-label="Enable Llama"
+                  aria-label={
+                    locale === 'pt-BR'
+                      ? 'Ativar Llama'
+                      : locale === 'es'
+                        ? 'Activar Llama'
+                        : 'Enable Llama'
+                  }
                   checked={config.llama.enabled}
                   onChange={(e) =>
                     setConfig({

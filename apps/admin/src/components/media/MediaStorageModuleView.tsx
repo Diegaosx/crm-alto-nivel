@@ -146,7 +146,13 @@ export const MediaStorageModuleView: React.FC<MediaStorageModuleViewProps> = ({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search files..."
+            placeholder={
+              locale === 'pt-BR'
+                ? 'Buscar arquivos...'
+                : locale === 'es'
+                  ? 'Buscar archivos...'
+                  : 'Search files...'
+            }
             className="px-3 py-1.5 rounded-lg border border-slate-200 w-44"
           />
           <select
@@ -154,11 +160,21 @@ export const MediaStorageModuleView: React.FC<MediaStorageModuleViewProps> = ({
             onChange={(e) => setKindFilter(e.target.value as 'all' | MediaFileKind)}
             className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"
           >
-            <option value="all">All types</option>
-            <option value="image">Images</option>
-            <option value="video">Videos</option>
-            <option value="audio">Audio</option>
-            <option value="document">Documents</option>
+            <option value="all">
+              {locale === 'pt-BR' ? 'Todos os tipos' : locale === 'es' ? 'Todos los tipos' : 'All types'}
+            </option>
+            <option value="image">
+              {locale === 'pt-BR' ? 'Imagens' : locale === 'es' ? 'Imágenes' : 'Images'}
+            </option>
+            <option value="video">
+              {locale === 'pt-BR' ? 'Vídeos' : locale === 'es' ? 'Videos' : 'Videos'}
+            </option>
+            <option value="audio">
+              {locale === 'pt-BR' ? 'Áudio' : locale === 'es' ? 'Audio' : 'Audio'}
+            </option>
+            <option value="document">
+              {locale === 'pt-BR' ? 'Documentos' : locale === 'es' ? 'Documentos' : 'Documents'}
+            </option>
           </select>
           <button
             type="button"

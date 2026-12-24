@@ -691,7 +691,9 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                 <tr>
                   <th className="px-4 py-2.5">Workflow</th>
-                  <th className="px-4 py-2.5">Last Error</th>
+                  <th className="px-4 py-2.5">
+                    {locale === 'pt-BR' ? 'Último Erro' : locale === 'es' ? 'Último Error' : 'Last Error'}
+                  </th>
                   <th className="px-4 py-2.5 text-right">{t.list.errorsCol}</th>
                   <th className="px-4 py-2.5 text-right">{t.common.actions}</th>
                 </tr>
@@ -700,7 +702,11 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
                 {overview.workflowsWithErrors.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="px-4 py-6 text-center text-slate-500">
-                      Zero workflows with errors.
+                      {locale === 'pt-BR'
+                        ? 'Zero workflows com erros.'
+                        : locale === 'es'
+                          ? 'Cero flujos de trabajo con errores.'
+                          : 'Zero workflows with errors.'}
                     </td>
                   </tr>
                 ) : (
