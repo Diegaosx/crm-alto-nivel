@@ -168,6 +168,53 @@ function formatWalletPill(wallet: CrmWallet | null): string {
   }
 }
 
+interface ModuleErrorBoundaryProps {
+  resetKey: string;
+  children: React.ReactNode;
+}
+
+interface ModuleErrorBoundaryState {
+  errorMessage: string | null;
+}
+
+class ModuleErrorBoundary extends React.Component<
+  ModuleErrorBoundaryProps,
+  ModuleErrorBoundaryState
+> {
+  state: ModuleErrorBoundaryState = { errorMessage: null };
+
+  static getDerivedStateFromError(error: Error): ModuleErrorBoundaryState {
+    return { errorMessage: error?.message || 'Unexpected module render error' };
+  }
+
+  componentDidUpdate(prevProps: ModuleErrorBoundaryProps): void {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.errorMessage) {
+      this.setState({ errorMessage: null });
+    }
+  }
+
+  render(): React.ReactNode {
+    if (this.state.errorMessage) {
+      return (
+        <div className="bg-white border border-rose-200 rounded-xl p-6 max-w-xl mx-auto my-8 space-y-3 text-xs">
+          <div className="font-bold text-rose-700 text-sm">
+            Unable to load this workspace view
+          </div>
+          <p className="text-slate-600 font-mono break-all">{this.state.errorMessage}</p>
+          <button
+            type="button"
+            onClick={() => this.setState({ errorMessage: null })}
+            className="px-3.5 py-2 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer hover:bg-slate-800"
+          >
+            Retry module
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export function GhlShellLayout({
   token,
   user,
@@ -1057,15 +1104,19 @@ export function GhlShellLayout({
 
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
           <div className="max-w-7xl w-full mx-auto">
-            <Suspense
-              fallback={
-                <div className="py-16 text-center text-xs font-mono text-slate-500">
-                  Loading workspace module...
-                </div>
-              }
+            <ModuleErrorBoundary
+              resetKey={`${mode}:${activeLocation?.id || ''}:${activeSubModule}:${activeSubSetting}:${activeAgencyModule}:${activeAgencySetting}:${activeSubPath}`}
             >
-              {renderMainContent()}
-            </Suspense>
+              <Suspense
+                fallback={
+                  <div className="py-16 text-center text-xs font-mono text-slate-500">
+                    Loading workspace module...
+                  </div>
+                }
+              >
+                {renderMainContent()}
+              </Suspense>
+            </ModuleErrorBoundary>
           </div>
         </main>
       </div>

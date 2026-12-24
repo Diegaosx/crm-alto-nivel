@@ -25,14 +25,64 @@ function detectInitialLocale(): Locale {
   return 'pt-BR';
 }
 
+type RestoredSession = { token: string; user: User } | null;
+let initialSessionRestorePromise: Promise<RestoredSession> | null = null;
+
+function restoreSessionOnce(): Promise<RestoredSession> {
+  if (initialSessionRestorePromise) return initialSessionRestorePromise;
+  initialSessionRestorePromise = (async () => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    if (
+      params.has('oauth_code') ||
+      params.has('magic_token') ||
+      params.has('verify_email') ||
+      params.has('reset_token')
+    ) {
+      return null;
+    }
+    try {
+      const res = await apiFetch('/api/auth/refresh', { method: 'POST' });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { token?: string; user?: User };
+      if (data?.token && data?.user) {
+        return { token: data.token, user: data.user };
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  })();
+  return initialSessionRestorePromise;
+}
+
 export default function App() {
   const [locale, setLocale] = useState<Locale>(detectInitialLocale);
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [requireAdminMfaSetup, setRequireAdminMfaSetup] = useState(false);
+  const [restoringSession, setRestoringSession] = useState(true);
 
   const t = translations[locale];
   const isAuthenticated = Boolean(token && user);
+
+  useEffect(() => {
+    let active = true;
+    void restoreSessionOnce().then((restored) => {
+      if (!active) return;
+      if (restored) {
+        setToken(restored.token);
+        setUser(restored.user);
+        if (restored.user.locale) {
+          setLocale(restored.user.locale);
+        }
+      }
+      setRestoringSession(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -87,6 +137,17 @@ export default function App() {
       }).catch(() => undefined);
     }
   };
+
+  if (restoringSession) {
+    return (
+      <div className="min-h-dvh w-full flex items-center justify-center bg-slate-950 text-slate-300">
+        <div className="flex items-center gap-3 text-xs font-mono">
+          <div className="w-4 h-4 rounded-full border-2 border-blue-500 border-t-transparent animate-spin" />
+          <span>CRM Alto Nivel...</span>
+        </div>
+      </div>
+    );
+  }
 
   if (!token || !user) {
     return (
