@@ -82,6 +82,7 @@ export function ConversationsModuleView({
   const [dialerOpen, setDialerOpen] = useState(false);
   const [dialerIndex, setDialerIndex] = useState(0);
   const [dialerSeconds, setDialerSeconds] = useState(0);
+  const [confirmDeleteMaId, setConfirmDeleteMaId] = useState<string | null>(null);
 
   // Snippets state
   const [snippetFolder, setSnippetFolder] = useState('all');
@@ -195,6 +196,17 @@ export function ConversationsModuleView({
     await loadAuxData();
     setDialerSeconds(0);
     setDialerIndex(0);
+  };
+
+  const handleDeleteManualAction = async (id: string) => {
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/manual-actions/${encodeURIComponent(id)}`,
+      { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
+    );
+    if (res.ok) {
+      setConfirmDeleteMaId(null);
+      await loadAuxData();
+    }
   };
 
   // Snippets CRUD
@@ -359,7 +371,9 @@ export function ConversationsModuleView({
             className="text-xs border border-slate-200 rounded-lg px-3 py-1.5 bg-white"
           >
             <option value="all">{t.manualActions.allTypes}</option>
-            <option value="call">Call</option>
+            <option value="call">
+              {locale === 'pt-BR' ? 'Ligação' : locale === 'es' ? 'Llamada' : 'Call'}
+            </option>
             <option value="sms">SMS</option>
           </select>
         </div>
@@ -376,12 +390,15 @@ export function ConversationsModuleView({
                 <th className="px-4 py-2.5">{t.manualActions.typeCol}</th>
                 <th className="px-4 py-2.5">{t.manualActions.statusCol}</th>
                 <th className="px-4 py-2.5">{t.manualActions.dateAddedCol}</th>
+                <th className="px-4 py-2.5 text-right">
+                  {locale === 'pt-BR' ? 'Ações' : locale === 'es' ? 'Acciones' : 'Actions'}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredManualActions.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
                     {t.manualActions.empty}
                   </td>
                 </tr>
@@ -417,6 +434,35 @@ export function ConversationsModuleView({
                     </td>
                     <td className="px-4 py-3 text-slate-500">
                       {new Date(item.dateAdded).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {confirmDeleteMaId === item.id ? (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteManualAction(item.id)}
+                            className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                          >
+                            {locale === 'pt-BR' ? 'Confirmar' : locale === 'es' ? 'Confirmar' : 'Confirm'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteMaId(null)}
+                            className="px-2 py-0.5 rounded border border-slate-200 text-slate-600 text-[10px] cursor-pointer"
+                          >
+                            {t.common.cancel}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteMaId(item.id)}
+                          title={locale === 'pt-BR' ? 'Excluir' : locale === 'es' ? 'Eliminar' : 'Delete'}
+                          className="p-1 rounded text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))

@@ -389,4 +389,109 @@ describe('S04-DASHBOARD-CONTACTS — 235 Widgets, Contacts 14 Bulk Actions, Rest
       server.close();
     }
   });
+
+  it('QA-04: supports full Contact Notes and Smart Lists PATCH/DELETE CRUD with guards and audit logs', async () => {
+    const { server, baseUrl } = await startTestApp();
+    try {
+      const agency = crmStore.createAgency({ name: 'QA04 Contacts Agency', ownerUserId: 'usr_qa04_cnt' });
+      const loc = crmStore.createLocation({
+        agencyId: agency.id,
+        ownerUserId: 'usr_qa04_cnt',
+        friendlyName: 'QA04 Contacts Loc',
+      });
+      const token = makeToken('usr_qa04_cnt', 'qa04cnt@example.com', UserRole.CLIENT);
+      const h = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+
+      const createRes = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/contacts`, {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({ firstName: 'Clara', lastName: 'QA', email: 'clara@example.com' }),
+      });
+      assert.equal(createRes.status, 201);
+      const cid = ((await createRes.json()) as { contact: { id: string } }).contact.id;
+
+      // Notes CREATE -> PATCH -> 400 empty -> DELETE -> 404
+      const noteCreate = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/contacts/${cid}/notes`, {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({ body: 'Nota inicial' }),
+      });
+      assert.equal(noteCreate.status, 201);
+      const noteId = ((await noteCreate.json()) as { note: { id: string } }).note.id;
+
+      const noteEmpty = await fetch(
+        `${baseUrl}/api/v1/locations/${loc.id}/contacts/${cid}/notes/${noteId}`,
+        { method: 'PATCH', headers: h, body: JSON.stringify({ body: '   ' }) }
+      );
+      assert.equal(noteEmpty.status, 400);
+
+      const notePatch = await fetch(
+        `${baseUrl}/api/v1/locations/${loc.id}/contacts/${cid}/notes/${noteId}`,
+        { method: 'PATCH', headers: h, body: JSON.stringify({ body: 'Nota atualizada' }) }
+      );
+      assert.equal(notePatch.status, 200);
+      const notePatched = (await notePatch.json()) as { note: { body: string } };
+      assert.equal(notePatched.note.body, 'Nota atualizada');
+
+      const noteDel = await fetch(
+        `${baseUrl}/api/v1/locations/${loc.id}/contacts/${cid}/notes/${noteId}`,
+        { method: 'DELETE', headers: h }
+      );
+      assert.equal(noteDel.status, 200);
+
+      const noteDel404 = await fetch(
+        `${baseUrl}/api/v1/locations/${loc.id}/contacts/${cid}/notes/${noteId}`,
+        { method: 'DELETE', headers: h }
+      );
+      assert.equal(noteDel404.status, 404);
+
+      // Smart Lists CREATE -> PATCH -> DELETE -> system list guard
+      const slCreate = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/smart-lists`, {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({
+          name: 'VIP QA',
+          logic: 'AND',
+          filters: [{ field: 'tag', operator: 'contains', value: 'vip' }],
+        }),
+      });
+      assert.equal(slCreate.status, 201);
+      const slId = ((await slCreate.json()) as { smartList: { id: string } }).smartList.id;
+
+      const slPatch = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/smart-lists/${slId}`, {
+        method: 'PATCH',
+        headers: h,
+        body: JSON.stringify({ name: 'VIP QA Rename', logic: 'OR' }),
+      });
+      assert.equal(slPatch.status, 200);
+      const slPatched = (await slPatch.json()) as { smartList: { name: string; logic: string } };
+      assert.equal(slPatched.smartList.name, 'VIP QA Rename');
+      assert.equal(slPatched.smartList.logic, 'OR');
+
+      const slDel = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/smart-lists/${slId}`, {
+        method: 'DELETE',
+        headers: h,
+      });
+      assert.equal(slDel.status, 200);
+
+      const slList = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/smart-lists`, { headers: h });
+      const slAll = ((await slList.json()) as { smartLists: Array<{ id: string; isSystem: boolean }> }).smartLists;
+      const sysList = slAll.find((s) => s.isSystem);
+      assert.ok(sysList);
+      const sysPatch = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/smart-lists/${sysList.id}`, {
+        method: 'PATCH',
+        headers: h,
+        body: JSON.stringify({ name: 'Hack' }),
+      });
+      assert.equal(sysPatch.status, 404);
+
+      const logs = dbRepo.listAuditLogs({ limit: 80 });
+      assert.ok(logs.some((l) => l.action === 'CONTACT_NOTE_UPDATED'));
+      assert.ok(logs.some((l) => l.action === 'CONTACT_NOTE_DELETED'));
+      assert.ok(logs.some((l) => l.action === 'SMART_LIST_UPDATED'));
+      assert.ok(logs.some((l) => l.action === 'SMART_LIST_DELETED'));
+    } finally {
+      server.close();
+    }
+  });
 });

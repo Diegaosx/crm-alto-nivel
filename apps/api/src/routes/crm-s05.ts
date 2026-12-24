@@ -269,12 +269,46 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/calendar-groups',
     requireLocationAccess('calendars', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
       const group = crmS05Store.createCalendarGroup(
         req.crmLocation!.id,
         String(req.body?.name || 'New Group'),
         String(req.body?.description || '')
       );
+      auditS05(req, start, 'CALENDAR_GROUP_CREATED', req.originalUrl, { groupId: group.id });
       res.status(201).json({ group });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/calendar-groups/:groupId',
+    requireLocationAccess('calendars', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const group = crmS05Store.updateCalendarGroup(req.crmLocation!.id, req.params.groupId, {
+        name: typeof req.body?.name === 'string' ? req.body.name : undefined,
+        description: typeof req.body?.description === 'string' ? req.body.description : undefined,
+      });
+      if (!group) {
+        res.status(404).json({ error: 'Calendar group not found' });
+        return;
+      }
+      auditS05(req, start, 'CALENDAR_GROUP_UPDATED', req.originalUrl, { groupId: group.id });
+      res.json({ group });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/calendar-groups/:groupId',
+    requireLocationAccess('calendars', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS05Store.deleteCalendarGroup(req.crmLocation!.id, req.params.groupId)) {
+        res.status(404).json({ error: 'Calendar group not found' });
+        return;
+      }
+      auditS05(req, start, 'CALENDAR_GROUP_DELETED', req.originalUrl, { groupId: req.params.groupId });
+      res.json({ deleted: true });
     }
   );
 
@@ -305,6 +339,7 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/calendars/:calendarId',
     requireLocationAccess('calendars', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
       const updated = crmS05Store.updateCalendar(
         req.crmLocation!.id,
         req.params.calendarId,
@@ -314,6 +349,7 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
         res.status(404).json({ error: 'Calendar not found' });
         return;
       }
+      auditS05(req, start, 'CALENDAR_UPDATED', req.originalUrl, { calendarId: updated.id });
       res.json({ calendar: updated });
     }
   );
@@ -322,11 +358,13 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/calendars/:calendarId',
     requireLocationAccess('calendars', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
       const ok = crmS05Store.deleteCalendar(req.crmLocation!.id, req.params.calendarId);
       if (!ok) {
         res.status(404).json({ error: 'Calendar not found' });
         return;
       }
+      auditS05(req, start, 'CALENDAR_DELETED', req.originalUrl, { calendarId: req.params.calendarId });
       res.json({ deleted: true });
     }
   );
@@ -419,14 +457,30 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
       res.status(201).json({ service });
     }
   );
+  router.patch(
+    '/locations/:locationId/calendar-services/:id',
+    requireLocationAccess('calendars', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const service = crmS05Store.updateService(req.crmLocation!.id, req.params.id, req.body ?? {});
+      if (!service) {
+        res.status(404).json({ error: 'Service not found' });
+        return;
+      }
+      auditS05(req, start, 'CALENDAR_SERVICE_UPDATED', req.originalUrl, { serviceId: service.id });
+      res.json({ service });
+    }
+  );
   router.delete(
     '/locations/:locationId/calendar-services/:id',
     requireLocationAccess('calendars', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
       if (!crmS05Store.deleteService(req.crmLocation!.id, req.params.id)) {
         res.status(404).json({ error: 'Service not found' });
         return;
       }
+      auditS05(req, start, 'CALENDAR_SERVICE_DELETED', req.originalUrl, { serviceId: req.params.id });
       res.json({ deleted: true });
     }
   );
@@ -447,14 +501,30 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
       res.status(201).json({ rental });
     }
   );
+  router.patch(
+    '/locations/:locationId/calendar-rentals/:id',
+    requireLocationAccess('calendars', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const rental = crmS05Store.updateRental(req.crmLocation!.id, req.params.id, req.body ?? {});
+      if (!rental) {
+        res.status(404).json({ error: 'Rental not found' });
+        return;
+      }
+      auditS05(req, start, 'CALENDAR_RENTAL_UPDATED', req.originalUrl, { rentalId: rental.id });
+      res.json({ rental });
+    }
+  );
   router.delete(
     '/locations/:locationId/calendar-rentals/:id',
     requireLocationAccess('calendars', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
       if (!crmS05Store.deleteRental(req.crmLocation!.id, req.params.id)) {
         res.status(404).json({ error: 'Rental not found' });
         return;
       }
+      auditS05(req, start, 'CALENDAR_RENTAL_DELETED', req.originalUrl, { rentalId: req.params.id });
       res.json({ deleted: true });
     }
   );
@@ -485,6 +555,37 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
         return;
       }
       res.json({ connection: conn });
+    }
+  );
+  router.patch(
+    '/locations/:locationId/calendar-connections/:id',
+    requireLocationAccess('calendars', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const conn = crmS05Store.updateConnectionById(req.crmLocation!.id, req.params.id, {
+        connected: typeof req.body?.connected === 'boolean' ? req.body.connected : undefined,
+        accountEmail: typeof req.body?.accountEmail === 'string' ? req.body.accountEmail : undefined,
+        syncMode: req.body?.syncMode,
+      });
+      if (!conn) {
+        res.status(404).json({ error: 'Provider connection not found' });
+        return;
+      }
+      auditS05(req, start, 'CALENDAR_CONNECTION_UPDATED', req.originalUrl, { connectionId: conn.id });
+      res.json({ connection: conn });
+    }
+  );
+  router.delete(
+    '/locations/:locationId/calendar-connections/:id',
+    requireLocationAccess('calendars', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS05Store.deleteConnectionById(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Provider connection not found' });
+        return;
+      }
+      auditS05(req, start, 'CALENDAR_CONNECTION_DELETED', req.originalUrl, { connectionId: req.params.id });
+      res.json({ deleted: true });
     }
   );
 

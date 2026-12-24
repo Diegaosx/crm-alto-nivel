@@ -509,13 +509,13 @@ export function ConversationsInboxView({
             </button>
           </div>
 
-          <div className="grid grid-cols-4 gap-1 bg-slate-100 p-0.5 rounded-lg">
+          <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-lg">
             {INBOX_QUICK_TABS.map((qt) => (
               <button
                 key={qt}
                 type="button"
                 onClick={() => setQuickTab(qt)}
-                className={`text-[11px] font-medium py-1 px-1 rounded-md cursor-pointer transition-colors truncate ${
+                className={`text-[11px] font-medium py-1 px-2 rounded-md cursor-pointer transition-colors whitespace-nowrap ${
                   quickTab === qt
                     ? 'bg-white text-blue-700 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
@@ -991,7 +991,7 @@ export function ConversationsInboxView({
                 composerChannel === 'internal_comment' ? 'bg-amber-50' : 'bg-white'
               }`}
             >
-              <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+              <div className="flex flex-wrap items-center gap-1 pb-0.5">
                 {COMPOSER_CHANNELS.map((ch) => {
                   const active = composerChannel === ch;
                   return (
@@ -1019,7 +1019,13 @@ export function ConversationsInboxView({
                   type="text"
                   value={composerSubject}
                   onChange={(e) => setComposerSubject(e.target.value)}
-                  placeholder="Subject..."
+                  placeholder={
+                    locale === 'pt-BR'
+                      ? 'Assunto...'
+                      : locale === 'es'
+                        ? 'Asunto...'
+                        : 'Subject...'
+                  }
                   className="w-full text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
                 />
               )}

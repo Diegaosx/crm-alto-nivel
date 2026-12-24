@@ -277,7 +277,7 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
         ? `Hola ${firstName}, con gusto te ayudamos con tu consulta. Podemos confirmarte el horario ideal hoy mismo o enviarte el enlace directo de reserva.`
         : locale.startsWith('en')
           ? `Hi ${firstName}, happy to help with that! We can confirm your preferred time today or send over the direct booking link right away.`
-          : `Ola ${firstName}, podemos confirmar essa informacao agora mesmo para voce. Prefere escolher um novo horario pelo nosso link de agenda ou continuar por aqui?`;
+          : `Olá ${firstName}, podemos confirmar essa informação agora mesmo para você. Prefere escolher um novo horário pelo nosso link de agenda ou continuar por aqui?`;
       res.json({ suggestion });
     }
   );
@@ -332,6 +332,20 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
         return;
       }
       res.json({ manualAction: updated });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/manual-actions/:id',
+    requireLocationAccess('conversations', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS06Store.deleteManualAction(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Manual action not found' });
+        return;
+      }
+      auditS06(req, start, 'MANUAL_ACTION_DELETED', req.originalUrl, { id: req.params.id });
+      res.json({ deleted: true });
     }
   );
 

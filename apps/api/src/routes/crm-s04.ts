@@ -378,6 +378,56 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     }
   );
 
+  router.patch(
+    '/locations/:locationId/contacts/:contactId/notes/:noteId',
+    requireLocationAccess('contacts', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const body = String(req.body?.body ?? '').trim();
+      if (!body) {
+        res.status(400).json({ error: 'Note body is required' });
+        return;
+      }
+      const note = crmS04Store.updateContactNote(
+        req.crmLocation!.id,
+        req.params.contactId,
+        req.params.noteId,
+        body
+      );
+      if (!note) {
+        res.status(404).json({ error: 'Note not found' });
+        return;
+      }
+      auditS04(req, start, 'CONTACT_NOTE_UPDATED', req.originalUrl, {
+        contactId: req.params.contactId,
+        noteId: req.params.noteId,
+      });
+      res.json({ note });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/contacts/:contactId/notes/:noteId',
+    requireLocationAccess('contacts', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const ok = crmS04Store.deleteContactNote(
+        req.crmLocation!.id,
+        req.params.contactId,
+        req.params.noteId
+      );
+      if (!ok) {
+        res.status(404).json({ error: 'Note not found' });
+        return;
+      }
+      auditS04(req, start, 'CONTACT_NOTE_DELETED', req.originalUrl, {
+        contactId: req.params.contactId,
+        noteId: req.params.noteId,
+      });
+      res.json({ deleted: true });
+    }
+  );
+
   router.post(
     '/locations/:locationId/contacts/:contactId/messages',
     requireLocationAccess('contacts', 'write'),
@@ -427,15 +477,37 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     }
   );
 
+  router.patch(
+    '/locations/:locationId/smart-lists/:listId',
+    requireLocationAccess('contacts', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const updated = crmS04Store.updateSmartList(req.crmLocation!.id, req.params.listId, {
+        name: typeof req.body?.name === 'string' ? req.body.name : undefined,
+        logic: req.body?.logic === 'OR' ? 'OR' : req.body?.logic === 'AND' ? 'AND' : undefined,
+        filters: Array.isArray(req.body?.filters) ? req.body.filters : undefined,
+        isShared: typeof req.body?.isShared === 'boolean' ? req.body.isShared : undefined,
+      });
+      if (!updated) {
+        res.status(404).json({ error: 'Smart list not found' });
+        return;
+      }
+      auditS04(req, start, 'SMART_LIST_UPDATED', req.originalUrl, { listId: updated.id });
+      res.json({ smartList: updated });
+    }
+  );
+
   router.delete(
     '/locations/:locationId/smart-lists/:listId',
     requireLocationAccess('contacts', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
       const ok = crmS04Store.deleteSmartList(req.crmLocation!.id, req.params.listId);
       if (!ok) {
         res.status(404).json({ error: 'Smart list not found' });
         return;
       }
+      auditS04(req, start, 'SMART_LIST_DELETED', req.originalUrl, { listId: req.params.listId });
       res.json({ deleted: true });
     }
   );

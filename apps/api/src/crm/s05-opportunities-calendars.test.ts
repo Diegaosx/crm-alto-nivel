@@ -17,6 +17,7 @@ import {
 import { env } from '../config/env';
 import { crmS05Store } from '../db/crm-s05-store';
 import { crmStore } from '../db/crm-store';
+import { dbRepo } from '../db/repository';
 import { createCrmS05Router, createPublicBookingRouter } from '../routes/crm-s05';
 import { signJwt, verifyJwt } from '../security/crypto-shield';
 
@@ -316,6 +317,155 @@ describe('S05-OPPORTUNITIES-CALENDARS — Pipelines, Kanban, Forecast, Calendars
         appointments: Array<{ contactEmail: string }>;
       };
       assert(!apptBData.appointments.some((a) => a.contactEmail === 'lead@example.com'));
+    } finally {
+      server.close();
+    }
+  });
+
+  it('QA-04: supports full CRUD (PATCH/DELETE + 404 guards + audit logs) for calendar groups, services, rentals and connections', async () => {
+    const { server, baseUrl } = await startTestApp();
+    try {
+      const agency = crmStore.createAgency({ name: 'QA04 Cal Agency', ownerUserId: 'usr_qa04_cal' });
+      const loc = crmStore.createLocation({
+        agencyId: agency.id,
+        ownerUserId: 'usr_qa04_cal',
+        friendlyName: 'QA04 Cal Loc',
+      });
+      const token = makeToken('usr_qa04_cal', 'qa04cal@example.com', UserRole.CLIENT);
+      const h = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+
+      // Calendar Groups CRUD
+      const grpCreate = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/calendar-groups`, {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({ name: 'Vendas QA', description: 'Grupo inicial' }),
+      });
+      assert.equal(grpCreate.status, 201);
+      const grpId = ((await grpCreate.json()) as { group: { id: string } }).group.id;
+
+      const grpPatch = await fetch(
+        `${baseUrl}/api/v1/locations/${loc.id}/calendar-groups/${grpId}`,
+        { method: 'PATCH', headers: h, body: JSON.stringify({ name: 'Vendas Enterprise' }) }
+      );
+      assert.equal(grpPatch.status, 200);
+      const grpPatched = ((await grpPatch.json()) as { group: { name: string; slug: string } }).group;
+      assert.equal(grpPatched.name, 'Vendas Enterprise');
+      assert.equal(grpPatched.slug, 'vendas-enterprise');
+
+      const calCreate = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/calendars`, {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({ name: 'Demo QA', groupId: grpId }),
+      });
+      assert.equal(calCreate.status, 201);
+      const calId = ((await calCreate.json()) as { calendar: { id: string } }).calendar.id;
+
+      const grpDel = await fetch(
+        `${baseUrl}/api/v1/locations/${loc.id}/calendar-groups/${grpId}`,
+        { method: 'DELETE', headers: h }
+      );
+      assert.equal(grpDel.status, 200);
+      const grpDel404 = await fetch(
+        `${baseUrl}/api/v1/locations/${loc.id}/calendar-groups/${grpId}`,
+        { method: 'DELETE', headers: h }
+      );
+      assert.equal(grpDel404.status, 404);
+
+      // Member calendar groupId should be nulled
+      const calsAfter = (
+        (await (await fetch(`${baseUrl}/api/v1/locations/${loc.id}/calendars`, { headers: h })).json()) as {
+          calendars: Array<{ id: string; groupId?: string | null }>;
+        }
+      ).calendars;
+      const memberCal = calsAfter.find((c) => c.id === calId);
+      assert.ok(memberCal);
+      assert.equal(memberCal.groupId ?? null, null);
+
+      const calPatch = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/calendars/${calId}`, {
+        method: 'PATCH',
+        headers: h,
+        body: JSON.stringify({ name: 'Demo QA v2' }),
+      });
+      assert.equal(calPatch.status, 200);
+      const calDel = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/calendars/${calId}`, {
+        method: 'DELETE',
+        headers: h,
+      });
+      assert.equal(calDel.status, 200);
+
+      // Services CRUD
+      const svcCreate = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/calendar-services`, {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({ name: 'Consultoria', durationMinutes: 45, priceCents: 15000 }),
+      });
+      const svcId = ((await svcCreate.json()) as { service: { id: string } }).service.id;
+      const svcPatch = await fetch(
+        `${baseUrl}/api/v1/locations/${loc.id}/calendar-services/${svcId}`,
+        { method: 'PATCH', headers: h, body: JSON.stringify({ name: 'Consultoria Pro', priceCents: 25000 }) }
+      );
+      assert.equal(svcPatch.status, 200);
+      assert.equal(((await svcPatch.json()) as { service: { name: string } }).service.name, 'Consultoria Pro');
+      const svcDel = await fetch(
+        `${baseUrl}/api/v1/locations/${loc.id}/calendar-services/${svcId}`,
+        { method: 'DELETE', headers: h }
+      );
+      assert.equal(svcDel.status, 200);
+
+      // Rentals CRUD
+      const rntCreate = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/calendar-rentals`, {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({ name: 'Estúdio A', quantityAvailable: 2, pricePerDayCents: 40000 }),
+      });
+      const rntId = ((await rntCreate.json()) as { rental: { id: string } }).rental.id;
+      const rntPatch = await fetch(
+        `${baseUrl}/api/v1/locations/${loc.id}/calendar-rentals/${rntId}`,
+        { method: 'PATCH', headers: h, body: JSON.stringify({ name: 'Estúdio Master', quantityAvailable: 3 }) }
+      );
+      assert.equal(rntPatch.status, 200);
+      assert.equal(((await rntPatch.json()) as { rental: { quantityAvailable: number } }).rental.quantityAvailable, 3);
+      const rntDel = await fetch(
+        `${baseUrl}/api/v1/locations/${loc.id}/calendar-rentals/${rntId}`,
+        { method: 'DELETE', headers: h }
+      );
+      assert.equal(rntDel.status, 200);
+
+      // Connections PATCH/DELETE by ID
+      const conns = (
+        (await (await fetch(`${baseUrl}/api/v1/locations/${loc.id}/calendar-connections`, { headers: h })).json()) as {
+          connections: Array<{ id: string }>;
+        }
+      ).connections;
+      const connId = conns[0].id;
+      const connPatch = await fetch(
+        `${baseUrl}/api/v1/locations/${loc.id}/calendar-connections/${connId}`,
+        { method: 'PATCH', headers: h, body: JSON.stringify({ connected: true, accountEmail: 'qa04@crm.local' }) }
+      );
+      assert.equal(connPatch.status, 200);
+      const connDel = await fetch(
+        `${baseUrl}/api/v1/locations/${loc.id}/calendar-connections/${connId}`,
+        { method: 'DELETE', headers: h }
+      );
+      assert.equal(connDel.status, 200);
+      const connDel404 = await fetch(
+        `${baseUrl}/api/v1/locations/${loc.id}/calendar-connections/${connId}`,
+        { method: 'DELETE', headers: h }
+      );
+      assert.equal(connDel404.status, 404);
+
+      const logs = dbRepo.listAuditLogs({ limit: 80 });
+      assert.ok(logs.some((l) => l.action === 'CALENDAR_GROUP_CREATED'));
+      assert.ok(logs.some((l) => l.action === 'CALENDAR_GROUP_UPDATED'));
+      assert.ok(logs.some((l) => l.action === 'CALENDAR_GROUP_DELETED'));
+      assert.ok(logs.some((l) => l.action === 'CALENDAR_UPDATED'));
+      assert.ok(logs.some((l) => l.action === 'CALENDAR_DELETED'));
+      assert.ok(logs.some((l) => l.action === 'CALENDAR_SERVICE_UPDATED'));
+      assert.ok(logs.some((l) => l.action === 'CALENDAR_SERVICE_DELETED'));
+      assert.ok(logs.some((l) => l.action === 'CALENDAR_RENTAL_UPDATED'));
+      assert.ok(logs.some((l) => l.action === 'CALENDAR_RENTAL_DELETED'));
+      assert.ok(logs.some((l) => l.action === 'CALENDAR_CONNECTION_UPDATED'));
+      assert.ok(logs.some((l) => l.action === 'CALENDAR_CONNECTION_DELETED'));
     } finally {
       server.close();
     }

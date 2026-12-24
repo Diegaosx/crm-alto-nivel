@@ -831,6 +831,40 @@ class CrmS05Store {
     return structuredClone(created);
   }
 
+  public updateCalendarGroup(
+    locationId: string,
+    groupId: string,
+    patch: { name?: string; description?: string }
+  ): CrmCalendarGroup | null {
+    const found = this.state.calendarGroups.find(
+      (g) => g.locationId === locationId && g.id === groupId
+    );
+    if (!found) return null;
+    if (patch.name !== undefined) {
+      const cleanName = sanitizeInput(patch.name, 100);
+      if (cleanName) {
+        found.name = cleanName;
+        found.slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      }
+    }
+    if (patch.description !== undefined) found.description = sanitizeInput(patch.description, 240);
+    this.schedulePersist();
+    return structuredClone(found);
+  }
+
+  public deleteCalendarGroup(locationId: string, groupId: string): boolean {
+    const idx = this.state.calendarGroups.findIndex(
+      (g) => g.locationId === locationId && g.id === groupId
+    );
+    if (idx === -1) return false;
+    this.state.calendarGroups.splice(idx, 1);
+    for (const cal of this.state.calendars) {
+      if (cal.locationId === locationId && cal.groupId === groupId) cal.groupId = null;
+    }
+    this.schedulePersist();
+    return true;
+  }
+
   public listCalendars(locationId: string): CrmCalendar[] {
     this.ensureSeededForLocation(locationId);
     return this.state.calendars
@@ -1084,6 +1118,26 @@ class CrmS05Store {
     return structuredClone(created);
   }
 
+  public updateService(
+    locationId: string,
+    id: string,
+    patch: Partial<CrmServiceItem>
+  ): CrmServiceItem | null {
+    const found = this.state.services.find((s) => s.locationId === locationId && s.id === id);
+    if (!found) return null;
+    if (patch.name !== undefined) found.name = sanitizeInput(patch.name, 120) || found.name;
+    if (patch.category !== undefined) found.category = sanitizeInput(patch.category, 80) || found.category;
+    if (patch.durationMinutes !== undefined) found.durationMinutes = Math.max(15, Number(patch.durationMinutes));
+    if (patch.priceCents !== undefined) found.priceCents = Math.max(0, Math.round(Number(patch.priceCents)));
+    if (patch.currency !== undefined) found.currency = sanitizeInput(patch.currency, 8) || found.currency;
+    if (patch.staffName !== undefined) found.staffName = sanitizeInput(patch.staffName, 120);
+    if (patch.resourceRoom !== undefined) found.resourceRoom = sanitizeInput(patch.resourceRoom, 80);
+    if (patch.prepaymentRequired !== undefined) found.prepaymentRequired = Boolean(patch.prepaymentRequired);
+    if (patch.isActive !== undefined) found.isActive = Boolean(patch.isActive);
+    this.schedulePersist();
+    return structuredClone(found);
+  }
+
   public deleteService(locationId: string, id: string): boolean {
     const idx = this.state.services.findIndex((s) => s.locationId === locationId && s.id === id);
     if (idx === -1) return false;
@@ -1117,6 +1171,24 @@ class CrmS05Store {
     return structuredClone(created);
   }
 
+  public updateRental(
+    locationId: string,
+    id: string,
+    patch: Partial<CrmRentalItem>
+  ): CrmRentalItem | null {
+    const found = this.state.rentals.find((r) => r.locationId === locationId && r.id === id);
+    if (!found) return null;
+    if (patch.name !== undefined) found.name = sanitizeInput(patch.name, 120) || found.name;
+    if (patch.unitLabel !== undefined) found.unitLabel = sanitizeInput(patch.unitLabel, 64) || found.unitLabel;
+    if (patch.quantityAvailable !== undefined) found.quantityAvailable = Math.max(1, Number(patch.quantityAvailable));
+    if (patch.pricePerDayCents !== undefined) found.pricePerDayCents = Math.max(0, Math.round(Number(patch.pricePerDayCents)));
+    if (patch.depositCents !== undefined) found.depositCents = Math.max(0, Math.round(Number(patch.depositCents)));
+    if (patch.currency !== undefined) found.currency = sanitizeInput(patch.currency, 8) || found.currency;
+    if (patch.isActive !== undefined) found.isActive = Boolean(patch.isActive);
+    this.schedulePersist();
+    return structuredClone(found);
+  }
+
   public deleteRental(locationId: string, id: string): boolean {
     const idx = this.state.rentals.findIndex((r) => r.locationId === locationId && r.id === id);
     if (idx === -1) return false;
@@ -1147,6 +1219,29 @@ class CrmS05Store {
     found.lastSyncedAt = found.connected ? new Date().toISOString() : null;
     this.schedulePersist();
     return structuredClone(found);
+  }
+
+  public updateConnectionById(
+    locationId: string,
+    id: string,
+    patch: { connected?: boolean; accountEmail?: string; syncMode?: CalendarSyncMode }
+  ): CrmCalendarConnection | null {
+    const found = this.state.connections.find((c) => c.locationId === locationId && c.id === id);
+    if (!found) return null;
+    if (patch.connected !== undefined) found.connected = Boolean(patch.connected);
+    if (patch.accountEmail !== undefined) found.accountEmail = sanitizeInput(patch.accountEmail, 160);
+    if (patch.syncMode) found.syncMode = patch.syncMode;
+    found.lastSyncedAt = found.connected ? new Date().toISOString() : null;
+    this.schedulePersist();
+    return structuredClone(found);
+  }
+
+  public deleteConnectionById(locationId: string, id: string): boolean {
+    const idx = this.state.connections.findIndex((c) => c.locationId === locationId && c.id === id);
+    if (idx === -1) return false;
+    this.state.connections.splice(idx, 1);
+    this.schedulePersist();
+    return true;
   }
 }
 

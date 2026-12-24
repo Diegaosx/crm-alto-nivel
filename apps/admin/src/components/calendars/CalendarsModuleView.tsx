@@ -27,6 +27,7 @@ import {
   ExternalLink,
   Filter,
   MoreVertical,
+  Pencil,
   Plus,
   Search,
   Trash2,
@@ -173,8 +174,16 @@ export function CalendarsModuleView({
   const [createCalOpen, setCreateCalOpen] = useState(false);
   const [newCalType, setNewCalType] = useState<CalendarType>('personal_booking');
   const [newCalName, setNewCalName] = useState('');
+  const [confirmDeleteCalId, setConfirmDeleteCalId] = useState<string | null>(null);
+  const [confirmDeleteApptId, setConfirmDeleteApptId] = useState<string | null>(null);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
+  const [editingGroupName, setEditingGroupName] = useState('');
+  const [confirmDeleteGroupId, setConfirmDeleteGroupId] = useState<string | null>(null);
 
   const [serviceModalOpen, setServiceModalOpen] = useState(false);
+  const [editingService, setEditingService] = useState<CrmServiceItem | null>(null);
+  const [confirmDeleteServiceId, setConfirmDeleteServiceId] = useState<string | null>(null);
   const [newService, setNewService] = useState({
     name: '',
     category: 'Consulting',
@@ -185,6 +194,9 @@ export function CalendarsModuleView({
   });
 
   const [rentalModalOpen, setRentalModalOpen] = useState(false);
+  const [editingRental, setEditingRental] = useState<CrmRentalItem | null>(null);
+  const [confirmDeleteRentalId, setConfirmDeleteRentalId] = useState<string | null>(null);
+  const [confirmDeleteConnId, setConfirmDeleteConnId] = useState<string | null>(null);
   const [newRental, setNewRental] = useState({
     name: '',
     unitLabel: 'unit',
@@ -437,23 +449,24 @@ export function CalendarsModuleView({
 
   const handleCreateService = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await apiFetch(
-      `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-services`,
-      {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          name: newService.name.trim(),
-          category: newService.category.trim(),
-          durationMinutes: Number(newService.durationMinutes) || 60,
-          priceCents: Math.round((Number(newService.priceDollars) || 0) * 100),
-          staffName: newService.staffName.trim(),
-          resourceRoom: newService.resourceRoom.trim(),
-        }),
-      }
-    );
+    const url = editingService
+      ? `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-services/${encodeURIComponent(editingService.id)}`
+      : `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-services`;
+    const res = await apiFetch(url, {
+      method: editingService ? 'PATCH' : 'POST',
+      headers,
+      body: JSON.stringify({
+        name: newService.name.trim(),
+        category: newService.category.trim(),
+        durationMinutes: Number(newService.durationMinutes) || 60,
+        priceCents: Math.round((Number(newService.priceDollars) || 0) * 100),
+        staffName: newService.staffName.trim(),
+        resourceRoom: newService.resourceRoom.trim(),
+      }),
+    });
     if (res.ok) {
       setServiceModalOpen(false);
+      setEditingService(null);
       setNewService({
         name: '',
         category: 'Consulting',
@@ -468,22 +481,23 @@ export function CalendarsModuleView({
 
   const handleCreateRental = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await apiFetch(
-      `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-rentals`,
-      {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          name: newRental.name.trim(),
-          unitLabel: newRental.unitLabel.trim(),
-          quantityAvailable: Number(newRental.quantityAvailable) || 1,
-          pricePerDayCents: Math.round((Number(newRental.pricePerDayDollars) || 0) * 100),
-          depositCents: Math.round((Number(newRental.depositDollars) || 0) * 100),
-        }),
-      }
-    );
+    const url = editingRental
+      ? `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-rentals/${encodeURIComponent(editingRental.id)}`
+      : `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-rentals`;
+    const res = await apiFetch(url, {
+      method: editingRental ? 'PATCH' : 'POST',
+      headers,
+      body: JSON.stringify({
+        name: newRental.name.trim(),
+        unitLabel: newRental.unitLabel.trim(),
+        quantityAvailable: Number(newRental.quantityAvailable) || 1,
+        pricePerDayCents: Math.round((Number(newRental.pricePerDayDollars) || 0) * 100),
+        depositCents: Math.round((Number(newRental.depositDollars) || 0) * 100),
+      }),
+    });
     if (res.ok) {
       setRentalModalOpen(false);
+      setEditingRental(null);
       setNewRental({
         name: '',
         unitLabel: 'unit',
@@ -497,22 +511,89 @@ export function CalendarsModuleView({
 
   const handleConnectionChange = async (
     conn: CrmCalendarConnection,
-    updates: { connected?: boolean; syncMode?: CalendarSyncMode }
+    updates: { connected?: boolean; syncMode?: CalendarSyncMode; accountEmail?: string }
   ) => {
     const res = await apiFetch(
-      `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-connections`,
+      `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-connections/${encodeURIComponent(conn.id)}`,
       {
-        method: 'POST',
+        method: 'PATCH',
         headers,
         body: JSON.stringify({
-          provider: conn.provider,
           connected: updates.connected ?? conn.connected,
           syncMode: updates.syncMode ?? conn.syncMode,
-          accountEmail: conn.accountEmail || 'team@crm.local',
+          accountEmail: updates.accountEmail ?? (conn.accountEmail || 'team@crm.local'),
         }),
       }
     );
     if (res.ok) void loadAll();
+  };
+
+  const handleDeleteConnection = async (id: string) => {
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-connections/${encodeURIComponent(id)}`,
+      { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
+    );
+    if (res.ok) {
+      setConfirmDeleteConnId(null);
+      void loadAll();
+    }
+  };
+
+  const handleDeleteCalendar = async (id: string) => {
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/calendars/${encodeURIComponent(id)}`,
+      { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
+    );
+    if (res.ok) {
+      setConfirmDeleteCalId(null);
+      void loadAll();
+    }
+  };
+
+  const handleCreateGroup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newGroupName.trim()) return;
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-groups`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: newGroupName.trim() }),
+      }
+    );
+    if (res.ok) {
+      setNewGroupName('');
+      void loadAll();
+    }
+  };
+
+  const handleRenameGroup = async (groupId: string) => {
+    if (!editingGroupName.trim()) return;
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-groups/${encodeURIComponent(groupId)}`,
+      {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ name: editingGroupName.trim() }),
+      }
+    );
+    if (res.ok) {
+      setEditingGroupId(null);
+      setEditingGroupName('');
+      void loadAll();
+    }
+  };
+
+  const handleDeleteGroup = async (groupId: string) => {
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-groups/${encodeURIComponent(groupId)}`,
+      { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
+    );
+    if (res.ok) {
+      setConfirmDeleteGroupId(null);
+      setSelectedGroupIds((prev) => prev.filter((id) => id !== groupId));
+      void loadAll();
+    }
   };
 
   const statusBadgeClass = (st: AppointmentStatus) => {
@@ -1425,9 +1506,146 @@ export function CalendarsModuleView({
                         <Code2 className="w-3 h-3" />
                         {copiedSlug === cal.slug ? t.calendars.embedCopied : t.calendars.copyEmbed}
                       </button>
+                      {confirmDeleteCalId === cal.id ? (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteCalendar(cal.id)}
+                            className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                          >
+                            {L('Confirmar', 'Confirmar', 'Confirm')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteCalId(null)}
+                            className="px-2 py-1 rounded border border-slate-300 text-slate-600 text-[10px] cursor-pointer"
+                          >
+                            {t.common.cancel}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteCalId(cal.id)}
+                          title={L('Excluir calendário', 'Eliminar calendario', 'Delete calendar')}
+                          className="p-1 rounded border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
+              </div>
+
+              {/* Calendar Groups CRUD */}
+              <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3 mt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-xs font-semibold text-slate-900">
+                    {L('Grupos de Calendários', 'Grupos de Calendarios', 'Calendar Groups')} ({groups.length})
+                  </h4>
+                  <form onSubmit={(e) => void handleCreateGroup(e)} className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={newGroupName}
+                      onChange={(e) => setNewGroupName(e.target.value)}
+                      placeholder={L('Nome do grupo...', 'Nombre del grupo...', 'Group name...')}
+                      className="px-2.5 py-1 rounded-lg border border-slate-300 text-xs"
+                    />
+                    <button
+                      type="submit"
+                      className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      {L('Criar grupo', 'Crear grupo', 'Create group')}
+                    </button>
+                  </form>
+                </div>
+                {groups.length === 0 ? (
+                  <p className="text-xs text-slate-400">
+                    {L('Nenhum grupo criado.', 'Ningún grupo creado.', 'No groups created yet.')}
+                  </p>
+                ) : (
+                  <div className="divide-y divide-slate-100 border border-slate-100 rounded-lg">
+                    {groups.map((grp) => (
+                      <div key={grp.id} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                        {editingGroupId === grp.id ? (
+                          <div className="flex items-center gap-1.5 flex-1">
+                            <input
+                              type="text"
+                              autoFocus
+                              value={editingGroupName}
+                              onChange={(e) => setEditingGroupName(e.target.value)}
+                              className="px-2 py-1 rounded border border-blue-400 text-xs flex-1 max-w-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => void handleRenameGroup(grp.id)}
+                              className="px-2 py-1 rounded bg-blue-600 text-white text-[10px] font-semibold cursor-pointer"
+                            >
+                              {t.common.save}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingGroupId(null)}
+                              className="px-2 py-1 rounded border border-slate-300 text-slate-600 text-[10px] cursor-pointer"
+                            >
+                              {t.common.cancel}
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="min-w-0">
+                              <span className="font-medium text-slate-900">{grp.name}</span>
+                              {grp.description && (
+                                <span className="ml-2 text-slate-400">{grp.description}</span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingGroupId(grp.id);
+                                  setEditingGroupName(grp.name);
+                                }}
+                                title={L('Renomear grupo', 'Renombrar grupo', 'Rename group')}
+                                className="p-1 rounded border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                              >
+                                <Pencil className="w-3 h-3" />
+                              </button>
+                              {confirmDeleteGroupId === grp.id ? (
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleDeleteGroup(grp.id)}
+                                    className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                                  >
+                                    {L('Confirmar', 'Confirmar', 'Confirm')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteGroupId(null)}
+                                    className="px-2 py-1 rounded border border-slate-300 text-slate-600 text-[10px] cursor-pointer"
+                                  >
+                                    {t.common.cancel}
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteGroupId(grp.id)}
+                                  title={L('Excluir grupo', 'Eliminar grupo', 'Delete group')}
+                                  className="p-1 rounded border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              )}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -1440,7 +1658,18 @@ export function CalendarsModuleView({
                 </h4>
                 <button
                   type="button"
-                  onClick={() => setServiceModalOpen(true)}
+                  onClick={() => {
+                    setEditingService(null);
+                    setNewService({
+                      name: '',
+                      category: 'Consulting',
+                      durationMinutes: '60',
+                      priceDollars: '150',
+                      staffName: 'Specialist',
+                      resourceRoom: 'Room A',
+                    });
+                    setServiceModalOpen(true);
+                  }}
                   className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer"
                 >
                   {t.calendars.addService}
@@ -1471,19 +1700,61 @@ export function CalendarsModuleView({
                           {svc.staffName} · {svc.resourceRoom}
                         </td>
                         <td className="px-4 py-2.5 text-right">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await apiFetch(
-                                `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-services/${encodeURIComponent(svc.id)}`,
-                                { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
-                              );
-                              void loadAll();
-                            }}
-                            className="p-1 rounded text-rose-600 hover:bg-rose-50 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {confirmDeleteServiceId === svc.id ? (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await apiFetch(
+                                    `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-services/${encodeURIComponent(svc.id)}`,
+                                    { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
+                                  );
+                                  setConfirmDeleteServiceId(null);
+                                  void loadAll();
+                                }}
+                                className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                              >
+                                {L('Confirmar', 'Confirmar', 'Confirm')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteServiceId(null)}
+                                className="px-2 py-0.5 rounded border border-slate-200 text-slate-600 text-[10px] cursor-pointer"
+                              >
+                                {t.common.cancel}
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingService(svc);
+                                  setNewService({
+                                    name: svc.name,
+                                    category: svc.category,
+                                    durationMinutes: String(svc.durationMinutes),
+                                    priceDollars: String(svc.priceCents / 100),
+                                    staffName: svc.staffName,
+                                    resourceRoom: svc.resourceRoom,
+                                  });
+                                  setServiceModalOpen(true);
+                                }}
+                                title={t.common.edit}
+                                className="p-1 rounded text-slate-600 hover:bg-slate-100 cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteServiceId(svc.id)}
+                                title={L('Excluir', 'Eliminar', 'Delete')}
+                                className="p-1 rounded text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -1501,7 +1772,17 @@ export function CalendarsModuleView({
                 </h4>
                 <button
                   type="button"
-                  onClick={() => setRentalModalOpen(true)}
+                  onClick={() => {
+                    setEditingRental(null);
+                    setNewRental({
+                      name: '',
+                      unitLabel: 'unit',
+                      quantityAvailable: '3',
+                      pricePerDayDollars: '120',
+                      depositDollars: '50',
+                    });
+                    setRentalModalOpen(true);
+                  }}
                   className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer"
                 >
                   {t.calendars.addRental}
@@ -1532,19 +1813,60 @@ export function CalendarsModuleView({
                           {(rnt.depositCents / 100).toFixed(2)} {rnt.currency}
                         </td>
                         <td className="px-4 py-2.5 text-right">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await apiFetch(
-                                `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-rentals/${encodeURIComponent(rnt.id)}`,
-                                { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
-                              );
-                              void loadAll();
-                            }}
-                            className="p-1 rounded text-rose-600 hover:bg-rose-50 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {confirmDeleteRentalId === rnt.id ? (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await apiFetch(
+                                    `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-rentals/${encodeURIComponent(rnt.id)}`,
+                                    { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
+                                  );
+                                  setConfirmDeleteRentalId(null);
+                                  void loadAll();
+                                }}
+                                className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                              >
+                                {L('Confirmar', 'Confirmar', 'Confirm')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteRentalId(null)}
+                                className="px-2 py-0.5 rounded border border-slate-200 text-slate-600 text-[10px] cursor-pointer"
+                              >
+                                {t.common.cancel}
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingRental(rnt);
+                                  setNewRental({
+                                    name: rnt.name,
+                                    unitLabel: rnt.unitLabel,
+                                    quantityAvailable: String(rnt.quantityAvailable),
+                                    pricePerDayDollars: String(rnt.pricePerDayCents / 100),
+                                    depositDollars: String(rnt.depositCents / 100),
+                                  });
+                                  setRentalModalOpen(true);
+                                }}
+                                title={t.common.edit}
+                                className="p-1 rounded text-slate-600 hover:bg-slate-100 cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteRentalId(rnt.id)}
+                                title={L('Excluir', 'Eliminar', 'Delete')}
+                                className="p-1 rounded text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -1576,7 +1898,9 @@ export function CalendarsModuleView({
                             : 'bg-slate-100 text-slate-500'
                         }`}
                       >
-                        {conn.connected ? 'Connected' : 'Disconnected'}
+                        {conn.connected
+                          ? L('Conectado', 'Conectado', 'Connected')
+                          : L('Desconectado', 'Desconectado', 'Disconnected')}
                       </span>
                     </div>
                     <div className="space-y-1.5 text-xs">
@@ -1595,19 +1919,39 @@ export function CalendarsModuleView({
                           </option>
                         ))}
                       </select>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleConnectionChange(conn, { connected: !conn.connected })
-                        }
-                        className={`w-full py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                          conn.connected
-                            ? 'border border-slate-300 text-slate-700 hover:bg-slate-50'
-                            : 'bg-blue-600 text-white hover:bg-blue-700'
-                        }`}
-                      >
-                        {conn.connected ? t.calendars.disconnect : t.calendars.connect}
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleConnectionChange(conn, { connected: !conn.connected })
+                          }
+                          className={`flex-1 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                            conn.connected
+                              ? 'border border-slate-300 text-slate-700 hover:bg-slate-50'
+                              : 'bg-blue-600 text-white hover:bg-blue-700'
+                          }`}
+                        >
+                          {conn.connected ? t.calendars.disconnect : t.calendars.connect}
+                        </button>
+                        {confirmDeleteConnId === conn.id ? (
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteConnection(conn.id)}
+                            className="px-2 py-1.5 rounded-lg bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                          >
+                            {L('Confirmar', 'Confirmar', 'Confirm')}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteConnId(conn.id)}
+                            title={L('Remover conexão', 'Eliminar conexión', 'Remove connection')}
+                            className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -1685,16 +2029,41 @@ export function CalendarsModuleView({
               )}
             </div>
             <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-between">
+              {confirmDeleteApptId === selectedAppt.id ? (
+                <div className="inline-flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmDeleteApptId(null);
+                      void handleDeleteAppt(selectedAppt.id);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    {L('Confirmar exclusão', 'Confirmar eliminación', 'Confirm delete')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteApptId(null)}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-600 text-xs cursor-pointer"
+                  >
+                    {t.common.cancel}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteApptId(selectedAppt.id)}
+                  className="px-3 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium cursor-pointer"
+                >
+                  {t.common.delete}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => void handleDeleteAppt(selectedAppt.id)}
-                className="px-3 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium cursor-pointer"
-              >
-                {t.common.delete}
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedAppt(null)}
+                onClick={() => {
+                  setConfirmDeleteApptId(null);
+                  setSelectedAppt(null);
+                }}
                 className="px-4 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold cursor-pointer"
               >
                 {t.common.close}
@@ -2208,10 +2577,12 @@ export function CalendarsModuleView({
             onSubmit={(e) => void handleCreateService(e)}
             className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-md p-5 space-y-3 text-xs"
           >
-            <h3 className="text-sm font-semibold text-slate-900">{t.calendars.addService}</h3>
+            <h3 className="text-sm font-semibold text-slate-900">
+              {editingService ? L('Editar serviço', 'Editar servicio', 'Edit service') : t.calendars.addService}
+            </h3>
             <input
               type="text"
-              placeholder="Service name"
+              placeholder={L('Nome do serviço', 'Nombre del servicio', 'Service name')}
               value={newService.name}
               onChange={(e) => setNewService({ ...newService, name: e.target.value })}
               className="w-full px-3 py-2 rounded-lg border border-slate-300"
@@ -2220,28 +2591,28 @@ export function CalendarsModuleView({
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
-                placeholder="Category"
+                placeholder={L('Categoria', 'Categoría', 'Category')}
                 value={newService.category}
                 onChange={(e) => setNewService({ ...newService, category: e.target.value })}
                 className="px-3 py-2 rounded-lg border border-slate-300"
               />
               <input
                 type="number"
-                placeholder="Duration (min)"
+                placeholder={L('Duração (min)', 'Duración (min)', 'Duration (min)')}
                 value={newService.durationMinutes}
                 onChange={(e) => setNewService({ ...newService, durationMinutes: e.target.value })}
                 className="px-3 py-2 rounded-lg border border-slate-300"
               />
               <input
                 type="number"
-                placeholder="Price ($)"
+                placeholder={L('Preço ($)', 'Precio ($)', 'Price ($)')}
                 value={newService.priceDollars}
                 onChange={(e) => setNewService({ ...newService, priceDollars: e.target.value })}
                 className="px-3 py-2 rounded-lg border border-slate-300"
               />
               <input
                 type="text"
-                placeholder="Staff name"
+                placeholder={L('Profissional', 'Especialista', 'Staff name')}
                 value={newService.staffName}
                 onChange={(e) => setNewService({ ...newService, staffName: e.target.value })}
                 className="px-3 py-2 rounded-lg border border-slate-300"
@@ -2250,7 +2621,10 @@ export function CalendarsModuleView({
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setServiceModalOpen(false)}
+                onClick={() => {
+                  setServiceModalOpen(false);
+                  setEditingService(null);
+                }}
                 className="px-3 py-1.5 rounded-lg border border-slate-300 cursor-pointer"
               >
                 {t.common.cancel}
@@ -2259,7 +2633,7 @@ export function CalendarsModuleView({
                 type="submit"
                 className="px-4 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
               >
-                {t.common.create}
+                {editingService ? t.common.save : t.common.create}
               </button>
             </div>
           </form>
@@ -2273,10 +2647,12 @@ export function CalendarsModuleView({
             onSubmit={(e) => void handleCreateRental(e)}
             className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-md p-5 space-y-3 text-xs"
           >
-            <h3 className="text-sm font-semibold text-slate-900">{t.calendars.addRental}</h3>
+            <h3 className="text-sm font-semibold text-slate-900">
+              {editingRental ? L('Editar locação', 'Editar alquiler', 'Edit rental') : t.calendars.addRental}
+            </h3>
             <input
               type="text"
-              placeholder="Resource / rental name"
+              placeholder={L('Nome do recurso / locação', 'Nombre del recurso / alquiler', 'Resource / rental name')}
               value={newRental.name}
               onChange={(e) => setNewRental({ ...newRental, name: e.target.value })}
               className="w-full px-3 py-2 rounded-lg border border-slate-300"
@@ -2285,28 +2661,28 @@ export function CalendarsModuleView({
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
-                placeholder="Unit label"
+                placeholder={L('Rótulo da unidade', 'Etiqueta de unidad', 'Unit label')}
                 value={newRental.unitLabel}
                 onChange={(e) => setNewRental({ ...newRental, unitLabel: e.target.value })}
                 className="px-3 py-2 rounded-lg border border-slate-300"
               />
               <input
                 type="number"
-                placeholder="Quantity"
+                placeholder={L('Quantidade', 'Cantidad', 'Quantity')}
                 value={newRental.quantityAvailable}
                 onChange={(e) => setNewRental({ ...newRental, quantityAvailable: e.target.value })}
                 className="px-3 py-2 rounded-lg border border-slate-300"
               />
               <input
                 type="number"
-                placeholder="Price/day ($)"
+                placeholder={L('Preço/dia ($)', 'Precio/día ($)', 'Price/day ($)')}
                 value={newRental.pricePerDayDollars}
                 onChange={(e) => setNewRental({ ...newRental, pricePerDayDollars: e.target.value })}
                 className="px-3 py-2 rounded-lg border border-slate-300"
               />
               <input
                 type="number"
-                placeholder="Deposit ($)"
+                placeholder={L('Caução ($)', 'Depósito ($)', 'Deposit ($)')}
                 value={newRental.depositDollars}
                 onChange={(e) => setNewRental({ ...newRental, depositDollars: e.target.value })}
                 className="px-3 py-2 rounded-lg border border-slate-300"
@@ -2315,7 +2691,10 @@ export function CalendarsModuleView({
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setRentalModalOpen(false)}
+                onClick={() => {
+                  setRentalModalOpen(false);
+                  setEditingRental(null);
+                }}
                 className="px-3 py-1.5 rounded-lg border border-slate-300 cursor-pointer"
               >
                 {t.common.cancel}
@@ -2324,7 +2703,7 @@ export function CalendarsModuleView({
                 type="submit"
                 className="px-4 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
               >
-                {t.common.create}
+                {editingRental ? t.common.save : t.common.create}
               </button>
             </div>
           </form>

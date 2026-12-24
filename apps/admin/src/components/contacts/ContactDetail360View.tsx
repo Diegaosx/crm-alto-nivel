@@ -21,6 +21,7 @@ import {
   Link2,
   Mail,
   MessageSquare,
+  Pencil,
   Phone,
   Plus,
   Send,
@@ -71,6 +72,9 @@ export function ContactDetail360View({
 
   const [rightTab, setRightTab] = useState<RightTabKey>('activity');
   const [noteBody, setNoteBody] = useState('');
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editingNoteBody, setEditingNoteBody] = useState('');
+  const [confirmDeleteNoteId, setConfirmDeleteNoteId] = useState<string | null>(null);
   const [taskTitle, setTaskTitle] = useState('');
   const [taskDue, setTaskDue] = useState(new Date().toISOString().slice(0, 10));
 
@@ -167,6 +171,51 @@ export function ContactDetail360View({
       setNoteBody('');
       await loadDetail();
     }
+  };
+
+  const handleSaveNoteEdit = async (noteId: string) => {
+    if (!contact || !editingNoteBody.trim()) return;
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/contacts/${encodeURIComponent(contact.id)}/notes/${encodeURIComponent(noteId)}`,
+      { method: 'PATCH', headers: authHeaders, body: JSON.stringify({ body: editingNoteBody.trim() }) }
+    );
+    if (res.ok) {
+      setEditingNoteId(null);
+      setEditingNoteBody('');
+      await loadDetail();
+    }
+  };
+
+  const handleDeleteNote = async (noteId: string) => {
+    if (!contact) return;
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/contacts/${encodeURIComponent(contact.id)}/notes/${encodeURIComponent(noteId)}`,
+      { method: 'DELETE', headers: authHeaders }
+    );
+    if (res.ok) {
+      setConfirmDeleteNoteId(null);
+      await loadDetail();
+    }
+  };
+
+  const handleToggleTask = async (task: CrmContactTask) => {
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/tasks/${encodeURIComponent(task.id)}`,
+      {
+        method: 'PATCH',
+        headers: authHeaders,
+        body: JSON.stringify({ status: task.status === 'completed' ? 'pending' : 'completed' }),
+      }
+    );
+    if (res.ok) await loadDetail();
+  };
+
+  const handleDeleteTask = async (taskId: string) => {
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/tasks/${encodeURIComponent(taskId)}`,
+      { method: 'DELETE', headers: authHeaders }
+    );
+    if (res.ok) await loadDetail();
   };
 
   const handleAddTask = async (e: React.FormEvent) => {
@@ -512,9 +561,87 @@ export function ContactDetail360View({
                 </form>
                 <div className="space-y-2 max-h-72 overflow-y-auto">
                   {notes.map((n) => (
-                    <div key={n.id} className="p-2.5 rounded-lg bg-amber-50 border border-amber-200">
-                      <p className="text-slate-800">{n.body}</p>
-                      <div className="text-[10px] text-slate-500 mt-1">{n.authorEmail} - {n.createdAt.slice(0, 16).replace('T', ' ')}</div>
+                    <div key={n.id} className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 space-y-1.5">
+                      {editingNoteId === n.id ? (
+                        <>
+                          <textarea
+                            rows={2}
+                            value={editingNoteBody}
+                            onChange={(e) => setEditingNoteBody(e.target.value)}
+                            className="w-full p-1.5 rounded border border-amber-300 bg-white text-xs"
+                          />
+                          <div className="flex justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingNoteId(null);
+                                setEditingNoteBody('');
+                              }}
+                              className="px-2 py-0.5 rounded border border-slate-300 bg-white text-[10px] cursor-pointer"
+                            >
+                              {tc.cancel}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleSaveNoteEdit(n.id)}
+                              className="px-2 py-0.5 rounded bg-blue-600 text-white text-[10px] font-semibold cursor-pointer"
+                            >
+                              {tc.save}
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-slate-800 whitespace-pre-wrap">{n.body}</p>
+                          <div className="flex items-center justify-between gap-2 pt-0.5">
+                            <span className="text-[10px] text-slate-500">
+                              {n.authorEmail} - {n.createdAt.slice(0, 16).replace('T', ' ')}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              {confirmDeleteNoteId === n.id ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleDeleteNote(n.id)}
+                                    className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                                  >
+                                    {locale === 'pt-BR' ? 'Confirmar' : locale === 'es' ? 'Confirmar' : 'Confirm'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteNoteId(null)}
+                                    className="px-1.5 py-0.5 rounded border border-slate-300 bg-white text-[10px] cursor-pointer"
+                                  >
+                                    {tc.cancel}
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingNoteId(n.id);
+                                      setEditingNoteBody(n.body);
+                                    }}
+                                    title={locale === 'pt-BR' ? 'Editar nota' : locale === 'es' ? 'Editar nota' : 'Edit note'}
+                                    className="p-0.5 text-slate-500 hover:text-blue-600 cursor-pointer"
+                                  >
+                                    <Pencil className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteNoteId(n.id)}
+                                    title={locale === 'pt-BR' ? 'Excluir nota' : locale === 'es' ? 'Eliminar nota' : 'Delete note'}
+                                    className="p-0.5 text-slate-500 hover:text-rose-600 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -547,12 +674,28 @@ export function ContactDetail360View({
                 </form>
                 <div className="space-y-2">
                   {tasks.map((tk) => (
-                    <div key={tk.id} className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200">
-                      <Check className={`w-3.5 h-3.5 ${tk.status === 'completed' ? 'text-emerald-600' : 'text-slate-300'}`} />
-                      <div className="min-w-0">
-                        <div className="font-medium truncate">{tk.title}</div>
-                        <div className="text-[10px] text-slate-500">{tk.dueDate}</div>
-                      </div>
+                    <div key={tk.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200">
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleTask(tk)}
+                        className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
+                      >
+                        <Check className={`w-3.5 h-3.5 shrink-0 ${tk.status === 'completed' ? 'text-emerald-600' : 'text-slate-300'}`} />
+                        <div className="min-w-0">
+                          <div className={`font-medium truncate ${tk.status === 'completed' ? 'line-through text-slate-400' : 'text-slate-800'}`}>
+                            {tk.title}
+                          </div>
+                          <div className="text-[10px] text-slate-500">{tk.dueDate}</div>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteTask(tk.id)}
+                        title={locale === 'pt-BR' ? 'Excluir tarefa' : locale === 'es' ? 'Eliminar tarea' : 'Delete task'}
+                        className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -563,7 +706,11 @@ export function ContactDetail360View({
               <div className="p-4 rounded-lg bg-slate-50 border border-dashed border-slate-300 text-slate-500 text-center">
                 {rightTab === 'associations' && company
                   ? `${company.companyName} (${company.domainName})`
-                  : `${t.rightTabs[rightTab]} ready for sync in upcoming module sprints.`}
+                  : locale === 'pt-BR'
+                    ? `${t.rightTabs[rightTab]} sincronizados automaticamente com os demais módulos.`
+                    : locale === 'es'
+                      ? `${t.rightTabs[rightTab]} sincronizados automáticamente con los demás módulos.`
+                      : `${t.rightTabs[rightTab]} synced automatically across CRM modules.`}
               </div>
             )}
           </div>

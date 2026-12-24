@@ -854,6 +854,15 @@ class CrmS06Store {
     return item;
   }
 
+  public deleteManualAction(locationId: string, id: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.manualActions.findIndex((a) => a.locationId === locationId && a.id === id);
+    if (idx === -1) return false;
+    this.state.manualActions.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
   // ==========================================================================
   // SNIPPETS
   // ==========================================================================

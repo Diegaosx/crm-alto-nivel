@@ -84,6 +84,7 @@ export function OpportunitiesModuleView({
   const [opportunities, setOpportunities] = useState<CrmOpportunity[]>([]);
   const [forecast, setForecast] = useState<CrmOpportunityForecast | null>(null);
   const [bulkActions, setBulkActions] = useState<CrmOpportunityBulkAction[]>([]);
+  const [confirmDeletePipelineId, setConfirmDeletePipelineId] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban');
@@ -446,7 +447,10 @@ export function OpportunitiesModuleView({
       `/api/v1/locations/${encodeURIComponent(locationId)}/pipelines/${encodeURIComponent(pipelineId)}/clone`,
       { method: 'POST', headers: { Authorization: `Bearer ${token}` } }
     );
-    if (res.ok) await loadPipelines();
+    if (res.ok) {
+      setConfirmDeletePipelineId(null);
+      await loadPipelines();
+    }
   };
 
   const handleDeletePipeline = async (pipelineId: string) => {
@@ -454,7 +458,10 @@ export function OpportunitiesModuleView({
       `/api/v1/locations/${encodeURIComponent(locationId)}/pipelines/${encodeURIComponent(pipelineId)}`,
       { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
     );
-    if (res.ok) await loadPipelines();
+    if (res.ok) {
+      setConfirmDeletePipelineId(null);
+      await loadPipelines();
+    }
   };
 
   const moveStageDraft = (idx: number, dir: -1 | 1) => {
@@ -1160,7 +1167,7 @@ export function OpportunitiesModuleView({
                       {p.name}
                       {p.isDefault && (
                         <span className="ml-2 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px]">
-                          Default
+                          {locale === 'pt-BR' ? 'Padrão' : locale === 'es' ? 'Predeterminado' : 'Default'}
                         </span>
                       )}
                     </td>
@@ -1186,13 +1193,33 @@ export function OpportunitiesModuleView({
                           {t.opportunities.pipelines.clone}
                         </button>
                         {!p.isDefault && (
-                          <button
-                            type="button"
-                            onClick={() => void handleDeletePipeline(p.id)}
-                            className="px-2 py-1 rounded border border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-medium cursor-pointer"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
+                          confirmDeletePipelineId === p.id ? (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => void handleDeletePipeline(p.id)}
+                                className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                              >
+                                {locale === 'pt-BR' ? 'Confirmar' : locale === 'es' ? 'Confirmar' : 'Confirm'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeletePipelineId(null)}
+                                className="px-2 py-1 rounded border border-slate-300 text-slate-600 text-[10px] cursor-pointer"
+                              >
+                                {t.common.cancel}
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeletePipelineId(p.id)}
+                              title={locale === 'pt-BR' ? 'Excluir pipeline' : locale === 'es' ? 'Eliminar pipeline' : 'Delete pipeline'}
+                              className="px-2 py-1 rounded border border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-medium cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          )
                         )}
                       </div>
                     </td>

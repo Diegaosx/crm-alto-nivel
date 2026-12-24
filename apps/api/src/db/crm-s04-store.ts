@@ -764,6 +764,39 @@ class CrmS04Store {
     return structuredClone(note);
   }
 
+  public updateContactNote(
+    locationId: string,
+    contactId: string,
+    noteId: string,
+    body: string
+  ): CrmContactNote | null {
+    const found = this.state.notes.find(
+      (n) => n.locationId === locationId && n.contactId === contactId && n.id === noteId
+    );
+    if (!found) return null;
+    found.body = sanitizeInput(body, 2000);
+    const contact = this.state.contacts.find(
+      (c) => c.locationId === locationId && c.id === contactId
+    );
+    if (contact) contact.lastActivityAt = new Date().toISOString();
+    this.schedulePersist();
+    return structuredClone(found);
+  }
+
+  public deleteContactNote(
+    locationId: string,
+    contactId: string,
+    noteId: string
+  ): boolean {
+    const idx = this.state.notes.findIndex(
+      (n) => n.locationId === locationId && n.contactId === contactId && n.id === noteId
+    );
+    if (idx === -1) return false;
+    this.state.notes.splice(idx, 1);
+    this.schedulePersist();
+    return true;
+  }
+
   public addContactMessage(
     locationId: string,
     contactId: string,
@@ -968,6 +1001,28 @@ class CrmS04Store {
     this.state.smartLists.push(created);
     this.schedulePersist();
     return structuredClone(created);
+  }
+
+  public updateSmartList(
+    locationId: string,
+    listId: string,
+    patch: {
+      name?: string;
+      logic?: 'AND' | 'OR';
+      filters?: CrmSmartListFilterRule[];
+      isShared?: boolean;
+    }
+  ): CrmSmartList | null {
+    const found = this.state.smartLists.find(
+      (s) => s.locationId === locationId && s.id === listId && !s.isSystem
+    );
+    if (!found) return null;
+    if (patch.name !== undefined) found.name = sanitizeInput(patch.name, 80) || found.name;
+    if (patch.logic === 'AND' || patch.logic === 'OR') found.logic = patch.logic;
+    if (Array.isArray(patch.filters)) found.filters = patch.filters;
+    if (patch.isShared !== undefined) found.isShared = Boolean(patch.isShared);
+    this.schedulePersist();
+    return structuredClone(found);
   }
 
   public deleteSmartList(locationId: string, listId: string): boolean {

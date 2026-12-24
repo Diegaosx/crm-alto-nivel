@@ -14,6 +14,7 @@ import {
 import { env } from '../config/env';
 import { crmS06Store } from '../db/crm-s06-store';
 import { crmStore } from '../db/crm-store';
+import { dbRepo } from '../db/repository';
 import { createTurboStaticWebhookRouter } from '../routes/crm-foundation';
 import { createCrmS06Router, createPublicTriggerLinkRouter } from '../routes/crm-s06';
 import { signJwt, verifyJwt } from '../security/crypto-shield';
@@ -303,6 +304,58 @@ describe('S06-CONVERSATIONS-OMNICHANNEL — Inbox, Multi-Channel Composer, Manua
       });
       const dataB = (await listB.json()) as { threads: Array<{ contactName: string }> };
       assert(!dataB.threads.some((t) => t.contactName === 'Ana LiveChat'));
+    } finally {
+      server.close();
+    }
+  });
+
+  it('QA-04: supports Manual Action DELETE with 404 guard/audit log and accented pt-BR AI suggest', async () => {
+    const { server, baseUrl } = await startTestApp();
+    try {
+      const agency = crmStore.createAgency({ name: 'QA04 Conv Agency', ownerUserId: 'usr_qa04_conv' });
+      const loc = crmStore.createLocation({
+        agencyId: agency.id,
+        ownerUserId: 'usr_qa04_conv',
+        friendlyName: 'QA04 Conv Loc',
+      });
+      const tok = makeToken('usr_qa04_conv', 'qa04conv@example.com', UserRole.CLIENT);
+      const h = { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' };
+
+      const convRes = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/conversations`, { headers: h });
+      const convData = (await convRes.json()) as { threads: Array<{ id: string }> };
+      const threadId = convData.threads[0].id;
+
+      const aiPt = await fetch(
+        `${baseUrl}/api/v1/locations/${loc.id}/conversations/${threadId}/ai-suggest`,
+        { method: 'POST', headers: h, body: JSON.stringify({ locale: 'pt-BR' }) }
+      );
+      assert.equal(aiPt.status, 200);
+      const aiPtData = (await aiPt.json()) as { suggestion: string };
+      assert.match(aiPtData.suggestion, /Olá/);
+      assert.match(aiPtData.suggestion, /informação/);
+      assert.match(aiPtData.suggestion, /você/);
+
+      const maList = (
+        (await (await fetch(`${baseUrl}/api/v1/locations/${loc.id}/manual-actions`, { headers: h })).json()) as {
+          manualActions: Array<{ id: string }>;
+        }
+      ).manualActions;
+      const maId = maList[0].id;
+
+      const delOk = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/manual-actions/${maId}`, {
+        method: 'DELETE',
+        headers: h,
+      });
+      assert.equal(delOk.status, 200);
+
+      const del404 = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/manual-actions/${maId}`, {
+        method: 'DELETE',
+        headers: h,
+      });
+      assert.equal(del404.status, 404);
+
+      const logs = dbRepo.listAuditLogs({ limit: 50 });
+      assert.ok(logs.some((l) => l.action === 'MANUAL_ACTION_DELETED'));
     } finally {
       server.close();
     }

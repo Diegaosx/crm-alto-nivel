@@ -22,6 +22,7 @@ import {
   History,
   Mail,
   MessageSquare,
+  Pencil,
   Plus,
   RotateCcw,
   Search,
@@ -132,6 +133,9 @@ export function ContactsModuleView({
     { field: 'tag', operator: 'contains', value: '' },
   ]);
   const [newSmartListName, setNewSmartListName] = useState('');
+  const [editingSmartListId, setEditingSmartListId] = useState<string | null>(null);
+  const [editingSmartListName, setEditingSmartListName] = useState('');
+  const [confirmDeleteSlId, setConfirmDeleteSlId] = useState<string | null>(null);
 
   // Bulk Actions History
   const [bulkActions, setBulkActions] = useState<CrmBulkActionRecord[]>([]);
@@ -360,6 +364,37 @@ export function ContactsModuleView({
     }
   };
 
+  const handleRenameSmartList = async (listId: string) => {
+    if (!editingSmartListName.trim()) return;
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/smart-lists/${encodeURIComponent(listId)}`,
+      {
+        method: 'PATCH',
+        headers: authHeaders,
+        body: JSON.stringify({ name: editingSmartListName.trim() }),
+      }
+    );
+    if (res.ok) {
+      setEditingSmartListId(null);
+      setEditingSmartListName('');
+      await loadContactsAndLists();
+      notify(L('Lista inteligente atualizada', 'Lista inteligente actualizada', 'Smart List updated'));
+    }
+  };
+
+  const handleDeleteSmartList = async (listId: string) => {
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/smart-lists/${encodeURIComponent(listId)}`,
+      { method: 'DELETE', headers: authHeaders }
+    );
+    if (res.ok) {
+      setConfirmDeleteSlId(null);
+      if (activeSmartListId === listId) setActiveSmartListId('');
+      await loadContactsAndLists();
+      notify(L('Lista inteligente excluída', 'Lista inteligente eliminada', 'Smart List deleted'));
+    }
+  };
+
   const handleImportCsv = async () => {
     const lines = importCsvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     for (const line of lines.slice(0, 20)) {
@@ -374,7 +409,7 @@ export function ContactsModuleView({
     setImportCsvText('');
     setShowImportModal(false);
     await loadContactsAndLists();
-    notify('CSV imported');
+    notify(L('CSV importado', 'CSV importado', 'CSV imported'));
   };
 
   const handleUndoBulk = async (actionId: string) => {
@@ -384,7 +419,7 @@ export function ContactsModuleView({
     );
     if (res.ok) {
       await loadBulkHistory();
-      notify('Action reverted');
+      notify(L('Ação revertida', 'Acción revertida', 'Action reverted'));
     }
   };
 
@@ -398,7 +433,7 @@ export function ContactsModuleView({
     if (res.ok) {
       setSelectedRestoreIds([]);
       await loadRestoreTrash();
-      notify('Contacts restored');
+      notify(L('Contatos restaurados', 'Contactos restaurados', 'Contacts restored'));
     }
   };
 
@@ -493,22 +528,92 @@ export function ContactsModuleView({
             {smartLists.map((sl) => {
               const active =
                 activeSmartListId === sl.id || (!activeSmartListId && sl.isSystem);
+              if (!sl.isSystem && editingSmartListId === sl.id) {
+                return (
+                  <div key={sl.id} className="inline-flex items-center gap-1 bg-white border border-blue-400 rounded-lg px-2 py-1">
+                    <input
+                      autoFocus
+                      value={editingSmartListName}
+                      onChange={(e) => setEditingSmartListName(e.target.value)}
+                      className="text-xs outline-none w-28"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleRenameSmartList(sl.id)}
+                      className="text-blue-600 hover:text-blue-800 cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingSmartListId(null)}
+                      className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              }
               return (
-                <button
+                <div
                   key={sl.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveSmartListId(sl.isSystem ? '' : sl.id);
-                    setPage(1);
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                  className={`inline-flex items-center gap-1 rounded-lg text-xs font-semibold ${
                     active
                       ? 'bg-blue-600 text-white'
                       : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
                   }`}
                 >
-                  {sl.name}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveSmartListId(sl.isSystem ? '' : sl.id);
+                      setPage(1);
+                    }}
+                    className="px-3 py-1.5 cursor-pointer"
+                  >
+                    {sl.name}
+                  </button>
+                  {!sl.isSystem && confirmDeleteSlId === sl.id ? (
+                    <div className="flex items-center gap-1 pr-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteSmartList(sl.id)}
+                        className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] cursor-pointer"
+                      >
+                        {L('Sim', 'Sí', 'Yes')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteSlId(null)}
+                        className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] cursor-pointer"
+                      >
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </div>
+                  ) : !sl.isSystem ? (
+                    <div className="flex items-center gap-0.5 pr-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingSmartListId(sl.id);
+                          setEditingSmartListName(sl.name);
+                        }}
+                        title={L('Renomear lista', 'Renombrar lista', 'Rename list')}
+                        className={`p-0.5 rounded cursor-pointer ${active ? 'text-white/80 hover:text-white' : 'text-slate-400 hover:text-blue-600'}`}
+                      >
+                        <Pencil className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteSlId(sl.id)}
+                        title={L('Excluir lista', 'Eliminar lista', 'Delete list')}
+                        className={`p-0.5 rounded cursor-pointer ${active ? 'text-white/80 hover:text-white' : 'text-slate-400 hover:text-rose-600'}`}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
               );
             })}
           </div>
@@ -598,14 +703,16 @@ export function ContactsModuleView({
           {showFilters && (
             <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-3 text-xs">
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-slate-700">Logic:</span>
+                <span className="font-semibold text-slate-700">
+                  {L('Lógica:', 'Lógica:', 'Logic:')}
+                </span>
                 <select
                   value={filterLogic}
                   onChange={(e) => setFilterLogic(e.target.value as 'AND' | 'OR')}
                   className="px-2 py-1 rounded border border-slate-200"
                 >
-                  <option value="AND">AND</option>
-                  <option value="OR">OR</option>
+                  <option value="AND">{L('E (AND)', 'Y (AND)', 'AND')}</option>
+                  <option value="OR">{L('OU (OR)', 'O (OR)', 'OR')}</option>
                 </select>
                 <button
                   type="button"
@@ -617,7 +724,7 @@ export function ContactsModuleView({
                   }
                   className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 font-medium cursor-pointer"
                 >
-                  + Rule
+                  {L('+ Regra', '+ Regla', '+ Rule')}
                 </button>
               </div>
               {filterRules.map((rule, idx) => (
@@ -677,7 +784,7 @@ export function ContactsModuleView({
                 <input
                   value={newSmartListName}
                   onChange={(e) => setNewSmartListName(e.target.value)}
-                  placeholder="Smart List name..."
+                  placeholder={L('Nome da lista inteligente...', 'Nombre de la lista inteligente...', 'Smart List name...')}
                   className="px-2.5 py-1.5 rounded border border-slate-200 w-52"
                 />
                 <button
