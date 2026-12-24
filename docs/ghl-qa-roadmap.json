@@ -25,9 +25,9 @@
       "id": "QA-02-I18N-DIACRITICS-CLEANUP",
       "order": 2,
       "title": "Padronizacao 100% i18n (pt-BR com Acentuacao Nativa, es e en) + Eliminacao Total de Ingles Vazando + Teste de Regressao i18n",
-      "status": "pending",
-      "commit": null,
-      "completedAt": null
+      "status": "completed",
+      "commit": "4aed58d",
+      "completedAt": "2026-12-24T19:42:03Z"
     },
     {
       "id": "QA-03-ONBOARDING-DASHBOARD-PARITY",

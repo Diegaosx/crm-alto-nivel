@@ -10,7 +10,7 @@
 | Etapa | Descricao | Status | Commit SHA | Concluido em (UTC) |
 | :--- | :--- | :--- | :--- | :--- |
 | `QA-01` | Shell Global, Abas Unicas, Full-Width, Rotas/Aliases e Botoes | `completed` | `468976a` | `2026-12-24T19:14:13Z` |
-| `QA-02` | i18n 100% (`pt-BR` com acentuacao nativa, `es`, `en`) — Zero Ingles Vazando | `pending` | — | — |
+| `QA-02` | i18n 100% (`pt-BR` com acentuacao nativa, `es`, `en`) — Zero Ingles Vazando | `completed` | `4aed58d` | `2026-12-24T19:42:03Z` |
 | `QA-03` | Paridade GoHighLevel: Onboarding Ask AI (`/ask-ai`) + Dashboard (`/dashboard`) | `pending` | — | — |
 | `QA-04` | QA Profundo: Conversas (3 Colunas), Calendarios, Contatos (Ficha 360) e Oportunidades | `pending` | — | — |
 | `QA-05` | QA Profundo: Pagamentos (11 Abas + 7 Settings), Automacao (Canvas), AI Studio e Agentes IA | `pending` | — | — |
@@ -33,11 +33,11 @@
 - [x] Validar `npm run lint && npm test && npm run build`
 
 ### `QA-02` — Padronizacao 100% i18n (`pt-BR`, `es`, `en`)
-- [ ] Restaurar acentuacao completa em `pt-BR` (`packages/shared` + `apps/admin`)
-- [ ] Revisar acentuacao e naturalidade em `es` e fidelidade de termos GHL em `en`
-- [ ] Eliminar 100% das strings hardcoded em ingles vazando nas visoes em `pt-BR`/`es`
-- [ ] Adicionar teste automatizado de paridade i18n e validacao de acentuacao `pt-BR`
-- [ ] Validar `npm run lint && npm test && npm run build`
+- [x] Restaurar acentuacao completa em `pt-BR` (`packages/shared` + `apps/admin`)
+- [x] Revisar acentuacao e naturalidade em `es` e fidelidade de termos GHL em `en`
+- [x] Eliminar 100% das strings hardcoded em ingles vazando nas visoes em `pt-BR`/`es`
+- [x] Adicionar teste automatizado de paridade i18n e validacao de acentuacao `pt-BR`
+- [x] Validar `npm run lint && npm test && npm run build`
 
 ### `QA-03` — Onboarding Ask AI + Dashboard 100% Paridade GHL
 - [ ] Tornar chat do `/ask-ai` contextual a etapa do onboarding + integracao `llm-gateway`
