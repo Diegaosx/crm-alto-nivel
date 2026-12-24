@@ -1,0 +1,816 @@
+{
+  "agencies": [
+    {
+      "id": "agn_default_01",
+      "name": "CRM Alto Nivel Demo Agency",
+      "slug": "crm-alto-nivel-demo",
+      "ownerUserId": "usr_admin_01",
+      "logoUrl": null,
+      "whiteLabelDomain": null,
+      "apiDomain": null,
+      "customCss": "",
+      "customJs": "",
+      "planTier": "saas_pro_497",
+      "stripeConnectEncrypted": null,
+      "resellingConfig": {
+        "smsMarkupPct": 0,
+        "emailMarkupPct": 0,
+        "aiMarkupPct": 0
+      },
+      "complianceFlags": {
+        "hipaaEnabled": false,
+        "gdprConsentEnabled": true,
+        "lgpdConsentEnabled": true
+      },
+      "desktopAppConfig": {},
+      "mobileAppConfig": {},
+      "createdAt": "2026-12-24T20:35:42.388Z",
+      "updatedAt": "2026-12-24T20:35:42.388Z"
+    },
+    {
+      "id": "agn_51e90790e67f504b",
+      "name": "S12 Agency A",
+      "slug": "s12-agency-a",
+      "ownerUserId": "usr-s12-a",
+      "logoUrl": null,
+      "whiteLabelDomain": null,
+      "apiDomain": null,
+      "customCss": "",
+      "customJs": "",
+      "planTier": "saas_pro_497",
+      "stripeConnectEncrypted": null,
+      "resellingConfig": {},
+      "complianceFlags": {
+        "gdprConsentEnabled": true,
+        "lgpdConsentEnabled": true
+      },
+      "desktopAppConfig": {},
+      "mobileAppConfig": {},
+      "createdAt": "2026-12-24T20:35:42.405Z",
+      "updatedAt": "2026-12-24T20:35:42.405Z"
+    },
+    {
+      "id": "agn_84a80f334cc5aea1",
+      "name": "S12 Agency B",
+      "slug": "s12-agency-b",
+      "ownerUserId": "usr-s12-b",
+      "logoUrl": null,
+      "whiteLabelDomain": null,
+      "apiDomain": null,
+      "customCss": "",
+      "customJs": "",
+      "planTier": "saas_pro_497",
+      "stripeConnectEncrypted": null,
+      "resellingConfig": {},
+      "complianceFlags": {
+        "gdprConsentEnabled": true,
+        "lgpdConsentEnabled": true
+      },
+      "desktopAppConfig": {},
+      "mobileAppConfig": {},
+      "createdAt": "2026-12-24T20:35:42.407Z",
+      "updatedAt": "2026-12-24T20:35:42.407Z"
+    }
+  ],
+  "agencyMembers": [
+    {
+      "id": "agm_default_01",
+      "agencyId": "agn_default_01",
+      "userId": "usr_admin_01",
+      "role": "agency_owner",
+      "createdAt": "2026-12-24T20:35:42.388Z",
+      "updatedAt": "2026-12-24T20:35:42.388Z"
+    },
+    {
+      "id": "agm_default_02",
+      "agencyId": "agn_default_01",
+      "userId": "usr_admin_02",
+      "role": "agency_admin",
+      "createdAt": "2026-12-24T20:35:42.388Z",
+      "updatedAt": "2026-12-24T20:35:42.388Z"
+    },
+    {
+      "id": "agm_3848cf02330afe52",
+      "agencyId": "agn_51e90790e67f504b",
+      "userId": "usr-s12-a",
+      "role": "agency_owner",
+      "createdAt": "2026-12-24T20:35:42.405Z",
+      "updatedAt": "2026-12-24T20:35:42.405Z"
+    },
+    {
+      "id": "agm_29a1e2fb7faa2e92",
+      "agencyId": "agn_84a80f334cc5aea1",
+      "userId": "usr-s12-b",
+      "role": "agency_owner",
+      "createdAt": "2026-12-24T20:35:42.407Z",
+      "updatedAt": "2026-12-24T20:35:42.407Z"
+    }
+  ],
+  "locations": [
+    {
+      "id": "diAa14bSgnmqrh5gxEml",
+      "agencyId": "agn_default_01",
+      "friendlyName": "Demo Business Sub-Account",
+      "legalName": "Demo Business LTDA",
+      "email": "admin@kore.dev",
+      "phone": "+55 11 99999-0000",
+      "website": "https://example.com",
+      "niche": "Business, Coaching & Consulting",
+      "currency": "USD",
+      "timezone": "America/Sao_Paulo",
+      "platformLocale": "pt-BR",
+      "outboundLocale": "pt-BR",
+      "logoUrl": null,
+      "address": {
+        "street": "",
+        "city": "Sao Paulo",
+        "state": "SP",
+        "postalCode": "",
+        "country": "BR"
+      },
+      "authorizedRep": {},
+      "generalFlags": {
+        "allowDuplicateContact": false,
+        "allowDuplicateOpportunity": true,
+        "mergeFacebookContactsByName": false,
+        "disableContactTimezone": false,
+        "hardBounceInvalidEmail": true,
+        "validatePhoneOnSave": true
+      },
+      "callVoicemail": {},
+      "missedCallTextback": {
+        "enabled": false,
+        "message": ""
+      },
+      "turboStaticSiteId": null,
+      "status": "active",
+      "createdAt": "2026-12-24T20:35:42.388Z",
+      "updatedAt": "2026-12-24T20:35:42.388Z"
+    },
+    {
+      "id": "loc_f050ecf17fb60d01",
+      "agencyId": "agn_51e90790e67f504b",
+      "friendlyName": "S12 Location A",
+      "legalName": "S12 Location A",
+      "email": "",
+      "phone": "",
+      "website": "",
+      "niche": "",
+      "currency": "USD",
+      "timezone": "UTC",
+      "platformLocale": "pt-BR",
+      "outboundLocale": "pt-BR",
+      "logoUrl": null,
+      "address": {},
+      "authorizedRep": {},
+      "generalFlags": {
+        "allowDuplicateContact": false,
+        "allowDuplicateOpportunity": true,
+        "mergeFacebookContactsByName": false,
+        "disableContactTimezone": false,
+        "hardBounceInvalidEmail": true,
+        "validatePhoneOnSave": true
+      },
+      "callVoicemail": {},
+      "missedCallTextback": {
+        "enabled": false,
+        "message": ""
+      },
+      "turboStaticSiteId": null,
+      "status": "active",
+      "createdAt": "2026-12-24T20:35:42.407Z",
+      "updatedAt": "2026-12-24T20:35:42.407Z"
+    },
+    {
+      "id": "loc_9689498bf616801c",
+      "agencyId": "agn_84a80f334cc5aea1",
+      "friendlyName": "S12 Location B",
+      "legalName": "S12 Location B",
+      "email": "",
+      "phone": "",
+      "website": "",
+      "niche": "",
+      "currency": "USD",
+      "timezone": "UTC",
+      "platformLocale": "pt-BR",
+      "outboundLocale": "pt-BR",
+      "logoUrl": null,
+      "address": {},
+      "authorizedRep": {},
+      "generalFlags": {
+        "allowDuplicateContact": false,
+        "allowDuplicateOpportunity": true,
+        "mergeFacebookContactsByName": false,
+        "disableContactTimezone": false,
+        "hardBounceInvalidEmail": true,
+        "validatePhoneOnSave": true
+      },
+      "callVoicemail": {},
+      "missedCallTextback": {
+        "enabled": false,
+        "message": ""
+      },
+      "turboStaticSiteId": null,
+      "status": "active",
+      "createdAt": "2026-12-24T20:35:42.408Z",
+      "updatedAt": "2026-12-24T20:35:42.408Z"
+    }
+  ],
+  "locationMembers": [
+    {
+      "id": "lcm_default_01",
+      "locationId": "diAa14bSgnmqrh5gxEml",
+      "userId": "usr_admin_01",
+      "role": "ACCOUNT_ADMIN",
+      "permissions": {
+        "launchpad": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "dashboard": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "conversations": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "calendars": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "contacts": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "opportunities": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "payments": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "ai_studio": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "ai_agents": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "marketing": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "automation": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "sites": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "memberships": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "media_storage": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "reputation": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "reporting": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "app_marketplace": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "settings": {
+          "read": true,
+          "write": true,
+          "delete": true
+        }
+      },
+      "onlyAssignedData": false,
+      "extension": "101",
+      "workingHours": {},
+      "emailSignature": "",
+      "isDefaultLocation": true,
+      "isPinned": true,
+      "createdAt": "2026-12-24T20:35:42.388Z",
+      "updatedAt": "2026-12-24T20:35:42.388Z"
+    },
+    {
+      "id": "lcm_default_02",
+      "locationId": "diAa14bSgnmqrh5gxEml",
+      "userId": "usr_client_01",
+      "role": "ACCOUNT_USER",
+      "permissions": {
+        "launchpad": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "dashboard": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "conversations": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "calendars": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "contacts": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "opportunities": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "payments": {
+          "read": false,
+          "write": false,
+          "delete": false
+        },
+        "ai_studio": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "ai_agents": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "marketing": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "automation": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "sites": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "memberships": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "media_storage": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "reputation": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "reporting": {
+          "read": true,
+          "write": false,
+          "delete": false
+        },
+        "app_marketplace": {
+          "read": false,
+          "write": false,
+          "delete": false
+        },
+        "settings": {
+          "read": false,
+          "write": false,
+          "delete": false
+        }
+      },
+      "onlyAssignedData": true,
+      "extension": "102",
+      "workingHours": {},
+      "emailSignature": "",
+      "isDefaultLocation": true,
+      "isPinned": false,
+      "createdAt": "2026-12-24T20:35:42.388Z",
+      "updatedAt": "2026-12-24T20:35:42.388Z"
+    },
+    {
+      "id": "lcm_c13bd0500ebf1a48",
+      "locationId": "loc_f050ecf17fb60d01",
+      "userId": "usr-s12-a",
+      "role": "ACCOUNT_ADMIN",
+      "permissions": {
+        "launchpad": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "dashboard": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "conversations": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "calendars": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "contacts": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "opportunities": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "payments": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "ai_studio": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "ai_agents": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "marketing": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "automation": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "sites": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "memberships": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "media_storage": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "reputation": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "reporting": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "app_marketplace": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "settings": {
+          "read": true,
+          "write": true,
+          "delete": true
+        }
+      },
+      "onlyAssignedData": false,
+      "extension": null,
+      "workingHours": {},
+      "emailSignature": "",
+      "isDefaultLocation": false,
+      "isPinned": false,
+      "createdAt": "2026-12-24T20:35:42.407Z",
+      "updatedAt": "2026-12-24T20:35:42.407Z"
+    },
+    {
+      "id": "lcm_8f2f7831b5f5bc20",
+      "locationId": "loc_9689498bf616801c",
+      "userId": "usr-s12-b",
+      "role": "ACCOUNT_ADMIN",
+      "permissions": {
+        "launchpad": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "dashboard": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "conversations": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "calendars": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "contacts": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "opportunities": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "payments": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "ai_studio": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "ai_agents": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "marketing": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "automation": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "sites": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "memberships": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "media_storage": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "reputation": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "reporting": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "app_marketplace": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "settings": {
+          "read": true,
+          "write": true,
+          "delete": true
+        }
+      },
+      "onlyAssignedData": false,
+      "extension": null,
+      "workingHours": {},
+      "emailSignature": "",
+      "isDefaultLocation": false,
+      "isPinned": false,
+      "createdAt": "2026-12-24T20:35:42.408Z",
+      "updatedAt": "2026-12-24T20:35:42.408Z"
+    }
+  ],
+  "wallets": [
+    {
+      "id": "wal_default_01",
+      "agencyId": "agn_default_01",
+      "locationId": "diAa14bSgnmqrh5gxEml",
+      "balanceCents": 200,
+      "currency": "USD",
+      "autoRechargeEnabled": false,
+      "autoRechargeThresholdCents": 1000,
+      "autoRechargeAmountCents": 2500,
+      "aiSpendingLimitCents": 15000,
+      "aiSpentMonthCents": 0,
+      "aiPlan": "pay_per_use",
+      "createdAt": "2026-12-24T20:35:42.388Z",
+      "updatedAt": "2026-12-24T20:35:42.388Z"
+    },
+    {
+      "id": "wal_7fdf09d7743e58c2",
+      "agencyId": "agn_51e90790e67f504b",
+      "locationId": null,
+      "balanceCents": 0,
+      "currency": "USD",
+      "autoRechargeEnabled": false,
+      "autoRechargeThresholdCents": 1000,
+      "autoRechargeAmountCents": 2500,
+      "aiSpendingLimitCents": 15000,
+      "aiSpentMonthCents": 0,
+      "aiPlan": "pay_per_use",
+      "createdAt": "2026-12-24T20:35:42.405Z",
+      "updatedAt": "2026-12-24T20:35:42.405Z"
+    },
+    {
+      "id": "wal_b4e70b0d3955f88f",
+      "agencyId": "agn_51e90790e67f504b",
+      "locationId": "loc_f050ecf17fb60d01",
+      "balanceCents": 200,
+      "currency": "USD",
+      "autoRechargeEnabled": false,
+      "autoRechargeThresholdCents": 1000,
+      "autoRechargeAmountCents": 2500,
+      "aiSpendingLimitCents": 15000,
+      "aiSpentMonthCents": 0,
+      "aiPlan": "pay_per_use",
+      "createdAt": "2026-12-24T20:35:42.407Z",
+      "updatedAt": "2026-12-24T20:35:42.407Z"
+    },
+    {
+      "id": "wal_bcabbf096e265d15",
+      "agencyId": "agn_84a80f334cc5aea1",
+      "locationId": null,
+      "balanceCents": 0,
+      "currency": "USD",
+      "autoRechargeEnabled": false,
+      "autoRechargeThresholdCents": 1000,
+      "autoRechargeAmountCents": 2500,
+      "aiSpendingLimitCents": 15000,
+      "aiSpentMonthCents": 0,
+      "aiPlan": "pay_per_use",
+      "createdAt": "2026-12-24T20:35:42.407Z",
+      "updatedAt": "2026-12-24T20:35:42.407Z"
+    },
+    {
+      "id": "wal_9861472e96164205",
+      "agencyId": "agn_84a80f334cc5aea1",
+      "locationId": "loc_9689498bf616801c",
+      "balanceCents": 200,
+      "currency": "USD",
+      "autoRechargeEnabled": false,
+      "autoRechargeThresholdCents": 1000,
+      "autoRechargeAmountCents": 2500,
+      "aiSpendingLimitCents": 15000,
+      "aiSpentMonthCents": 0,
+      "aiPlan": "pay_per_use",
+      "createdAt": "2026-12-24T20:35:42.408Z",
+      "updatedAt": "2026-12-24T20:35:42.408Z"
+    }
+  ],
+  "walletTransactions": [
+    {
+      "id": "wtx_aec79ffae9752bb3",
+      "walletId": "wal_9861472e96164205",
+      "agencyId": "agn_84a80f334cc5aea1",
+      "locationId": "loc_9689498bf616801c",
+      "type": "welcome_credit",
+      "amountCents": 200,
+      "markupCents": 0,
+      "description": "Welcome credit on sub-account creation",
+      "metadata": {
+        "source": "location_create"
+      },
+      "createdAt": "2026-12-24T20:35:42.408Z"
+    },
+    {
+      "id": "wtx_86ad523ad7c58948",
+      "walletId": "wal_b4e70b0d3955f88f",
+      "agencyId": "agn_51e90790e67f504b",
+      "locationId": "loc_f050ecf17fb60d01",
+      "type": "welcome_credit",
+      "amountCents": 200,
+      "markupCents": 0,
+      "description": "Welcome credit on sub-account creation",
+      "metadata": {
+        "source": "location_create"
+      },
+      "createdAt": "2026-12-24T20:35:42.407Z"
+    },
+    {
+      "id": "wtx_default_01",
+      "walletId": "wal_default_01",
+      "agencyId": "agn_default_01",
+      "locationId": "diAa14bSgnmqrh5gxEml",
+      "type": "welcome_credit",
+      "amountCents": 200,
+      "markupCents": 0,
+      "description": "Initial welcome credit",
+      "metadata": {
+        "source": "onboarding_seed"
+      },
+      "createdAt": "2026-12-24T20:35:42.388Z"
+    }
+  ],
+  "onboardingStates": [
+    {
+      "locationId": "diAa14bSgnmqrh5gxEml",
+      "answers": {},
+      "provisionedAssets": {},
+      "quickWins": {
+        "contactDone": false,
+        "calendarDone": false,
+        "pipelineDone": false,
+        "walletStepsCompleted": [
+          "welcome_credit"
+        ]
+      },
+      "completedAt": null,
+      "updatedAt": "2026-12-24T20:35:42.388Z"
+    },
+    {
+      "locationId": "loc_f050ecf17fb60d01",
+      "answers": {},
+      "provisionedAssets": {},
+      "quickWins": {
+        "contactDone": false,
+        "calendarDone": false,
+        "pipelineDone": false,
+        "walletStepsCompleted": [
+          "welcome_credit"
+        ]
+      },
+      "completedAt": null,
+      "updatedAt": "2026-12-24T20:35:42.407Z"
+    },
+    {
+      "locationId": "loc_9689498bf616801c",
+      "answers": {},
+      "provisionedAssets": {},
+      "quickWins": {
+        "contactDone": false,
+        "calendarDone": false,
+        "pipelineDone": false,
+        "walletStepsCompleted": [
+          "welcome_credit"
+        ]
+      },
+      "completedAt": null,
+      "updatedAt": "2026-12-24T20:35:42.408Z"
+    }
+  ],
+  "snapshots": [],
+  "snapshotDeployments": [],
+  "turboWebhookEvents": []
+}
