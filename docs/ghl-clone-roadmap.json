@@ -29,9 +29,9 @@
       "id": "S02-GLOBAL-SHELL",
       "order": 2,
       "title": "Shell Visual 100% GoHighLevel v2 (Sidebar Escura Colapsavel, Location Switcher, Ctrl+K, Quick Actions Raio Verde 6 Cards, Header Wallet/Dialer/AskAI/Changelog/Notificacoes/Perfil e Top Sub-Nav)",
-      "status": "pending",
-      "commit": null,
-      "completedAt": null
+      "status": "completed",
+      "commit": "c9ed3fc",
+      "completedAt": "2026-12-24T07:36:16Z"
     },
     {
       "id": "S03-ONBOARDING-AI",
