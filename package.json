@@ -1,31 +1,37 @@
 {
-  "name": "@kore-base/api",
-  "version": "2.2.0",
+  "name": "kore-base",
+  "description": "Kore Base Monorepo: enterprise full-stack foundation separating Public Web (SEO/GEO), Admin Console (RBAC SPA), Core API + Workers, and Shared TypeScript contracts.",
   "private": true,
+  "version": "2.2.0",
   "type": "module",
-  "scripts": {
-    "dev": "tsx src/server.ts",
-    "build": "node scripts/build-server.mjs",
-    "start": "node build/server.js",
-    "lint": "tsc --noEmit",
-    "test": "tsx --test src/security/crypto-shield.test.ts src/crm/s01-multi-tenant.test.ts src/crm/s02-global-shell.test.ts src/crm/s03-onboarding-ai.test.ts src/crm/s04-dashboard-contacts.test.ts"
+  "engines": {
+    "node": ">=20.11"
   },
-  "dependencies": {
-    "@google/genai": "^2.4.0",
-    "@kore-base/shared": "*",
-    "bullmq": "^6.7.13",
-    "compression": "^1.8.0",
-    "dotenv": "^17.2.3",
-    "express": "^4.21.2",
-    "ioredis": "^6.1.1",
-    "pg": "^8.23.1",
-    "qrcode": "^1.5.4"
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev-all.mjs",
+    "dev:api": "npm run dev -w @kore-base/api",
+    "dev:admin": "npm run dev -w @kore-base/admin",
+    "dev:web": "npm run dev -w @kore-base/web",
+    "build": "npm run build -w @kore-base/admin && npm run build -w @kore-base/api && npm run build -w @kore-base/web",
+    "build:api": "npm run build -w @kore-base/api",
+    "build:admin": "npm run build -w @kore-base/admin",
+    "build:web": "npm run build -w @kore-base/web",
+    "start": "npm run start -w @kore-base/api",
+    "start:api": "npm run start -w @kore-base/api",
+    "start:web": "npm run start -w @kore-base/web",
+    "lint": "npm run lint -w @kore-base/shared && npm run lint -w @kore-base/api && npm run lint -w @kore-base/admin && npm run lint -w @kore-base/web",
+    "test": "npm run test -w @kore-base/api",
+    "clean": "node -e \"for (const d of ['apps/api/build','apps/admin/dist','apps/web/dist','apps/web/build']) require('node:fs').rmSync(d,{recursive:true,force:true})\"",
+    "audit:prod": "npm audit --omit=dev --audit-level=high"
   },
   "devDependencies": {
-    "@types/compression": "^1.7.5",
-    "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
-    "@types/pg": "^8.23.1",
-    "@types/qrcode": "^1.5.6"
+    "esbuild": "^0.25.0",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2"
   }
 }

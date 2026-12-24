@@ -1,0 +1,1792 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  APPOINTMENT_STATUSES,
+  AppointmentStatus,
+  CALENDAR_SETTINGS_TABS,
+  CALENDAR_TYPES,
+  CalendarSettingsTabKey,
+  CalendarSyncMode,
+  CalendarType,
+  CrmAppointment,
+  CrmCalendar,
+  CrmCalendarConnection,
+  CrmCalendarGroup,
+  CrmRentalItem,
+  CrmServiceItem,
+  Locale,
+  getCrmS05Translations,
+} from '@kore-base/shared';
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Code2,
+  Download,
+  ExternalLink,
+  Filter,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { apiFetch } from '../../api';
+import { PublicBookingWidgetModal } from './PublicBookingWidgetModal';
+
+interface CalendarsModuleViewProps {
+  token: string;
+  locationId: string;
+  locale: Locale;
+  activeSubPath: string;
+  onNavigateSubPath: (subPath: string) => void;
+  forceTab?: 'view' | 'appointments' | 'settings';
+}
+
+type MainTab = 'view' | 'appointments' | 'settings';
+type GridMode = 'day' | 'week' | 'month';
+type ConfigTab =
+  | 'meetingDetails'
+  | 'availability'
+  | 'formsPayment'
+  | 'notifications'
+  | 'customizations';
+
+export function CalendarsModuleView({
+  token,
+  locationId,
+  locale,
+  activeSubPath,
+  onNavigateSubPath,
+  forceTab,
+}: CalendarsModuleViewProps) {
+  const t = getCrmS05Translations(locale);
+
+  const activeTab: MainTab = useMemo(() => {
+    if (forceTab) return forceTab;
+    if (activeSubPath.startsWith('/calendars/appointments')) return 'appointments';
+    if (activeSubPath.startsWith('/settings/calendars')) return 'settings';
+    return 'view';
+  }, [activeSubPath, forceTab]);
+
+  const [gridMode, setGridMode] = useState<GridMode>('week');
+  const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
+  const [filterOpen, setFilterOpen] = useState(true);
+  const [newMenuOpen, setNewMenuOpen] = useState(false);
+
+  const [calendars, setCalendars] = useState<CrmCalendar[]>([]);
+  const [groups, setGroups] = useState<CrmCalendarGroup[]>([]);
+  const [appointments, setAppointments] = useState<CrmAppointment[]>([]);
+  const [services, setServices] = useState<CrmServiceItem[]>([]);
+  const [rentals, setRentals] = useState<CrmRentalItem[]>([]);
+  const [connections, setConnections] = useState<CrmCalendarConnection[]>([]);
+
+  const [listFilter, setListFilter] = useState<'upcoming' | 'cancelled' | 'all'>('all');
+  const [settingsTab, setSettingsTab] = useState<CalendarSettingsTabKey>('meetings');
+
+  const [selectedCalendarIds, setSelectedCalendarIds] = useState<string[]>([]);
+  const [selectedAppt, setSelectedAppt] = useState<CrmAppointment | null>(null);
+
+  const [bookModalKind, setBookModalKind] = useState<'appointment' | 'blocked_time' | null>(null);
+  const [bookForm, setBookForm] = useState({
+    calendarId: '',
+    title: '',
+    contactName: '',
+    contactEmail: '',
+    date: new Date().toISOString().slice(0, 10),
+    time: '14:00',
+    durationMinutes: '30',
+    notes: '',
+  });
+
+  const [editingCalendar, setEditingCalendar] = useState<CrmCalendar | null>(null);
+  const [configTab, setConfigTab] = useState<ConfigTab>('meetingDetails');
+  const [createCalOpen, setCreateCalOpen] = useState(false);
+  const [newCalType, setNewCalType] = useState<CalendarType>('personal_booking');
+  const [newCalName, setNewCalName] = useState('');
+
+  const [serviceModalOpen, setServiceModalOpen] = useState(false);
+  const [newService, setNewService] = useState({
+    name: '',
+    category: 'Consulting',
+    durationMinutes: '60',
+    priceDollars: '150',
+    staffName: 'Specialist',
+    resourceRoom: 'Room A',
+  });
+
+  const [rentalModalOpen, setRentalModalOpen] = useState(false);
+  const [newRental, setNewRental] = useState({
+    name: '',
+    unitLabel: 'unit',
+    quantityAvailable: '3',
+    pricePerDayDollars: '120',
+    depositDollars: '50',
+  });
+
+  const [previewSlug, setPreviewSlug] = useState<string | null>(null);
+  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+
+  const headers = useMemo(
+    () => ({
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    }),
+    [token]
+  );
+
+  const loadAll = useCallback(async () => {
+    const authHeaders = { Authorization: `Bearer ${token}` };
+    const [calRes, grpRes, apptRes, svcRes, rntRes, connRes] = await Promise.all([
+      apiFetch(`/api/v1/locations/${encodeURIComponent(locationId)}/calendars`, {
+        headers: authHeaders,
+      }),
+      apiFetch(`/api/v1/locations/${encodeURIComponent(locationId)}/calendar-groups`, {
+        headers: authHeaders,
+      }),
+      apiFetch(
+        `/api/v1/locations/${encodeURIComponent(locationId)}/appointments?filter=${encodeURIComponent(listFilter)}`,
+        { headers: authHeaders }
+      ),
+      apiFetch(`/api/v1/locations/${encodeURIComponent(locationId)}/calendar-services`, {
+        headers: authHeaders,
+      }),
+      apiFetch(`/api/v1/locations/${encodeURIComponent(locationId)}/calendar-rentals`, {
+        headers: authHeaders,
+      }),
+      apiFetch(`/api/v1/locations/${encodeURIComponent(locationId)}/calendar-connections`, {
+        headers: authHeaders,
+      }),
+    ]);
+    if (calRes.ok) {
+      const data = (await calRes.json()) as { calendars: CrmCalendar[] };
+      setCalendars(data.calendars ?? []);
+    }
+    if (grpRes.ok) {
+      const data = (await grpRes.json()) as { groups: CrmCalendarGroup[] };
+      setGroups(data.groups ?? []);
+    }
+    if (apptRes.ok) {
+      const data = (await apptRes.json()) as { appointments: CrmAppointment[] };
+      setAppointments(data.appointments ?? []);
+    }
+    if (svcRes.ok) {
+      const data = (await svcRes.json()) as { services: CrmServiceItem[] };
+      setServices(data.services ?? []);
+    }
+    if (rntRes.ok) {
+      const data = (await rntRes.json()) as { rentals: CrmRentalItem[] };
+      setRentals(data.rentals ?? []);
+    }
+    if (connRes.ok) {
+      const data = (await connRes.json()) as { connections: CrmCalendarConnection[] };
+      setConnections(data.connections ?? []);
+    }
+  }, [locationId, token, listFilter]);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const filteredAppointments = useMemo(() => {
+    if (selectedCalendarIds.length === 0) return appointments;
+    return appointments.filter((a) => selectedCalendarIds.includes(a.calendarId));
+  }, [appointments, selectedCalendarIds]);
+
+  const visibleDays = useMemo(() => {
+    const start = new Date(anchorDate);
+    if (gridMode === 'day') {
+      return [start];
+    }
+    if (gridMode === 'week') {
+      const dayOfWeek = start.getDay();
+      start.setDate(start.getDate() - dayOfWeek);
+      return Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(start);
+        d.setDate(start.getDate() + i);
+        return d;
+      });
+    }
+    const first = new Date(start.getFullYear(), start.getMonth(), 1);
+    const offset = first.getDay();
+    first.setDate(1 - offset);
+    return Array.from({ length: 35 }, (_, i) => {
+      const d = new Date(first);
+      d.setDate(first.getDate() + i);
+      return d;
+    });
+  }, [anchorDate, gridMode]);
+
+  const stepAnchor = (dir: -1 | 1) => {
+    const next = new Date(anchorDate);
+    if (gridMode === 'day') next.setDate(next.getDate() + dir);
+    else if (gridMode === 'week') next.setDate(next.getDate() + dir * 7);
+    else next.setMonth(next.getMonth() + dir);
+    setAnchorDate(next);
+  };
+
+  const handleExportCsv = async () => {
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/appointments-export`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    if (!res.ok) return;
+    const text = await res.text();
+    const blob = new Blob([text], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'appointments.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCreateAppointment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bookModalKind) return;
+    const startMs = Date.parse(`${bookForm.date}T${bookForm.time}:00.000Z`);
+    const endIso = new Date(startMs + (Number(bookForm.durationMinutes) || 30) * 60_000).toISOString();
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/appointments`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          calendarId: bookForm.calendarId || calendars[0]?.id || '',
+          title:
+            bookForm.title.trim() ||
+            (bookModalKind === 'blocked_time' ? 'Blocked Off Time' : 'Appointment'),
+          kind: bookModalKind,
+          contactName: bookForm.contactName.trim(),
+          contactEmail: bookForm.contactEmail.trim(),
+          startTime: `${bookForm.date}T${bookForm.time}:00.000Z`,
+          endTime: endIso,
+          notes: bookForm.notes.trim(),
+          status: 'confirmed',
+        }),
+      }
+    );
+    if (res.ok) {
+      setBookModalKind(null);
+      void loadAll();
+    }
+  };
+
+  const handleUpdateApptStatus = async (apptId: string, status: AppointmentStatus) => {
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/appointments/${encodeURIComponent(apptId)}`,
+      {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ status }),
+      }
+    );
+    if (res.ok) {
+      setSelectedAppt((prev) => (prev && prev.id === apptId ? { ...prev, status } : prev));
+      void loadAll();
+    }
+  };
+
+  const handleDeleteAppt = async (apptId: string) => {
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/appointments/${encodeURIComponent(apptId)}`,
+      { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
+    );
+    if (res.ok) {
+      setSelectedAppt(null);
+      void loadAll();
+    }
+  };
+
+  const handleCreateCalendar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCalName.trim()) return;
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/calendars`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          type: newCalType,
+          name: newCalName.trim(),
+        }),
+      }
+    );
+    if (res.ok) {
+      const data = (await res.json()) as { calendar: CrmCalendar };
+      setCreateCalOpen(false);
+      setNewCalName('');
+      await loadAll();
+      setEditingCalendar(data.calendar);
+      setConfigTab('meetingDetails');
+    }
+  };
+
+  const handleSaveCalendarConfig = async () => {
+    if (!editingCalendar) return;
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/calendars/${encodeURIComponent(editingCalendar.id)}`,
+      {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify(editingCalendar),
+      }
+    );
+    if (res.ok) {
+      setEditingCalendar(null);
+      void loadAll();
+    }
+  };
+
+  const handleCopyEmbed = (slug: string) => {
+    const snippet = `<iframe src="${window.location.origin}/widget/booking/${slug}" style="width:100%;border:none;min-height:640px;"></iframe>`;
+    void navigator.clipboard?.writeText(snippet);
+    setCopiedSlug(slug);
+    setTimeout(() => setCopiedSlug(null), 2000);
+  };
+
+  const handleCreateService = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-services`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          name: newService.name.trim(),
+          category: newService.category.trim(),
+          durationMinutes: Number(newService.durationMinutes) || 60,
+          priceCents: Math.round((Number(newService.priceDollars) || 0) * 100),
+          staffName: newService.staffName.trim(),
+          resourceRoom: newService.resourceRoom.trim(),
+        }),
+      }
+    );
+    if (res.ok) {
+      setServiceModalOpen(false);
+      setNewService({
+        name: '',
+        category: 'Consulting',
+        durationMinutes: '60',
+        priceDollars: '150',
+        staffName: 'Specialist',
+        resourceRoom: 'Room A',
+      });
+      void loadAll();
+    }
+  };
+
+  const handleCreateRental = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-rentals`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          name: newRental.name.trim(),
+          unitLabel: newRental.unitLabel.trim(),
+          quantityAvailable: Number(newRental.quantityAvailable) || 1,
+          pricePerDayCents: Math.round((Number(newRental.pricePerDayDollars) || 0) * 100),
+          depositCents: Math.round((Number(newRental.depositDollars) || 0) * 100),
+        }),
+      }
+    );
+    if (res.ok) {
+      setRentalModalOpen(false);
+      setNewRental({
+        name: '',
+        unitLabel: 'unit',
+        quantityAvailable: '3',
+        pricePerDayDollars: '120',
+        depositDollars: '50',
+      });
+      void loadAll();
+    }
+  };
+
+  const handleConnectionChange = async (
+    conn: CrmCalendarConnection,
+    updates: { connected?: boolean; syncMode?: CalendarSyncMode }
+  ) => {
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-connections`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          provider: conn.provider,
+          connected: updates.connected ?? conn.connected,
+          syncMode: updates.syncMode ?? conn.syncMode,
+          accountEmail: conn.accountEmail || 'team@crm.local',
+        }),
+      }
+    );
+    if (res.ok) void loadAll();
+  };
+
+  const statusBadgeClass = (st: AppointmentStatus) => {
+    if (st === 'showed') return 'bg-emerald-100 text-emerald-700';
+    if (st === 'cancelled' || st === 'invalid') return 'bg-rose-100 text-rose-700';
+    if (st === 'no_show') return 'bg-amber-100 text-amber-700';
+    return 'bg-blue-100 text-blue-700';
+  };
+
+  const uniqueOwners = useMemo(
+    () => Array.from(new Set(appointments.map((a) => a.assignedTo).filter(Boolean))),
+    [appointments]
+  );
+
+  return (
+    <div className="space-y-4">
+      {/* Top 3 exact sub-nav tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-1">
+          {(
+            [
+              { key: 'view', label: t.calendars.tabs.view, path: '/calendars/view' },
+              {
+                key: 'appointments',
+                label: t.calendars.tabs.appointments,
+                path: '/calendars/appointments',
+              },
+              { key: 'settings', label: t.calendars.tabs.settings, path: '/settings/calendars' },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => onNavigateSubPath(tab.path)}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                activeTab === tab.key
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2 relative">
+          <button
+            type="button"
+            onClick={() => setNewMenuOpen((p) => !p)}
+            className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+          >
+            {t.calendars.newBtn}
+          </button>
+          {newMenuOpen && (
+            <div className="absolute right-0 top-9 z-30 w-52 bg-white border border-slate-200 rounded-lg shadow-lg p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setNewMenuOpen(false);
+                  setBookModalKind('appointment');
+                  setBookForm((p) => ({ ...p, calendarId: p.calendarId || calendars[0]?.id || '' }));
+                }}
+                className="w-full text-left px-3 py-2 rounded text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                {t.calendars.bookAppointment}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewMenuOpen(false);
+                  setBookModalKind('blocked_time');
+                  setBookForm((p) => ({ ...p, calendarId: p.calendarId || calendars[0]?.id || '' }));
+                }}
+                className="w-full text-left px-3 py-2 rounded text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                {t.calendars.addBlockedTime}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* TAB 1: CALENDAR VIEW */}
+      {activeTab === 'view' && (
+        <div className="flex flex-col lg:flex-row gap-4">
+          <div className="flex-1 min-w-0 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl p-3">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAnchorDate(new Date())}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50 cursor-pointer"
+                >
+                  {t.calendars.today}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => stepAnchor(-1)}
+                  className="p-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => stepAnchor(1)}
+                  className="p-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 cursor-pointer"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+                <span className="text-xs font-semibold text-slate-900 ml-1">
+                  {anchorDate.toLocaleDateString(locale, { month: 'long', year: 'numeric' })}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden">
+                  {(['day', 'week', 'month'] as GridMode[]).map((gm) => (
+                    <button
+                      key={gm}
+                      type="button"
+                      onClick={() => setGridMode(gm)}
+                      className={`px-2.5 py-1.5 text-xs font-medium cursor-pointer border-l first:border-l-0 border-slate-300 ${
+                        gridMode === gm
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {t.calendars[gm]}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFilterOpen((p) => !p)}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Filter className="w-3.5 h-3.5" />
+                  {t.calendars.filters}
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              <div
+                className={`grid ${
+                  gridMode === 'day'
+                    ? 'grid-cols-1'
+                    : gridMode === 'week'
+                      ? 'grid-cols-7'
+                      : 'grid-cols-7'
+                } divide-x divide-y divide-slate-200`}
+              >
+                {visibleDays.map((day) => {
+                  const key = day.toISOString().slice(0, 10);
+                  const isToday = key === new Date().toISOString().slice(0, 10);
+                  const dayEvents = filteredAppointments.filter((a) =>
+                    a.startTime.startsWith(key)
+                  );
+                  return (
+                    <div
+                      key={key}
+                      className={`p-2 ${gridMode === 'month' ? 'min-h-[96px]' : 'min-h-[260px]'}`}
+                    >
+                      <div className="flex items-center justify-between mb-2">
+                        <span
+                          className={`text-[11px] font-semibold px-1.5 py-0.5 rounded ${
+                            isToday ? 'bg-blue-600 text-white' : 'text-slate-600'
+                          }`}
+                        >
+                          {gridMode === 'month'
+                            ? day.getDate()
+                            : day.toLocaleDateString(locale, {
+                                weekday: 'short',
+                                day: 'numeric',
+                              })}
+                        </span>
+                        {dayEvents.length > 0 && (
+                          <span className="text-[10px] text-slate-400">{dayEvents.length}</span>
+                        )}
+                      </div>
+                      <div className="space-y-1">
+                        {dayEvents.map((ev) => (
+                          <button
+                            key={ev.id}
+                            type="button"
+                            onClick={() => setSelectedAppt(ev)}
+                            className="w-full text-left px-2 py-1 rounded text-[11px] text-white font-medium truncate cursor-pointer hover:opacity-90"
+                            style={{
+                              backgroundColor:
+                                ev.kind === 'blocked_time' ? '#64748b' : ev.color || '#2563eb',
+                            }}
+                          >
+                            {ev.startTime.slice(11, 16)} {ev.title}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Collapsible Right Filter Panel */}
+          {filterOpen && (
+            <aside className="w-full lg:w-64 shrink-0 bg-white border border-slate-200 rounded-xl p-4 space-y-4 self-start text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-slate-900">{t.calendars.filters}</span>
+                {selectedCalendarIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCalendarIds([])}
+                    className="text-[11px] text-blue-600 hover:underline cursor-pointer"
+                  >
+                    {t.common.all}
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold text-slate-500 uppercase">
+                  {t.calendars.filterGroups.calendars}
+                </div>
+                {calendars.map((c) => {
+                  const active = selectedCalendarIds.includes(c.id);
+                  return (
+                    <label
+                      key={c.id}
+                      className="flex items-center gap-2 text-slate-700 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={active}
+                        onChange={() =>
+                          setSelectedCalendarIds((prev) =>
+                            prev.includes(c.id)
+                              ? prev.filter((id) => id !== c.id)
+                              : [...prev, c.id]
+                          )
+                        }
+                      />
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: c.color }}
+                      />
+                      <span className="truncate">{c.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-1">
+                <div className="text-[11px] font-semibold text-slate-500 uppercase">
+                  {t.calendars.filterGroups.users}
+                </div>
+                {uniqueOwners.length === 0 ? (
+                  <div className="text-slate-400 text-[11px]">-</div>
+                ) : (
+                  uniqueOwners.map((owner) => (
+                    <div key={owner} className="text-slate-600 truncate">
+                      {owner}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <div className="text-[11px] font-semibold text-slate-500 uppercase">
+                  {t.calendars.filterGroups.groups}
+                </div>
+                {groups.map((g) => (
+                  <div key={g.id} className="text-slate-600 truncate">
+                    {g.name}
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-1">
+                <div className="text-[11px] font-semibold text-slate-500 uppercase">
+                  {t.calendars.filterGroups.services}
+                </div>
+                <div className="text-slate-600">{services.length} configured</div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="text-[11px] font-semibold text-slate-500 uppercase">
+                  {t.calendars.filterGroups.rentals}
+                </div>
+                <div className="text-slate-600">{rentals.length} configured</div>
+              </div>
+            </aside>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: APPOINTMENT LIST VIEW */}
+      {activeTab === 'appointments' && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-1">
+              {(['upcoming', 'cancelled', 'all'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setListFilter(f)}
+                  className={`px-3 py-1 rounded text-xs font-medium cursor-pointer ${
+                    listFilter === f
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {t.calendars.listTabs[f]}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleExportCsv()}
+              className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              {t.common.exportCsv}
+            </button>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th className="px-4 py-2.5">{t.calendars.tableCols.title}</th>
+                  <th className="px-4 py-2.5">{t.calendars.tableCols.contact}</th>
+                  <th className="px-4 py-2.5">{t.calendars.tableCols.status}</th>
+                  <th className="px-4 py-2.5">{t.calendars.tableCols.requestedTime}</th>
+                  <th className="px-4 py-2.5">{t.calendars.tableCols.calendar}</th>
+                  <th className="px-4 py-2.5">{t.calendars.tableCols.owner}</th>
+                  <th className="px-4 py-2.5 text-right">{t.calendars.tableCols.actions}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {appointments.map((appt) => (
+                  <tr key={appt.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-2.5 font-semibold text-slate-900">{appt.title}</td>
+                    <td className="px-4 py-2.5 text-slate-700">
+                      <div>{appt.contactName || '-'}</div>
+                      <div className="text-[10px] text-slate-400">{appt.contactEmail}</div>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${statusBadgeClass(appt.status)}`}
+                      >
+                        {t.calendars.statuses[appt.status]}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-600">
+                      {new Date(appt.startTime).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-600">{appt.calendarName}</td>
+                    <td className="px-4 py-2.5 text-slate-600">{appt.assignedTo}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedAppt(appt)}
+                        className="px-2 py-1 rounded border border-slate-300 hover:bg-slate-100 text-[11px] cursor-pointer"
+                      >
+                        {t.common.edit}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: CALENDAR SETTINGS (Meetings | Services [New] | Rentals [New] | Connections) */}
+      {activeTab === 'settings' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-1 border-b border-slate-200">
+            {CALENDAR_SETTINGS_TABS.map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setSettingsTab(st)}
+                className={`px-4 py-2 text-xs font-medium border-b-2 cursor-pointer ${
+                  settingsTab === st
+                    ? 'border-blue-600 text-blue-700'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {t.calendars.settingsTabs[st]}
+              </button>
+            ))}
+          </div>
+
+          {settingsTab === 'meetings' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-slate-500">{calendars.length} calendars</span>
+                <button
+                  type="button"
+                  onClick={() => setCreateCalOpen(true)}
+                  className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                >
+                  {t.calendars.createCalendar}
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {calendars.map((cal) => (
+                  <div
+                    key={cal.id}
+                    className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: cal.color }}
+                          />
+                          <h4 className="text-xs font-semibold text-slate-900 truncate">
+                            {cal.name}
+                          </h4>
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          {t.calendars.calendarTypes[cal.type]}
+                        </p>
+                      </div>
+                      <span className="px-2 py-0.5 rounded bg-slate-100 text-[10px] font-medium text-slate-600">
+                        {cal.meetingDetails.durationMinutes} min
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-400 font-mono truncate">
+                      /widget/booking/{cal.slug}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingCalendar(cal);
+                          setConfigTab('meetingDetails');
+                        }}
+                        className="px-2.5 py-1 rounded border border-slate-300 hover:bg-slate-50 text-[11px] font-medium cursor-pointer"
+                      >
+                        {t.common.edit}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewSlug(cal.slug)}
+                        className="px-2.5 py-1 rounded bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        {t.calendars.previewWidget}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyEmbed(cal.slug)}
+                        className="px-2.5 py-1 rounded border border-slate-300 hover:bg-slate-50 text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+                      >
+                        <Code2 className="w-3 h-3" />
+                        {copiedSlug === cal.slug ? t.calendars.embedCopied : t.calendars.copyEmbed}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {settingsTab === 'services' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-semibold text-slate-900">
+                  {t.calendars.servicesTitle}
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => setServiceModalOpen(true)}
+                  className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer"
+                >
+                  {t.calendars.addService}
+                </button>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                    <tr>
+                      <th className="px-4 py-2.5">Service</th>
+                      <th className="px-4 py-2.5">Category</th>
+                      <th className="px-4 py-2.5">Duration</th>
+                      <th className="px-4 py-2.5">Price</th>
+                      <th className="px-4 py-2.5">Staff / Room</th>
+                      <th className="px-4 py-2.5 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {services.map((svc) => (
+                      <tr key={svc.id}>
+                        <td className="px-4 py-2.5 font-semibold text-slate-900">{svc.name}</td>
+                        <td className="px-4 py-2.5 text-slate-600">{svc.category}</td>
+                        <td className="px-4 py-2.5 text-slate-600">{svc.durationMinutes} min</td>
+                        <td className="px-4 py-2.5 font-semibold text-slate-800">
+                          {(svc.priceCents / 100).toFixed(2)} {svc.currency}
+                        </td>
+                        <td className="px-4 py-2.5 text-slate-600">
+                          {svc.staffName} · {svc.resourceRoom}
+                        </td>
+                        <td className="px-4 py-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await apiFetch(
+                                `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-services/${encodeURIComponent(svc.id)}`,
+                                { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
+                              );
+                              void loadAll();
+                            }}
+                            className="p-1 rounded text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {settingsTab === 'rentals' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-semibold text-slate-900">
+                  {t.calendars.rentalsTitle}
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => setRentalModalOpen(true)}
+                  className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer"
+                >
+                  {t.calendars.addRental}
+                </button>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                    <tr>
+                      <th className="px-4 py-2.5">Resource</th>
+                      <th className="px-4 py-2.5">Stock</th>
+                      <th className="px-4 py-2.5">Price / Day</th>
+                      <th className="px-4 py-2.5">Deposit</th>
+                      <th className="px-4 py-2.5 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {rentals.map((rnt) => (
+                      <tr key={rnt.id}>
+                        <td className="px-4 py-2.5 font-semibold text-slate-900">{rnt.name}</td>
+                        <td className="px-4 py-2.5 text-slate-600">
+                          {rnt.quantityAvailable} {rnt.unitLabel}
+                        </td>
+                        <td className="px-4 py-2.5 font-semibold text-slate-800">
+                          {(rnt.pricePerDayCents / 100).toFixed(2)} {rnt.currency}
+                        </td>
+                        <td className="px-4 py-2.5 text-slate-600">
+                          {(rnt.depositCents / 100).toFixed(2)} {rnt.currency}
+                        </td>
+                        <td className="px-4 py-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await apiFetch(
+                                `/api/v1/locations/${encodeURIComponent(locationId)}/calendar-rentals/${encodeURIComponent(rnt.id)}`,
+                                { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
+                              );
+                              void loadAll();
+                            }}
+                            className="p-1 rounded text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {settingsTab === 'connections' && (
+            <div className="space-y-3">
+              <h4 className="text-sm font-semibold text-slate-900">
+                {t.calendars.connectionsTitle}
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {connections.map((conn) => (
+                  <div
+                    key={conn.id}
+                    className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-900">
+                        {t.calendars.providers[conn.provider]}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                          conn.connected
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-slate-100 text-slate-500'
+                        }`}
+                      >
+                        {conn.connected ? 'Connected' : 'Disconnected'}
+                      </span>
+                    </div>
+                    <div className="space-y-1.5 text-xs">
+                      <select
+                        value={conn.syncMode}
+                        onChange={(e) =>
+                          void handleConnectionChange(conn, {
+                            syncMode: e.target.value as CalendarSyncMode,
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                      >
+                        {(['two_way', 'one_way', 'smart_sync'] as CalendarSyncMode[]).map((sm) => (
+                          <option key={sm} value={sm}>
+                            {t.calendars.syncModes[sm]}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleConnectionChange(conn, { connected: !conn.connected })
+                        }
+                        className={`w-full py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                          conn.connected
+                            ? 'border border-slate-300 text-slate-700 hover:bg-slate-50'
+                            : 'bg-blue-600 text-white hover:bg-blue-700'
+                        }`}
+                      >
+                        {conn.connected ? t.calendars.disconnect : t.calendars.connect}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* APPOINTMENT DETAIL DRAWER */}
+      {selectedAppt && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40">
+          <div className="bg-white w-full max-w-md h-full shadow-2xl border-l border-slate-200 flex flex-col">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+              <div className="flex items-center gap-2 min-w-0">
+                <CalendarDays className="w-4 h-4 text-blue-600 shrink-0" />
+                <h3 className="text-sm font-semibold text-slate-900 truncate">
+                  {selectedAppt.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedAppt(null)}
+                className="p-1 rounded hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 flex-1 overflow-y-auto space-y-4 text-xs">
+              <div className="space-y-1">
+                <div className="text-slate-500">Status</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {APPOINTMENT_STATUSES.map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => void handleUpdateApptStatus(selectedAppt.id, st)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer border ${
+                        selectedAppt.status === st
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      {t.calendars.statuses[st]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+                <div>
+                  <strong>{t.calendars.tableCols.contact}:</strong>{' '}
+                  {selectedAppt.contactName || '-'} ({selectedAppt.contactEmail || '-'})
+                </div>
+                <div>
+                  <strong>{t.calendars.tableCols.calendar}:</strong> {selectedAppt.calendarName}
+                </div>
+                <div>
+                  <strong>{t.calendars.tableCols.requestedTime}:</strong>{' '}
+                  {new Date(selectedAppt.startTime).toUTCString()}
+                </div>
+                <div>
+                  <strong>{t.calendars.tableCols.owner}:</strong> {selectedAppt.assignedTo}
+                </div>
+                {selectedAppt.meetingUrl && (
+                  <div className="text-blue-600 break-all">{selectedAppt.meetingUrl}</div>
+                )}
+              </div>
+              {selectedAppt.notes && (
+                <div>
+                  <div className="text-slate-500 mb-1">Notes</div>
+                  <div className="p-3 rounded-lg border border-slate-200 text-slate-700">
+                    {selectedAppt.notes}
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-between">
+              <button
+                type="button"
+                onClick={() => void handleDeleteAppt(selectedAppt.id)}
+                className="px-3 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-medium cursor-pointer"
+              >
+                {t.common.delete}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedAppt(null)}
+                className="px-4 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold cursor-pointer"
+              >
+                {t.common.close}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* BOOK APPOINTMENT / BLOCKED TIME MODAL */}
+      {bookModalKind && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <form
+            onSubmit={(e) => void handleCreateAppointment(e)}
+            className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden"
+          >
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {bookModalKind === 'blocked_time'
+                  ? t.calendars.addBlockedTime
+                  : t.calendars.bookAppointment}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setBookModalKind(null)}
+                className="p-1 rounded hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3 text-xs">
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Calendar</label>
+                <select
+                  value={bookForm.calendarId}
+                  onChange={(e) => setBookForm({ ...bookForm, calendarId: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"
+                >
+                  {calendars.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Title</label>
+                <input
+                  type="text"
+                  value={bookForm.title}
+                  onChange={(e) => setBookForm({ ...bookForm, title: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                  required
+                />
+              </div>
+              {bookModalKind === 'appointment' && (
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Contact name"
+                    value={bookForm.contactName}
+                    onChange={(e) => setBookForm({ ...bookForm, contactName: e.target.value })}
+                    className="px-3 py-2 rounded-lg border border-slate-300"
+                  />
+                  <input
+                    type="email"
+                    placeholder="Contact email"
+                    value={bookForm.contactEmail}
+                    onChange={(e) => setBookForm({ ...bookForm, contactEmail: e.target.value })}
+                    className="px-3 py-2 rounded-lg border border-slate-300"
+                  />
+                </div>
+              )}
+              <div className="grid grid-cols-3 gap-2">
+                <input
+                  type="date"
+                  value={bookForm.date}
+                  onChange={(e) => setBookForm({ ...bookForm, date: e.target.value })}
+                  className="px-2 py-2 rounded-lg border border-slate-300"
+                  required
+                />
+                <input
+                  type="time"
+                  value={bookForm.time}
+                  onChange={(e) => setBookForm({ ...bookForm, time: e.target.value })}
+                  className="px-2 py-2 rounded-lg border border-slate-300"
+                  required
+                />
+                <input
+                  type="number"
+                  min={15}
+                  step={15}
+                  value={bookForm.durationMinutes}
+                  onChange={(e) => setBookForm({ ...bookForm, durationMinutes: e.target.value })}
+                  className="px-2 py-2 rounded-lg border border-slate-300"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 px-5 py-3 border-t border-slate-200 bg-slate-50">
+              <button
+                type="button"
+                onClick={() => setBookModalKind(null)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium cursor-pointer"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer"
+              >
+                {t.common.save}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* CREATE CALENDAR TYPE SELECTOR MODAL */}
+      {createCalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <form
+            onSubmit={(e) => void handleCreateCalendar(e)}
+            className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden"
+          >
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {t.calendars.createCalendar}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCreateCalOpen(false)}
+                className="p-1 rounded hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3 text-xs">
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Name</label>
+                <input
+                  type="text"
+                  value={newCalName}
+                  onChange={(e) => setNewCalName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                  required
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {CALENDAR_TYPES.map((ct) => (
+                  <button
+                    key={ct}
+                    type="button"
+                    onClick={() => setNewCalType(ct)}
+                    className={`p-3 rounded-lg border text-left cursor-pointer ${
+                      newCalType === ct
+                        ? 'border-blue-600 bg-blue-50 text-blue-800 font-semibold'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {t.calendars.calendarTypes[ct]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 px-5 py-3 border-t border-slate-200 bg-slate-50">
+              <button
+                type="button"
+                onClick={() => setCreateCalOpen(false)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium cursor-pointer"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                {t.common.create}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* 5-TAB CALENDAR CONFIGURATOR MODAL */}
+      {editingCalendar && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200">
+              <h3 className="text-sm font-semibold text-slate-900">{editingCalendar.name}</h3>
+              <button
+                type="button"
+                onClick={() => setEditingCalendar(null)}
+                className="p-1 rounded hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex gap-1 px-4 pt-2 border-b border-slate-200 overflow-x-auto">
+              {(
+                [
+                  'meetingDetails',
+                  'availability',
+                  'formsPayment',
+                  'notifications',
+                  'customizations',
+                ] as ConfigTab[]
+              ).map((ct) => (
+                <button
+                  key={ct}
+                  type="button"
+                  onClick={() => setConfigTab(ct)}
+                  className={`px-3 py-2 text-xs font-medium border-b-2 whitespace-nowrap cursor-pointer ${
+                    configTab === ct
+                      ? 'border-blue-600 text-blue-700'
+                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {t.calendars.configTabs[ct]}
+                </button>
+              ))}
+            </div>
+            <div className="p-5 max-h-[60vh] overflow-y-auto text-xs space-y-3">
+              {configTab === 'meetingDetails' && (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Name</label>
+                      <input
+                        type="text"
+                        value={editingCalendar.name}
+                        onChange={(e) =>
+                          setEditingCalendar({ ...editingCalendar, name: e.target.value })
+                        }
+                        className="w-full px-3 py-1.5 rounded-lg border border-slate-300"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">
+                        Duration (min)
+                      </label>
+                      <input
+                        type="number"
+                        value={editingCalendar.meetingDetails.durationMinutes}
+                        onChange={(e) =>
+                          setEditingCalendar({
+                            ...editingCalendar,
+                            meetingDetails: {
+                              ...editingCalendar.meetingDetails,
+                              durationMinutes: Number(e.target.value) || 30,
+                            },
+                          })
+                        }
+                        className="w-full px-3 py-1.5 rounded-lg border border-slate-300"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">Meeting URL</label>
+                    <input
+                      type="text"
+                      value={editingCalendar.meetingDetails.meetingLocationUrl}
+                      onChange={(e) =>
+                        setEditingCalendar({
+                          ...editingCalendar,
+                          meetingDetails: {
+                            ...editingCalendar.meetingDetails,
+                            meetingLocationUrl: e.target.value,
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300"
+                    />
+                  </div>
+                </>
+              )}
+              {configTab === 'availability' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">Start Hour</label>
+                    <input
+                      type="time"
+                      value={editingCalendar.availability.startHour}
+                      onChange={(e) =>
+                        setEditingCalendar({
+                          ...editingCalendar,
+                          availability: {
+                            ...editingCalendar.availability,
+                            startHour: e.target.value,
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">End Hour</label>
+                    <input
+                      type="time"
+                      value={editingCalendar.availability.endHour}
+                      onChange={(e) =>
+                        setEditingCalendar({
+                          ...editingCalendar,
+                          availability: {
+                            ...editingCalendar.availability,
+                            endHour: e.target.value,
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">
+                      Slot Interval (min)
+                    </label>
+                    <input
+                      type="number"
+                      value={editingCalendar.availability.slotIntervalMinutes}
+                      onChange={(e) =>
+                        setEditingCalendar({
+                          ...editingCalendar,
+                          availability: {
+                            ...editingCalendar.availability,
+                            slotIntervalMinutes: Number(e.target.value) || 30,
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">Max Per Day</label>
+                    <input
+                      type="number"
+                      value={editingCalendar.availability.maxPerDay}
+                      onChange={(e) =>
+                        setEditingCalendar({
+                          ...editingCalendar,
+                          availability: {
+                            ...editingCalendar.availability,
+                            maxPerDay: Number(e.target.value) || 10,
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300"
+                    />
+                  </div>
+                </div>
+              )}
+              {configTab === 'formsPayment' && (
+                <div className="space-y-3">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editingCalendar.formsPayment.collectPayment}
+                      onChange={(e) =>
+                        setEditingCalendar({
+                          ...editingCalendar,
+                          formsPayment: {
+                            ...editingCalendar.formsPayment,
+                            collectPayment: e.target.checked,
+                          },
+                        })
+                      }
+                    />
+                    <span>Collect upfront payment</span>
+                  </label>
+                  <input
+                    type="number"
+                    placeholder="Price (USD)"
+                    value={Math.round(editingCalendar.formsPayment.priceCents / 100)}
+                    onChange={(e) =>
+                      setEditingCalendar({
+                        ...editingCalendar,
+                        formsPayment: {
+                          ...editingCalendar.formsPayment,
+                          priceCents: Math.round((Number(e.target.value) || 0) * 100),
+                        },
+                      })
+                    }
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-300"
+                  />
+                </div>
+              )}
+              {configTab === 'notifications' && (
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editingCalendar.notifications.sendConfirmation}
+                      onChange={(e) =>
+                        setEditingCalendar({
+                          ...editingCalendar,
+                          notifications: {
+                            ...editingCalendar.notifications,
+                            sendConfirmation: e.target.checked,
+                          },
+                        })
+                      }
+                    />
+                    <span>Send booking confirmation</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editingCalendar.notifications.includeIcs}
+                      onChange={(e) =>
+                        setEditingCalendar({
+                          ...editingCalendar,
+                          notifications: {
+                            ...editingCalendar.notifications,
+                            includeIcs: e.target.checked,
+                          },
+                        })
+                      }
+                    />
+                    <span>Include .ics calendar invite</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editingCalendar.notifications.allowRescheduleCancel}
+                      onChange={(e) =>
+                        setEditingCalendar({
+                          ...editingCalendar,
+                          notifications: {
+                            ...editingCalendar.notifications,
+                            allowRescheduleCancel: e.target.checked,
+                          },
+                        })
+                      }
+                    />
+                    <span>Allow guest reschedule / cancel</span>
+                  </label>
+                </div>
+              )}
+              {configTab === 'customizations' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">Style</label>
+                    <select
+                      value={editingCalendar.customization.style}
+                      onChange={(e) =>
+                        setEditingCalendar({
+                          ...editingCalendar,
+                          customization: {
+                            ...editingCalendar.customization,
+                            style: e.target.value as 'neo' | 'classic',
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white"
+                    >
+                      <option value="neo">Neo</option>
+                      <option value="classic">Classic</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">Primary Color</label>
+                    <input
+                      type="color"
+                      value={editingCalendar.customization.primaryColor}
+                      onChange={(e) =>
+                        setEditingCalendar({
+                          ...editingCalendar,
+                          customization: {
+                            ...editingCalendar.customization,
+                            primaryColor: e.target.value,
+                          },
+                        })
+                      }
+                      className="w-full h-9 rounded border border-slate-300"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="flex justify-end gap-2 px-5 py-3 border-t border-slate-200 bg-slate-50">
+              <button
+                type="button"
+                onClick={() => setEditingCalendar(null)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium cursor-pointer"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSaveCalendarConfig()}
+                className="px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer"
+              >
+                {t.common.save}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ADD SERVICE MODAL */}
+      {serviceModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <form
+            onSubmit={(e) => void handleCreateService(e)}
+            className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-md p-5 space-y-3 text-xs"
+          >
+            <h3 className="text-sm font-semibold text-slate-900">{t.calendars.addService}</h3>
+            <input
+              type="text"
+              placeholder="Service name"
+              value={newService.name}
+              onChange={(e) => setNewService({ ...newService, name: e.target.value })}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300"
+              required
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                placeholder="Category"
+                value={newService.category}
+                onChange={(e) => setNewService({ ...newService, category: e.target.value })}
+                className="px-3 py-2 rounded-lg border border-slate-300"
+              />
+              <input
+                type="number"
+                placeholder="Duration (min)"
+                value={newService.durationMinutes}
+                onChange={(e) => setNewService({ ...newService, durationMinutes: e.target.value })}
+                className="px-3 py-2 rounded-lg border border-slate-300"
+              />
+              <input
+                type="number"
+                placeholder="Price ($)"
+                value={newService.priceDollars}
+                onChange={(e) => setNewService({ ...newService, priceDollars: e.target.value })}
+                className="px-3 py-2 rounded-lg border border-slate-300"
+              />
+              <input
+                type="text"
+                placeholder="Staff name"
+                value={newService.staffName}
+                onChange={(e) => setNewService({ ...newService, staffName: e.target.value })}
+                className="px-3 py-2 rounded-lg border border-slate-300"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setServiceModalOpen(false)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 cursor-pointer"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
+              >
+                {t.common.create}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ADD RENTAL MODAL */}
+      {rentalModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <form
+            onSubmit={(e) => void handleCreateRental(e)}
+            className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-md p-5 space-y-3 text-xs"
+          >
+            <h3 className="text-sm font-semibold text-slate-900">{t.calendars.addRental}</h3>
+            <input
+              type="text"
+              placeholder="Resource / rental name"
+              value={newRental.name}
+              onChange={(e) => setNewRental({ ...newRental, name: e.target.value })}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300"
+              required
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                placeholder="Unit label"
+                value={newRental.unitLabel}
+                onChange={(e) => setNewRental({ ...newRental, unitLabel: e.target.value })}
+                className="px-3 py-2 rounded-lg border border-slate-300"
+              />
+              <input
+                type="number"
+                placeholder="Quantity"
+                value={newRental.quantityAvailable}
+                onChange={(e) => setNewRental({ ...newRental, quantityAvailable: e.target.value })}
+                className="px-3 py-2 rounded-lg border border-slate-300"
+              />
+              <input
+                type="number"
+                placeholder="Price/day ($)"
+                value={newRental.pricePerDayDollars}
+                onChange={(e) => setNewRental({ ...newRental, pricePerDayDollars: e.target.value })}
+                className="px-3 py-2 rounded-lg border border-slate-300"
+              />
+              <input
+                type="number"
+                placeholder="Deposit ($)"
+                value={newRental.depositDollars}
+                onChange={(e) => setNewRental({ ...newRental, depositDollars: e.target.value })}
+                className="px-3 py-2 rounded-lg border border-slate-300"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setRentalModalOpen(false)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 cursor-pointer"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
+              >
+                {t.common.create}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <PublicBookingWidgetModal
+        open={Boolean(previewSlug)}
+        slug={previewSlug || ''}
+        locale={locale}
+        onClose={() => setPreviewSlug(null)}
+        onBooked={() => void loadAll()}
+      />
+    </div>
+  );
+}

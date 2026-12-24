@@ -59,6 +59,14 @@ const ContactsModuleView = React.lazy(() =>
 const ContactDetail360View = React.lazy(() =>
   import('../contacts/ContactDetail360View').then((m) => ({ default: m.ContactDetail360View }))
 );
+const OpportunitiesModuleView = React.lazy(() =>
+  import('../opportunities/OpportunitiesModuleView').then((m) => ({
+    default: m.OpportunitiesModuleView,
+  }))
+);
+const CalendarsModuleView = React.lazy(() =>
+  import('../calendars/CalendarsModuleView').then((m) => ({ default: m.CalendarsModuleView }))
+);
 
 const SIDEBAR_STORAGE_KEY = 'crm_alto_nivel_sidebar_collapsed';
 
@@ -574,7 +582,55 @@ export function GhlShellLayout({
       );
     }
 
-    if (mode === 'sub_account_settings') {
+    if (mode === 'sub_account' && activeSubModule === 'opportunities' && activeLocation?.id) {
+      return (
+        <OpportunitiesModuleView
+          token={token}
+          locationId={activeLocation.id}
+          locale={locale}
+          activeSubPath={activeSubPath}
+          onNavigateSubPath={handleNavigateSubPath}
+        />
+      );
+    }
+
+    if (mode === 'sub_account' && activeSubModule === 'calendars' && activeLocation?.id) {
+      return (
+        <CalendarsModuleView
+          token={token}
+          locationId={activeLocation.id}
+          locale={locale}
+          activeSubPath={activeSubPath}
+          onNavigateSubPath={handleNavigateSubPath}
+        />
+      );
+    }
+
+    if (mode === 'sub_account_settings' && activeLocation?.id) {
+      if (activeSubSetting === 'calendars') {
+        return (
+          <CalendarsModuleView
+            token={token}
+            locationId={activeLocation.id}
+            locale={locale}
+            activeSubPath={activeSubPath}
+            onNavigateSubPath={handleNavigateSubPath}
+            forceTab="settings"
+          />
+        );
+      }
+      if (activeSubSetting === 'opportunities_pipelines') {
+        return (
+          <OpportunitiesModuleView
+            token={token}
+            locationId={activeLocation.id}
+            locale={locale}
+            activeSubPath={activeSubPath}
+            onNavigateSubPath={handleNavigateSubPath}
+            forceTab="pipelines"
+          />
+        );
+      }
       const item = SUB_ACCOUNT_SETTINGS_NAV.find((s) => s.key === activeSubSetting);
       if (item?.koreView === 'profile') {
         return (
