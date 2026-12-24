@@ -1,0 +1,827 @@
+{
+  "seededLocations": [
+    "loc_8204c74dc7f872ce"
+  ],
+  "folders": [
+    {
+      "id": "afld_194cab538f56",
+      "locationId": "loc_8204c74dc7f872ce",
+      "name": "Growth & Content",
+      "agentCount": 2,
+      "createdAt": "2026-12-24T12:35:32.950Z"
+    },
+    {
+      "id": "afld_5c58bf4d4ef6",
+      "locationId": "loc_8204c74dc7f872ce",
+      "name": "Sales & Ops",
+      "agentCount": 1,
+      "createdAt": "2026-12-24T12:35:32.950Z"
+    },
+    {
+      "id": "afld_8ae27eb6a52f",
+      "locationId": "loc_8204c74dc7f872ce",
+      "name": "Revenue Ops",
+      "agentCount": 0,
+      "createdAt": "2026-12-24T12:35:32.953Z"
+    }
+  ],
+  "managedAgents": [
+    {
+      "id": "ma_18c83d25befe",
+      "locationId": "loc_8204c74dc7f872ce",
+      "folderId": "afld_194cab538f56",
+      "name": "Weekly Performance Reporter",
+      "useCaseId": "marketing_performance_report",
+      "systemPrompt": "Summarize funnel conversions, inbox response times and weekly revenue.",
+      "model": "gemini-2.5-flash",
+      "knowledgeBaseIds": [
+        "kb_118373fc14c0"
+      ],
+      "tools": [
+        "Query Analytics",
+        "Send Email/SMS/WhatsApp"
+      ],
+      "triggerType": "schedule",
+      "autonomy": "auto_execute",
+      "status": "active",
+      "runCount": 4,
+      "lastRunAt": "2026-12-23T20:35:32.950Z",
+      "createdAt": "2026-12-19T12:35:32.950Z",
+      "updatedAt": "2026-12-23T20:35:32.950Z"
+    },
+    {
+      "id": "ma_704f11fd6731",
+      "locationId": "loc_8204c74dc7f872ce",
+      "folderId": "afld_5c58bf4d4ef6",
+      "name": "Lead Research & Scoring",
+      "useCaseId": "lead_research_scoring",
+      "systemPrompt": "Evaluate inbound leads and assign lead score based on intent signals.",
+      "model": "gemini-2.5-flash",
+      "knowledgeBaseIds": [
+        "kb_e1aaff54b8e1"
+      ],
+      "tools": [
+        "Read/Update Contacts",
+        "Move Opportunity"
+      ],
+      "triggerType": "crm_event",
+      "autonomy": "auto_execute",
+      "status": "active",
+      "runCount": 12,
+      "lastRunAt": "2026-12-24T10:35:32.950Z",
+      "createdAt": "2026-12-20T08:35:32.950Z",
+      "updatedAt": "2026-12-24T10:35:32.950Z"
+    },
+    {
+      "id": "ma_05768448ba53",
+      "locationId": "loc_8204c74dc7f872ce",
+      "folderId": "afld_194cab538f56",
+      "name": "Social Media Planner Drafts",
+      "useCaseId": "social_media_posting",
+      "systemPrompt": "Generate weekly posts matching Brand Voice for Instagram and LinkedIn.",
+      "model": "gemini-2.5-flash",
+      "knowledgeBaseIds": [
+        "kb_118373fc14c0"
+      ],
+      "tools": [
+        "Query Analytics"
+      ],
+      "triggerType": "schedule",
+      "autonomy": "ask_before_changes",
+      "status": "paused",
+      "runCount": 1,
+      "lastRunAt": "2026-12-22T12:35:32.950Z",
+      "createdAt": "2026-12-21T04:35:32.950Z",
+      "updatedAt": "2026-12-22T12:35:32.950Z"
+    }
+  ],
+  "voiceAgents": [
+    {
+      "id": "va_2a112f3a79f1",
+      "locationId": "loc_8204c74dc7f872ce",
+      "name": "24/7 AI Receptionist",
+      "businessName": "My Business",
+      "direction": "inbound",
+      "voiceName": "Camila (Warm)",
+      "language": "pt-BR",
+      "speed": 1,
+      "initialMessage": "Hello, how can I assist you today?",
+      "promptMode": "basic",
+      "systemPrompt": "Greet callers warmly, capture name and reason for calling, and offer the next available calendar slot.",
+      "knowledgeBaseIds": [],
+      "actions": [
+        {
+          "type": "book_appointment",
+          "label": "Book Appointment"
+        }
+      ],
+      "phoneNumber": "+55 11 4000-0199",
+      "workingHours": "Mon-Fri 09:00-18:00",
+      "testCallsCount": 0,
+      "liveCallsCount": 0,
+      "status": "active",
+      "createdAt": "2026-12-24T12:35:33.077Z",
+      "updatedAt": "2026-12-24T12:35:33.077Z"
+    },
+    {
+      "id": "va_92eabd0e5511",
+      "locationId": "loc_8204c74dc7f872ce",
+      "name": "Clara Receptionist",
+      "businessName": "My Business",
+      "direction": "inbound",
+      "voiceName": "Camila (Warm)",
+      "language": "pt-BR",
+      "speed": 1,
+      "initialMessage": "Hello, how can I assist you today?",
+      "promptMode": "basic",
+      "systemPrompt": "Answer caller questions politely and offer to book an appointment.",
+      "knowledgeBaseIds": [],
+      "actions": [
+        {
+          "type": "book_appointment",
+          "label": "Book Appointment"
+        }
+      ],
+      "phoneNumber": "+55 11 4000-0199",
+      "workingHours": "Mon-Fri 09:00-18:00",
+      "testCallsCount": 1,
+      "liveCallsCount": 0,
+      "status": "active",
+      "createdAt": "2026-12-24T12:35:32.983Z",
+      "updatedAt": "2026-12-24T12:35:32.994Z"
+    },
+    {
+      "id": "va_7a78d72c0235",
+      "locationId": "loc_8204c74dc7f872ce",
+      "name": "Sofia Receptionist",
+      "businessName": "Main Clinic",
+      "direction": "inbound",
+      "voiceName": "Camila (Warm)",
+      "language": "pt-BR",
+      "speed": 1,
+      "initialMessage": "Hello, thank you for calling. How can I help you today?",
+      "promptMode": "basic",
+      "systemPrompt": "Qualify caller intent, answer FAQ questions and book appointments.",
+      "knowledgeBaseIds": [
+        "kb_118373fc14c0"
+      ],
+      "actions": [
+        {
+          "type": "book_appointment",
+          "label": "Book Appointment"
+        },
+        {
+          "type": "call_transfer",
+          "label": "Transfer to Reception"
+        },
+        {
+          "type": "send_sms",
+          "label": "Send Confirmation SMS"
+        }
+      ],
+      "phoneNumber": "+55 11 4000-0101",
+      "workingHours": "Mon-Fri 08:00-19:00",
+      "testCallsCount": 1,
+      "liveCallsCount": 0,
+      "status": "active",
+      "createdAt": "2026-12-21T12:35:32.950Z",
+      "updatedAt": "2026-12-24T07:35:32.950Z"
+    },
+    {
+      "id": "va_807e18dc29c2",
+      "locationId": "loc_8204c74dc7f872ce",
+      "name": "Outbound Follow-up Dialer",
+      "businessName": "Main Clinic",
+      "direction": "outbound",
+      "voiceName": "Mateo (Crisp)",
+      "language": "en",
+      "speed": 1.05,
+      "initialMessage": "Hi, following up on your recent inquiry. Do you have one minute?",
+      "promptMode": "advanced",
+      "systemPrompt": "Confirm interest and transfer hot prospects to sales.",
+      "knowledgeBaseIds": [
+        "kb_e1aaff54b8e1"
+      ],
+      "actions": [
+        {
+          "type": "trigger_workflow",
+          "label": "Tag Warm Lead"
+        }
+      ],
+      "phoneNumber": "+55 11 4000-0102",
+      "workingHours": "Mon-Fri 09:00-18:00",
+      "testCallsCount": 0,
+      "liveCallsCount": 0,
+      "status": "draft",
+      "createdAt": "2026-12-22T12:35:32.950Z",
+      "updatedAt": "2026-12-22T12:35:32.950Z"
+    }
+  ],
+  "conversationAgents": [
+    {
+      "id": "ca_c3f1c5639727",
+      "locationId": "loc_8204c74dc7f872ce",
+      "name": "Inbox Closer",
+      "direction": "inbound",
+      "mode": "auto_pilot",
+      "channels": [
+        "sms",
+        "whatsapp",
+        "live_chat"
+      ],
+      "knowledgeBaseIds": [],
+      "systemPrompt": "Answer incoming messages helpfully and book appointments.",
+      "replyDelaySec": 5,
+      "maxMessages": 12,
+      "pauseOnHumanReply": true,
+      "bookCalendarEnabled": false,
+      "totalContacts": 0,
+      "totalActions": 0,
+      "totalAppointments": 0,
+      "totalMessages": 0,
+      "status": "active",
+      "createdAt": "2026-12-24T12:35:33.004Z",
+      "updatedAt": "2026-12-24T12:35:33.015Z"
+    },
+    {
+      "id": "ca_bb725fce325f",
+      "locationId": "loc_8204c74dc7f872ce",
+      "name": "Omnichannel Speed-to-Lead",
+      "direction": "inbound",
+      "mode": "auto_pilot",
+      "channels": [
+        "sms",
+        "whatsapp",
+        "live_chat"
+      ],
+      "knowledgeBaseIds": [
+        "kb_118373fc14c0",
+        "kb_e1aaff54b8e1"
+      ],
+      "systemPrompt": "Reply fast, answer questions from KB and schedule discovery calls.",
+      "replyDelaySec": 8,
+      "maxMessages": 12,
+      "pauseOnHumanReply": true,
+      "bookCalendarEnabled": true,
+      "totalContacts": 48,
+      "totalActions": 31,
+      "totalAppointments": 11,
+      "totalMessages": 214,
+      "status": "active",
+      "createdAt": "2026-12-20T18:35:32.950Z",
+      "updatedAt": "2026-12-24T11:35:32.950Z"
+    },
+    {
+      "id": "ca_14eecfa37fea",
+      "locationId": "loc_8204c74dc7f872ce",
+      "name": "Instagram DM Copilot",
+      "direction": "inbound",
+      "mode": "suggestive",
+      "channels": [
+        "instagram_dm",
+        "fb_messenger"
+      ],
+      "knowledgeBaseIds": [
+        "kb_118373fc14c0"
+      ],
+      "systemPrompt": "Draft helpful replies for human agents to approve before sending.",
+      "replyDelaySec": 3,
+      "maxMessages": 10,
+      "pauseOnHumanReply": true,
+      "bookCalendarEnabled": false,
+      "totalContacts": 19,
+      "totalActions": 9,
+      "totalAppointments": 3,
+      "totalMessages": 74,
+      "status": "active",
+      "createdAt": "2026-12-22T00:35:32.950Z",
+      "updatedAt": "2026-12-24T08:35:32.950Z"
+    }
+  ],
+  "conversationSessions": [
+    {
+      "id": "cs_00707fff91e7",
+      "locationId": "loc_8204c74dc7f872ce",
+      "agentId": "ca_bb725fce325f",
+      "agentName": "Omnichannel Speed-to-Lead",
+      "contactName": "Lucas Andrade",
+      "channel": "whatsapp",
+      "lastMessageAt": "2026-12-24T11:35:32.951Z",
+      "messagesCount": 6
+    },
+    {
+      "id": "cs_9580137dcef6",
+      "locationId": "loc_8204c74dc7f872ce",
+      "agentId": "ca_bb725fce325f",
+      "agentName": "Omnichannel Speed-to-Lead",
+      "contactName": "Fernanda Costa",
+      "channel": "live_chat",
+      "lastMessageAt": "2026-12-24T10:35:32.951Z",
+      "messagesCount": 4
+    },
+    {
+      "id": "cs_87080006b81c",
+      "locationId": "loc_8204c74dc7f872ce",
+      "agentId": "ca_14eecfa37fea",
+      "agentName": "Instagram DM Copilot",
+      "contactName": "Diego Morales",
+      "channel": "instagram_dm",
+      "lastMessageAt": "2026-12-24T07:35:32.951Z",
+      "messagesCount": 5
+    },
+    {
+      "id": "cs_5aff0173dc6d",
+      "locationId": "loc_8204c74dc7f872ce",
+      "agentId": "ca_bb725fce325f",
+      "agentName": "Omnichannel Speed-to-Lead",
+      "contactName": "Claire Bennett",
+      "channel": "sms",
+      "lastMessageAt": "2026-12-24T03:35:32.951Z",
+      "messagesCount": 3
+    }
+  ],
+  "knowledgeBases": [
+    {
+      "id": "kb_118373fc14c0",
+      "locationId": "loc_8204c74dc7f872ce",
+      "name": "Company FAQ & Services",
+      "description": "Core operating hours, service pricing and booking policy.",
+      "sources": [
+        {
+          "id": "src_bdc825f9466c",
+          "type": "url",
+          "title": "Pricing Docs",
+          "contentOrUrl": "https://example.com/pricing",
+          "status": "indexed",
+          "updatedAt": "2026-12-24T12:35:33.059Z"
+        },
+        {
+          "id": "src_6b02b35f6a54",
+          "type": "url",
+          "title": "Main Website Landing Page",
+          "contentOrUrl": "https://turbo-static.local/home",
+          "status": "indexed",
+          "updatedAt": "2026-12-24T00:35:32.950Z"
+        }
+      ],
+      "faqs": [
+        {
+          "id": "faq_91314fe55f15",
+          "question": "Do you offer weekend emergency consultations?",
+          "answer": "We accept Pix, card and invoice.",
+          "updatedAt": "2026-12-24T12:35:33.066Z"
+        },
+        {
+          "id": "faq_33ccc368b212",
+          "question": "What are your business hours?",
+          "answer": "Monday to Friday from 09:00 to 18:00.",
+          "updatedAt": "2026-12-23T12:35:32.950Z"
+        },
+        {
+          "id": "faq_d4f9013f6307",
+          "question": "Do you accept PIX and Credit Card?",
+          "answer": "Yes, PIX, Credit Card and Boleto are accepted via Payments checkout.",
+          "updatedAt": "2026-12-23T18:35:32.950Z"
+        }
+      ],
+      "gaps": [
+        {
+          "id": "gap_cd988876c4d4",
+          "question": "Do you offer weekend emergency consultations?",
+          "askedCount": 4,
+          "detectedAt": "2026-12-24T06:35:32.950Z",
+          "resolved": true
+        },
+        {
+          "id": "gap_fb6dd96a946e",
+          "question": "What is the cancellation notice period?",
+          "askedCount": 2,
+          "detectedAt": "2026-12-24T09:35:32.950Z",
+          "resolved": false
+        }
+      ],
+      "createdAt": "2026-12-20T12:35:32.950Z",
+      "updatedAt": "2026-12-24T12:35:33.066Z"
+    },
+    {
+      "id": "kb_e1aaff54b8e1",
+      "locationId": "loc_8204c74dc7f872ce",
+      "name": "Sales Playbook & Objections",
+      "description": "Approved pricing tiers and objection-handling answers.",
+      "sources": [],
+      "faqs": [
+        {
+          "id": "faq_48a0bb0437dc",
+          "question": "How fast is onboarding?",
+          "answer": "Sub-account provisioning with 63 assets finishes in under 2 minutes.",
+          "updatedAt": "2026-12-23T06:35:32.950Z"
+        }
+      ],
+      "gaps": [],
+      "createdAt": "2026-12-21T12:35:32.950Z",
+      "updatedAt": "2026-12-23T06:35:32.950Z"
+    }
+  ],
+  "contentItems": [
+    {
+      "id": "cai_610abb6a2a61",
+      "locationId": "loc_8204c74dc7f872ce",
+      "kind": "image",
+      "source": "funnel",
+      "prompt": "Modern SaaS hero visual in deep slate and royal blue",
+      "content": "Image prompt brief ready for Google Imagen 3 (zero watermark): Modern SaaS hero visual in deep slate and royal blue",
+      "variations": 2,
+      "transactionId": "cnt_5936927d",
+      "wordCount": 40,
+      "createdAt": "2026-12-24T12:35:33.217Z"
+    },
+    {
+      "id": "cai_413a296ba20c",
+      "locationId": "loc_8204c74dc7f872ce",
+      "kind": "text",
+      "source": "social_planner",
+      "prompt": "Launch campaign for new CRM feature",
+      "content": "[SOCIAL_PLANNER] Launch campaign for new CRM feature — Ready-to-publish copy crafted for high engagement and clear conversion CTA.",
+      "variations": 2,
+      "transactionId": "cnt_a2dc7297",
+      "wordCount": 36,
+      "createdAt": "2026-12-24T12:35:33.083Z"
+    },
+    {
+      "id": "cai_fa6c774b0306",
+      "locationId": "loc_8204c74dc7f872ce",
+      "kind": "text",
+      "source": "email",
+      "prompt": "Welcome email for new dental evaluation leads",
+      "content": "Welcome aboard. Your personalized evaluation checklist is ready — book your preferred slot in one click.",
+      "variations": 3,
+      "transactionId": "cnt_d7fc6ac1",
+      "wordCount": 142,
+      "createdAt": "2026-12-23T16:35:32.951Z"
+    },
+    {
+      "id": "cai_c8202cab9165",
+      "locationId": "loc_8204c74dc7f872ce",
+      "kind": "text",
+      "source": "social_planner",
+      "prompt": "LinkedIn post on automation ROI",
+      "content": "Teams replying within 5 minutes convert up to 4x more qualified leads. Automate triage without losing human touch.",
+      "variations": 2,
+      "transactionId": "cnt_dc09ce37",
+      "wordCount": 86,
+      "createdAt": "2026-12-23T22:35:32.951Z"
+    },
+    {
+      "id": "cai_4b1ea0418b91",
+      "locationId": "loc_8204c74dc7f872ce",
+      "kind": "text",
+      "source": "funnel",
+      "prompt": "Hero headline variations for Turbo-Static landing page",
+      "content": "Scale qualified bookings with predictable omnichannel follow-up and fast static landing pages.",
+      "variations": 4,
+      "transactionId": "cnt_a626d30b",
+      "wordCount": 64,
+      "createdAt": "2026-12-24T04:35:32.951Z"
+    },
+    {
+      "id": "cai_c225a7f92a9f",
+      "locationId": "loc_8204c74dc7f872ce",
+      "kind": "text",
+      "source": "blog",
+      "prompt": "SEO intro paragraph for speed-to-lead guide",
+      "content": "Modern buyers expect answers in seconds across WhatsApp, web chat and SMS.",
+      "variations": 1,
+      "transactionId": "cnt_0764c9ad",
+      "wordCount": 118,
+      "createdAt": "2026-12-24T08:35:32.952Z"
+    }
+  ],
+  "logs": [
+    {
+      "id": "alog_db8c3da1f9c5",
+      "locationId": "loc_8204c74dc7f872ce",
+      "agentId": "va_92eabd0e5511",
+      "agentName": "Clara Receptionist",
+      "contactName": "Browser WebRTC Test Call",
+      "product": "voice_ai",
+      "channel": "webrtc_test",
+      "timestamp": "2026-12-24T12:35:32.994Z",
+      "durationMs": 28400,
+      "messagesCount": 4,
+      "tokensUsed": 1120,
+      "costCents": 4,
+      "status": "completed",
+      "transcript": [
+        {
+          "role": "assistant",
+          "text": "Hello, how can I assist you today?"
+        },
+        {
+          "role": "user",
+          "text": "Can I book a consultation for tomorrow morning?"
+        },
+        {
+          "role": "tool",
+          "text": "calendars.findSlots() -> 09:30, 11:00 available"
+        },
+        {
+          "role": "assistant",
+          "text": "Yes, I have 09:30 and 11:00 open tomorrow."
+        }
+      ],
+      "retrievedChunks": [],
+      "toolCalls": [
+        {
+          "name": "book_appointment",
+          "status": "ok",
+          "summary": "Book Appointment"
+        }
+      ]
+    },
+    {
+      "id": "alog_54c0fcfc55a7",
+      "locationId": "loc_8204c74dc7f872ce",
+      "agentId": "ma_73328f9d095b",
+      "agentName": "Lead Scorer Alpha",
+      "contactName": "CRM Workspace Batch",
+      "product": "managed_agent",
+      "channel": "crm_event",
+      "timestamp": "2026-12-24T12:35:32.974Z",
+      "durationMs": 1850,
+      "messagesCount": 2,
+      "tokensUsed": 720,
+      "costCents": 2,
+      "status": "completed",
+      "transcript": [
+        {
+          "role": "tool",
+          "text": "Executing tools: Read/Update Contacts, Move Opportunity"
+        },
+        {
+          "role": "assistant",
+          "text": "Completed run #1 using model gemini-2.5-flash."
+        }
+      ],
+      "retrievedChunks": [],
+      "toolCalls": [
+        {
+          "name": "Read/Update Contacts",
+          "status": "ok",
+          "summary": "Executed cleanly"
+        },
+        {
+          "name": "Move Opportunity",
+          "status": "ok",
+          "summary": "Executed cleanly"
+        }
+      ]
+    },
+    {
+      "id": "alog_13f1e6925f00",
+      "locationId": "loc_8204c74dc7f872ce",
+      "agentId": "ca_bb725fce325f",
+      "agentName": "Omnichannel Speed-to-Lead",
+      "contactName": "Lucas Andrade",
+      "product": "conversation_ai",
+      "channel": "whatsapp",
+      "timestamp": "2026-12-24T11:35:32.952Z",
+      "durationMs": 1420,
+      "messagesCount": 6,
+      "tokensUsed": 980,
+      "costCents": 2,
+      "status": "completed",
+      "transcript": [
+        {
+          "role": "user",
+          "text": "Hi, do you accept PIX?"
+        },
+        {
+          "role": "tool",
+          "text": "knowledge_base.search(\"PIX payment\") -> found 1 chunk"
+        },
+        {
+          "role": "assistant",
+          "text": "Yes, PIX, Credit Card and Boleto are accepted. Would you like to book a slot?"
+        }
+      ],
+      "retrievedChunks": [
+        "FAQ: Do you accept PIX and Credit Card? — Yes, PIX, Credit Card and Boleto are accepted."
+      ],
+      "toolCalls": [
+        {
+          "name": "kb_search",
+          "status": "ok",
+          "summary": "Returned 1 relevant chunk"
+        }
+      ]
+    },
+    {
+      "id": "alog_9a49a5a6326c",
+      "locationId": "loc_8204c74dc7f872ce",
+      "agentId": "va_7a78d72c0235",
+      "agentName": "Sofia Receptionist",
+      "contactName": "Test Browser Call",
+      "product": "voice_ai",
+      "channel": "webrtc_test",
+      "timestamp": "2026-12-24T07:35:32.952Z",
+      "durationMs": 42300,
+      "messagesCount": 4,
+      "tokensUsed": 1540,
+      "costCents": 5,
+      "status": "completed",
+      "transcript": [
+        {
+          "role": "assistant",
+          "text": "Hello, thank you for calling. How can I help you today?"
+        },
+        {
+          "role": "user",
+          "text": "What are your hours on Friday?"
+        },
+        {
+          "role": "assistant",
+          "text": "We are open Monday to Friday from 09:00 to 18:00."
+        }
+      ],
+      "retrievedChunks": [
+        "FAQ: What are your business hours? — Monday to Friday from 09:00 to 18:00."
+      ],
+      "toolCalls": [
+        {
+          "name": "book_appointment_lookup",
+          "status": "ok",
+          "summary": "Checked 3 open slots"
+        }
+      ]
+    },
+    {
+      "id": "alog_6fcc66d5d16c",
+      "locationId": "loc_8204c74dc7f872ce",
+      "agentId": "ma_704f11fd6731",
+      "agentName": "Lead Research & Scoring",
+      "contactName": "Fernanda Costa",
+      "product": "managed_agent",
+      "channel": "crm_event",
+      "timestamp": "2026-12-24T10:35:32.952Z",
+      "durationMs": 2150,
+      "messagesCount": 2,
+      "tokensUsed": 640,
+      "costCents": 1,
+      "status": "completed",
+      "transcript": [
+        {
+          "role": "tool",
+          "text": "contact.update(score: +25, tag: \"hot-lead\")"
+        },
+        {
+          "role": "assistant",
+          "text": "Updated lead score to 85 and flagged for immediate outreach."
+        }
+      ],
+      "retrievedChunks": [
+        "Sales Playbook & Objections"
+      ],
+      "toolCalls": [
+        {
+          "name": "update_contact",
+          "status": "ok",
+          "summary": "Score set to 85"
+        }
+      ]
+    }
+  ],
+  "studioProjects": [
+    {
+      "id": "vibe_547aac8a7e91",
+      "locationId": "loc_8204c74dc7f872ce",
+      "title": "Dental Lead Funnel",
+      "assetType": "funnel",
+      "prompt": "High-converting dental evaluation funnel with instant booking",
+      "palette": {
+        "primary": "#2563eb",
+        "secondary": "#0f172a",
+        "background": "#f8fafc"
+      },
+      "headline": "Update headline to emphasize free assessment",
+      "subheadline": "Generated by AI Studio from prompt: High-converting dental evaluation funnel with instant booking",
+      "sections": [
+        {
+          "id": "s1",
+          "heading": "Hero / Core Hook",
+          "body": "Accelerate Results With Dental Lead Funnel"
+        },
+        {
+          "id": "s2",
+          "heading": "Value Proposition",
+          "body": "High-converting dental evaluation funnel with instant booking"
+        },
+        {
+          "id": "s3",
+          "heading": "Call To Action",
+          "body": "Direct integration with CRM Contacts, Calendars & Workflows."
+        },
+        {
+          "id": "s_5eb1f0921e73",
+          "heading": "Refined Section",
+          "body": "Update headline to emphasize free assessment"
+        }
+      ],
+      "structuredJson": {
+        "assetType": "funnel",
+        "title": "Dental Lead Funnel",
+        "headline": "Accelerate Results With Dental Lead Funnel",
+        "turboStaticSiteId": null,
+        "generatedAt": "2026-12-24T12:35:33.265Z"
+      },
+      "turboStaticSiteId": null,
+      "turboStaticSynced": false,
+      "status": "published",
+      "messages": [
+        {
+          "id": "vmsg_a0518e65bfa2",
+          "role": "user",
+          "text": "High-converting dental evaluation funnel with instant booking",
+          "createdAt": "2026-12-24T12:35:33.265Z"
+        },
+        {
+          "id": "vmsg_5168f76d49da",
+          "role": "assistant",
+          "text": "Created funnel blueprint locally (ready to sync to Turbo-Static when online).",
+          "createdAt": "2026-12-24T12:35:33.265Z"
+        },
+        {
+          "id": "vmsg_dc1cd4a0e27e",
+          "role": "user",
+          "text": "Update headline to emphasize free assessment",
+          "createdAt": "2026-12-24T12:35:33.271Z"
+        },
+        {
+          "id": "vmsg_240edcb9c899",
+          "role": "assistant",
+          "text": "Updated layout, palette and structured blueprint based on your feedback.",
+          "createdAt": "2026-12-24T12:35:33.271Z"
+        }
+      ],
+      "createdAt": "2026-12-24T12:35:33.265Z",
+      "updatedAt": "2026-12-24T12:35:33.276Z"
+    },
+    {
+      "id": "vibe_d5f48a111fa1",
+      "locationId": "loc_8204c74dc7f872ce",
+      "title": "High-Converting Lead Funnel",
+      "assetType": "funnel",
+      "prompt": "Create a fast lead capture funnel with booking CTA and social proof.",
+      "palette": {
+        "primary": "#2563eb",
+        "secondary": "#0f172a",
+        "background": "#f8fafc"
+      },
+      "headline": "Turn Visitors Into Booked Appointments Automatically",
+      "subheadline": "Static speed powered by Turbo-Static with instant CRM follow-up.",
+      "sections": [
+        {
+          "id": "sec_hero",
+          "heading": "Hero Section",
+          "body": "Primary promise, trust badges and 1-click booking button."
+        },
+        {
+          "id": "sec_proof",
+          "heading": "Social Proof",
+          "body": "Verified customer testimonials and key performance metrics."
+        },
+        {
+          "id": "sec_cta",
+          "heading": "Lead Form + Offer",
+          "body": "Embedded Turbo-Static form connected directly to CRM Workflows."
+        }
+      ],
+      "structuredJson": {
+        "site_kind": "funnel",
+        "steps": [
+          "Landing Page",
+          "Booking Calendar",
+          "Thank You"
+        ]
+      },
+      "turboStaticSiteId": null,
+      "turboStaticSynced": false,
+      "status": "draft",
+      "messages": [
+        {
+          "id": "vmsg_27f2c894a99f",
+          "role": "user",
+          "text": "Create a fast lead capture funnel with booking CTA and social proof.",
+          "createdAt": "2026-12-24T02:35:32.952Z"
+        },
+        {
+          "id": "vmsg_faa73b9f7935",
+          "role": "assistant",
+          "text": "Generated 3-step funnel blueprint ready to sync with Turbo-Static.",
+          "createdAt": "2026-12-24T02:35:32.952Z"
+        }
+      ],
+      "createdAt": "2026-12-24T02:35:32.952Z",
+      "updatedAt": "2026-12-24T02:35:32.952Z"
+    }
+  ]
+}
