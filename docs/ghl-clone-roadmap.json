@@ -69,9 +69,9 @@
       "id": "S07-PAYMENTS-COMMERCE",
       "order": 7,
       "title": "Payments Completo (11 Abas + 7 Sub-telas de Settings: Invoices & Estimates, Documents & Contracts SHA-256, Orders & Abandoned Checkouts, Subscriptions, Payment Links, Transactions, Products sync Turbo-Static, Coupons, Gift Cards e Integrations)",
-      "status": "pending",
-      "commit": null,
-      "completedAt": null
+      "status": "completed",
+      "commit": "b701462",
+      "completedAt": "2026-12-24T10:07:03Z"
     },
     {
       "id": "S08-AUTOMATION-WORKFLOWS",
