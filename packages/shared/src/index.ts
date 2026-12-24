@@ -11,3 +11,4 @@ export * from './crm-automation';
 export * from './crm-ai-studio-agents';
 export * from './crm-marketing-sites';
 export * from './crm-s11-modules';
+export * from './crm-s12-settings-agency';

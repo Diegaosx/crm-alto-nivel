@@ -61,6 +61,8 @@ import { createCrmS10Router, createPublicS10Router } from './routes/crm-s10';
 import { crmS10Store } from './db/crm-s10-store';
 import { createCrmS11Router, createPublicS11Router } from './routes/crm-s11';
 import { crmS11Store } from './db/crm-s11-store';
+import { createCrmS12Router } from './routes/crm-s12';
+import { crmS12Store } from './db/crm-s12-store';
 import { queueCacheManager } from './infra/queue-cache';
 import { executeLlmPrompt } from './services/llm-gateway';
 import { mailService } from './services/mail-service';
@@ -3217,6 +3219,7 @@ async function startServer() {
   app.use('/api/v1', createCrmS09Router(requireAuth));
   app.use('/api/v1', createCrmS10Router(requireAuth));
   app.use('/api/v1', createCrmS11Router(requireAuth));
+  app.use('/api/v1', createCrmS12Router(requireAuth));
   app.use('/api/v1', createCrmFoundationRouter(requireAuth));
 
   app.use('/api', (_req: Request, res: Response) => {
@@ -3328,6 +3331,7 @@ async function startServer() {
     crmS09Store.flushSync();
     crmS10Store.flushSync();
     crmS11Store.flushSync();
+    crmS12Store.flushSync();
     server.close(() => {
       dbRepo.flushSync();
       crmStore.flushSync();
@@ -3338,6 +3342,7 @@ async function startServer() {
       crmS09Store.flushSync();
       crmS10Store.flushSync();
     crmS11Store.flushSync();
+      crmS12Store.flushSync();
       void Promise.all([pgDriver.close(), queueCacheManager.shutdown()]).finally(() => {
         process.exit(0);
       });
@@ -3352,6 +3357,7 @@ async function startServer() {
       crmS09Store.flushSync();
       crmS10Store.flushSync();
     crmS11Store.flushSync();
+      crmS12Store.flushSync();
       process.exit(1);
     }, 5000).unref();
   };

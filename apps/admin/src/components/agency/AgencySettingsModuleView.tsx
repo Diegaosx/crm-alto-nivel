@@ -1,0 +1,430 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AgencySettingsKey,
+  CrmAgencySettingsState,
+  CrmPrivateTokenView,
+  Locale,
+  getCrmS12Translations,
+} from '@kore-base/shared';
+import { Download, KeyRound, Plus, ShieldCheck } from 'lucide-react';
+import { apiFetch } from '../../api';
+
+interface AgencySettingsModuleViewProps {
+  token: string;
+  agencyId: string;
+  locale: Locale;
+  settingKey: AgencySettingsKey;
+}
+
+export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> = ({
+  token,
+  agencyId,
+  locale,
+  settingKey,
+}) => {
+  const t = useMemo(() => getCrmS12Translations(locale), [locale]);
+  const [settings, setSettings] = useState<CrmAgencySettingsState | null>(null);
+  const [stripeKey, setStripeKey] = useState('');
+  const [linkTitle, setLinkTitle] = useState('');
+  const [linkUrl, setLinkUrl] = useState('');
+  const [annTitle, setAnnTitle] = useState('');
+  const [annBody, setAnnBody] = useState('');
+  const [tokens, setTokens] = useState<CrmPrivateTokenView[]>([]);
+  const [newTokenName, setNewTokenName] = useState('');
+  const [revealedSecret, setRevealedSecret] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+
+  const apiBase = `/api/v1/agencies/${encodeURIComponent(agencyId)}/settings`;
+  const headers = useMemo(
+    () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }),
+    [token]
+  );
+
+  const showToast = useCallback((kind: 'ok' | 'error', text: string) => {
+    setToast({ kind, text });
+    window.setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  useEffect(() => {
+    const load = async () => {
+      const res = await apiFetch(apiBase, { headers });
+      if (res.ok) setSettings(((await res.json()) as { settings: CrmAgencySettingsState }).settings);
+      if (settingKey === 'private_integrations' || settingKey === 'api_keys') {
+        const tRes = await apiFetch(`${apiBase}/private-tokens`, { headers });
+        if (tRes.ok) setTokens(((await tRes.json()) as { tokens: CrmPrivateTokenView[] }).tokens);
+      }
+    };
+    void load();
+  }, [apiBase, headers, settingKey]);
+
+  if (!settings) return null;
+
+  const saveSettings = async (patch: Partial<CrmAgencySettingsState>) => {
+    const res = await apiFetch(apiBase, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(patch),
+    });
+    if (res.ok) {
+      setSettings(((await res.json()) as { settings: CrmAgencySettingsState }).settings);
+      showToast('ok', 'Agency settings saved');
+    }
+  };
+
+  return (
+    <div className="space-y-4 text-xs">
+      {toast && (
+        <div
+          className={`fixed bottom-4 right-4 z-50 px-4 py-2 rounded-lg font-semibold shadow-lg ${
+            toast.kind === 'ok' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
+          }`}
+        >
+          {toast.text}
+        </div>
+      )}
+
+      {settingKey === 'company' && (
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+          <div className="font-bold text-sm text-slate-900">Agency Company & White-Label Branding</div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <input
+              type="text"
+              value={settings.companyName}
+              onChange={(e) => setSettings({ ...settings, companyName: e.target.value })}
+              placeholder="Company Name"
+              className="px-3 py-1.5 rounded-lg border border-slate-200"
+            />
+            <input
+              type="text"
+              value={settings.whiteLabelDomain}
+              onChange={(e) => setSettings({ ...settings, whiteLabelDomain: e.target.value })}
+              placeholder="White-Label Domain"
+              className="px-3 py-1.5 rounded-lg border border-slate-200 font-mono"
+            />
+          </div>
+          <textarea
+            rows={3}
+            value={settings.customCss}
+            onChange={(e) => setSettings({ ...settings, customCss: e.target.value })}
+            placeholder="Custom CSS"
+            className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono"
+          />
+          <button
+            type="button"
+            onClick={() => void saveSettings(settings)}
+            className="px-4 py-2 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
+          >
+            {t.labels.saveChanges}
+          </button>
+        </div>
+      )}
+
+      {settingKey === 'stripe' && (
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+          <div className="font-bold text-sm text-slate-900">Stripe Connect (SaaS Billing & Rebilling)</div>
+          <div className="text-slate-600">
+            Status: {settings.stripeConnected ? `Connected (${settings.stripeAccountMasked})` : 'Not connected'}
+          </div>
+          <div className="flex gap-2">
+            <input
+              type="password"
+              placeholder="sk_live_..."
+              value={stripeKey}
+              onChange={(e) => setStripeKey(e.target.value)}
+              className="px-3 py-1.5 rounded-lg border border-slate-200 flex-1 font-mono"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await apiFetch(`${apiBase}/stripe/connect`, {
+                  method: 'POST',
+                  headers,
+                  body: JSON.stringify({ apiKey: stripeKey }),
+                });
+                if (res.ok) {
+                  setSettings(((await res.json()) as { settings: CrmAgencySettingsState }).settings);
+                  setStripeKey('');
+                  showToast('ok', 'Stripe Connect encrypted and saved');
+                }
+              }}
+              className="px-4 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
+            >
+              {t.labels.connectStripe}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {settingKey === 'compliance' && (
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+          <div className="font-bold text-sm text-slate-900">Compliance (HIPAA / LGPD / GDPR)</div>
+          {(['complianceHipaa', 'complianceLgpd', 'complianceGdpr'] as const).map((k) => (
+            <label key={k} className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={settings[k]}
+                onChange={(e) => setSettings({ ...settings, [k]: e.target.checked })}
+              />
+              <span className="uppercase">{k.replace('compliance', '')}</span>
+            </label>
+          ))}
+          <button
+            type="button"
+            onClick={() => void saveSettings(settings)}
+            className="px-4 py-2 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
+          >
+            {t.labels.saveChanges}
+          </button>
+        </div>
+      )}
+
+      {settingKey === 'custom_menu_links' && (
+        <div className="space-y-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-2">
+            <input
+              type="text"
+              placeholder="Link title"
+              value={linkTitle}
+              onChange={(e) => setLinkTitle(e.target.value)}
+              className="px-3 py-1.5 rounded-lg border border-slate-200"
+            />
+            <input
+              type="text"
+              placeholder="https://..."
+              value={linkUrl}
+              onChange={(e) => setLinkUrl(e.target.value)}
+              className="px-3 py-1.5 rounded-lg border border-slate-200 flex-1 font-mono"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await apiFetch(`${apiBase}/custom-menu-links`, {
+                  method: 'POST',
+                  headers,
+                  body: JSON.stringify({ title: linkTitle, url: linkUrl, openMode: 'new_tab', visibility: 'all' }),
+                });
+                if (res.ok) {
+                  const d = (await res.json()) as { link: CrmAgencySettingsState['customMenuLinks'][number] };
+                  setSettings({ ...settings, customMenuLinks: [...settings.customMenuLinks, d.link] });
+                  setLinkTitle('');
+                  setLinkUrl('');
+                  showToast('ok', 'Custom menu link added');
+                } else {
+                  showToast('error', 'Valid http(s) URL required');
+                }
+              }}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> {t.labels.addLink}
+            </button>
+          </div>
+          <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+            {settings.customMenuLinks.map((l) => (
+              <div key={l.id} className="px-4 py-3 flex items-center justify-between">
+                <div>
+                  <div className="font-semibold text-slate-900">{l.title}</div>
+                  <div className="font-mono text-[11px] text-blue-600">{l.url}</div>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-slate-100">{l.openMode}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {settingKey === 'announcements' && (
+        <div className="space-y-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
+            <input
+              type="text"
+              placeholder="Announcement title"
+              value={annTitle}
+              onChange={(e) => setAnnTitle(e.target.value)}
+              className="w-full px-3 py-1.5 rounded-lg border border-slate-200"
+            />
+            <textarea
+              rows={2}
+              placeholder="Message body"
+              value={annBody}
+              onChange={(e) => setAnnBody(e.target.value)}
+              className="w-full px-3 py-1.5 rounded-lg border border-slate-200"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                if (!annTitle.trim() || !annBody.trim()) return;
+                const res = await apiFetch(`${apiBase}/announcements`, {
+                  method: 'POST',
+                  headers,
+                  body: JSON.stringify({ title: annTitle, body: annBody, placement: 'changelog' }),
+                });
+                if (res.ok) {
+                  const d = (await res.json()) as { announcement: CrmAgencySettingsState['announcements'][number] };
+                  setSettings({ ...settings, announcements: [d.announcement, ...settings.announcements] });
+                  setAnnTitle('');
+                  setAnnBody('');
+                  showToast('ok', 'Announcement published');
+                }
+              }}
+              className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
+            >
+              {t.labels.createAnnouncement}
+            </button>
+          </div>
+          <div className="space-y-2">
+            {settings.announcements.map((a) => (
+              <div key={a.id} className="bg-white border border-slate-200 rounded-xl p-4">
+                <div className="font-bold text-slate-900">{a.title}</div>
+                <p className="text-slate-600 mt-1">{a.body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {(settingKey === 'private_integrations' || settingKey === 'api_keys') && (
+        <div className="space-y-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-4 flex gap-2">
+            <input
+              type="text"
+              placeholder="Agency key name"
+              value={newTokenName}
+              onChange={(e) => setNewTokenName(e.target.value)}
+              className="px-3 py-1.5 rounded-lg border border-slate-200 flex-1"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                if (!newTokenName.trim()) return;
+                const res = await apiFetch(`${apiBase}/private-tokens`, {
+                  method: 'POST',
+                  headers,
+                  body: JSON.stringify({ name: newTokenName, scopes: ['locations.write', 'turbostatic.manage'] }),
+                });
+                if (res.ok) {
+                  const d = (await res.json()) as { token: CrmPrivateTokenView; rawSecret: string };
+                  setTokens([d.token, ...tokens]);
+                  setRevealedSecret(d.rawSecret);
+                  setNewTokenName('');
+                }
+              }}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
+            >
+              <KeyRound className="w-3.5 h-3.5" /> {t.labels.createToken}
+            </button>
+          </div>
+          {revealedSecret && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 font-mono text-[11px] break-all">
+              Agency Secret (shown once): <strong>{revealedSecret}</strong>
+            </div>
+          )}
+          <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+            {tokens.map((tk) => (
+              <div key={tk.id} className="px-4 py-3 flex items-center justify-between">
+                <span className="font-semibold text-slate-900">{tk.name}</span>
+                <span className="font-mono text-slate-500">{tk.prefix}...</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {settingKey === 'security' && (
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+          <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
+            <ShieldCheck className="w-4 h-4 text-emerald-600" /> Global Security Policy (Kore-Base)
+          </div>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.requireAdmin2fa}
+              onChange={(e) => setSettings({ ...settings, requireAdmin2fa: e.target.checked })}
+            />
+            <span>Require 2FA / TOTP for all agency administrators</span>
+          </label>
+          <input
+            type="text"
+            value={settings.ipAllowlist}
+            onChange={(e) => setSettings({ ...settings, ipAllowlist: e.target.value })}
+            placeholder="IP Allowlist (comma separated)"
+            className="w-full px-3 py-1.5 rounded-lg border border-slate-200 font-mono"
+          />
+          <button
+            type="button"
+            onClick={() => void saveSettings(settings)}
+            className="px-4 py-2 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
+          >
+            {t.labels.saveChanges}
+          </button>
+        </div>
+      )}
+
+      {settingKey === 'audit_logs' && (
+        <div className="bg-white border border-slate-200 rounded-xl p-5 flex items-center justify-between">
+          <div>
+            <div className="font-bold text-sm text-slate-900">Agency Audit Logs</div>
+            <p className="text-slate-600">Download full immutable Kore-Base audit trail as sanitized CSV.</p>
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await apiFetch(`${apiBase}/audit-logs/export.csv`, {
+                headers: { Authorization: `Bearer ${token}` },
+              });
+              if (!res.ok) return;
+              const csv = await res.text();
+              const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = 'agency-audit-logs.csv';
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+            className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" /> {t.labels.exportLogs}
+          </button>
+        </div>
+      )}
+
+      {settingKey === 'system_emails' && (
+        <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+          {settings.systemEmailTemplates.map((tpl) => (
+            <div key={tpl.key} className="px-4 py-3 flex items-center justify-between">
+              <div>
+                <div className="font-semibold text-slate-900">{tpl.label}</div>
+                <div className="text-[11px] text-slate-500">{tpl.subject}</div>
+              </div>
+              <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">Enabled</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {settingKey === 'reviews_in_conversation' && (
+        <div className="bg-white border border-slate-200 rounded-xl p-5 flex items-center justify-between">
+          <div>
+            <div className="font-bold text-sm text-slate-900">Reviews in Conversation</div>
+            <p className="text-slate-600">Mirror incoming Google & Facebook reviews into sub-account Conversation threads.</p>
+          </div>
+          <input
+            type="checkbox"
+            checked={settings.reviewsInConversations}
+            onChange={(e) => void saveSettings({ reviewsInConversations: e.target.checked })}
+            className="w-4 h-4 cursor-pointer"
+          />
+        </div>
+      )}
+
+      {!['company', 'stripe', 'compliance', 'custom_menu_links', 'announcements', 'private_integrations', 'api_keys', 'security', 'audit_logs', 'system_emails', 'reviews_in_conversation'].includes(settingKey) && (
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-2">
+          <div className="font-bold text-sm text-slate-900 capitalize">{settingKey.replace(/_/g, ' ')}</div>
+          <p className="text-slate-600">
+            Agency configuration active (Phone: {settings.phoneProvider} | Email: {settings.emailProvider} | Max Concurrent Workflows: {settings.maxConcurrentWorkflows}).
+          </p>
+        </div>
+      )}
+    </div>
+  );
+};

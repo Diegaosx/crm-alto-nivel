@@ -125,6 +125,21 @@ const MarketplaceModuleView = React.lazy(() =>
     default: m.MarketplaceModuleView,
   }))
 );
+const SubAccountSettingsModuleView = React.lazy(() =>
+  import('../settings/SubAccountSettingsModuleView').then((m) => ({
+    default: m.SubAccountSettingsModuleView,
+  }))
+);
+const AgencyViewModule = React.lazy(() =>
+  import('../agency/AgencyViewModule').then((m) => ({
+    default: m.AgencyViewModule,
+  }))
+);
+const AgencySettingsModuleView = React.lazy(() =>
+  import('../agency/AgencySettingsModuleView').then((m) => ({
+    default: m.AgencySettingsModuleView,
+  }))
+);
 
 const SIDEBAR_STORAGE_KEY = 'crm_alto_nivel_sidebar_collapsed';
 
@@ -864,6 +879,27 @@ export function GhlShellLayout({
       if (item?.koreView === 'settings' && isSystemAdmin) {
         return <SettingsView token={token} locale={locale} />;
       }
+      return (
+        <SubAccountSettingsModuleView
+          token={token}
+          locationId={activeLocation.id}
+          locale={locale}
+          settingKey={activeSubSetting}
+          onOpenBrandBoards={() => handleNavigateSubPath('/marketing/brand-boards')}
+        />
+      );
+    }
+
+    if (mode === 'agency' && activeAgency?.id) {
+      return (
+        <AgencyViewModule
+          token={token}
+          agencyId={activeAgency.id}
+          locale={locale}
+          moduleKey={activeAgencyModule}
+          onSwitchToLocation={handleSelectLocation}
+        />
+      );
     }
 
     if (mode === 'agency_settings') {
@@ -889,6 +925,16 @@ export function GhlShellLayout({
       }
       if (item?.koreView === 'settings' && isSystemAdmin) {
         return <SettingsView token={token} locale={locale} />;
+      }
+      if (activeAgency?.id) {
+        return (
+          <AgencySettingsModuleView
+            token={token}
+            agencyId={activeAgency.id}
+            locale={locale}
+            settingKey={activeAgencySetting}
+          />
+        );
       }
     }
 
