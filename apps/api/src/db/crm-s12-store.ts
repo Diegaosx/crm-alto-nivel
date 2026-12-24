@@ -30,7 +30,7 @@ import {
 import { env } from '../config/env';
 import { encryptSecretAtRest } from '../security/crypto-shield';
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_DIR = env.DATA_DIR;
 const STORE_FILE = path.join(DATA_DIR, 'crm-s12-store.json');
 
 function makeId(prefix: string): string {

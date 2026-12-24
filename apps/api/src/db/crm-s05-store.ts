@@ -1,3 +1,4 @@
+import { env } from '../config/env';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,7 +37,7 @@ interface S05PersistedState {
   seededLocations: string[];
 }
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_DIR = env.DATA_DIR;
 const DATA_FILE = path.join(DATA_DIR, 'crm-s05-store.json');
 
 function genId(prefix: string): string {

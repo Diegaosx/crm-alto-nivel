@@ -1,3 +1,4 @@
+import { env } from '../config/env';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -137,7 +138,7 @@ export class CrmS10Store {
   private state: CrmS10State;
 
   constructor(customPath?: string) {
-    this.filePath = customPath ?? path.resolve(process.cwd(), '.data', 'crm-s10-store.json');
+    this.filePath = customPath ?? path.join(env.DATA_DIR, 'crm-s10-store.json');
     this.state = this.load();
   }
 

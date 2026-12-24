@@ -64,7 +64,7 @@ interface S07State {
   seededLocations: string[];
 }
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_DIR = env.DATA_DIR;
 const STORE_FILE = path.join(DATA_DIR, 'crm-s07-store.json');
 
 function emptyState(): S07State {

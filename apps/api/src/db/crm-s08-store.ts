@@ -23,7 +23,7 @@ import {
   verifyWebhookSignature,
 } from '../security/crypto-shield';
 
-const STORE_FILE = path.resolve(process.cwd(), '.data', 'crm-s08-store.json');
+const STORE_FILE = path.join(env.DATA_DIR, 'crm-s08-store.json');
 const MAX_EXECUTION_STEPS = 40;
 
 interface StoredWorkflow extends Omit<CrmWorkflow, 'hasInboundHmacSecret' | 'maskedInboundHmacSecret'> {

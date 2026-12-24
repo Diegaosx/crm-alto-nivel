@@ -1,3 +1,4 @@
+import { env } from '../config/env';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +28,7 @@ import { crmStore } from './crm-store';
 import { isSafeHttpUrl } from './crm-s08-store';
 import { turboStaticBridge } from '../services/turbo-static-bridge';
 
-const STORE_FILE = path.resolve(process.cwd(), '.data', 'crm-s09-store.json');
+const STORE_FILE = path.join(env.DATA_DIR, 'crm-s09-store.json');
 
 interface S09State {
   seededLocations: string[];

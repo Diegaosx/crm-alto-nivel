@@ -62,7 +62,7 @@ interface S11StoreState {
   marketplaceTickets: CrmMarketplaceTicket[];
 }
 
-const DEFAULT_STORE_FILE = path.resolve(process.cwd(), '.data', 'crm-s11-store.json');
+const DEFAULT_STORE_FILE = path.join(env.DATA_DIR, 'crm-s11-store.json');
 const MEDIA_LIMIT_BYTES = 5 * 1024 * 1024 * 1024; // 5 GB
 
 const MARKETPLACE_CATALOG: CrmMarketplaceApp[] = [
