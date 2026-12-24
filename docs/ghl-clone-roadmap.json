@@ -109,9 +109,9 @@
       "id": "S12-SETTINGS-AGENCY-VIEW",
       "order": 12,
       "title": "Sub-Account Settings Completo (22 Telas: My Business, Business Services, Other Settings + Custom Objects/Scoring/Domains via Turbo-Static/Private Integrations/Labs/Audit Logs) + Agency View Completa (20 Modulos + 21 Agency Settings + Template Library via Turbo-Static + Snapshots + SaaS/Reselling)",
-      "status": "pending",
-      "commit": null,
-      "completedAt": null
+      "status": "completed",
+      "commit": "6f29e7a",
+      "completedAt": "2026-12-24T12:36:03Z"
     }
   ]
 }
