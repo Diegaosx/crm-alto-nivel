@@ -12,7 +12,7 @@
 | `QA-01` | Shell Global, Abas Unicas, Full-Width, Rotas/Aliases e Botoes | `completed` | `468976a` | `2026-12-24T19:14:13Z` |
 | `QA-02` | i18n 100% (`pt-BR` com acentuacao nativa, `es`, `en`) — Zero Ingles Vazando | `completed` | `4aed58d` | `2026-12-24T19:42:03Z` |
 | `QA-03` | Paridade GoHighLevel: Onboarding Ask AI (`/ask-ai`) + Dashboard (`/dashboard`) | `completed` | `4b07b97` | `2026-12-24T20:05:49Z` |
-| `QA-04` | QA Profundo: Conversas (3 Colunas), Calendarios, Contatos (Ficha 360) e Oportunidades | `pending` | — | — |
+| `QA-04` | QA Profundo: Conversas (3 Colunas), Calendarios, Contatos (Ficha 360) e Oportunidades | `completed` | `a107433` | `2026-12-24T20:36:03Z` |
 | `QA-05` | QA Profundo: Pagamentos (11 Abas + 7 Settings), Automacao (Canvas), AI Studio e Agentes IA | `pending` | — | — |
 | `QA-06` | QA Profundo: Marketing (Social Planner GHL), Sites (13 Abas) e Bridge Turbo-Static | `pending` | — | — |
 | `QA-07` | QA Profundo: Membros, Midia, Reputacao, Relatorios, Marketplace, Settings (22) e Agencia (20+21) | `pending` | — | — |
@@ -47,12 +47,12 @@
 - [x] Validar `npm run lint && npm test && npm run build`
 
 ### `QA-04` — Conversas, Calendarios, Contatos (360) e Oportunidades (CRUD Completo)
-- [ ] Corrigir layout full-height 3 colunas de Conversas, eliminar scrollbar horizontal do composer e truncamento das pills de filtro
-- [ ] Garantir CRUD completo (API + UI + confirmacao) em Conversas (Threads, Manual Actions `DELETE`, Snippets, Trigger Links)
-- [ ] Aprimorar grade horaria Dia/Semana e drawer de detalhes em Calendarios + Booking Widget + CRUD completo em `calendar-groups`, `calendar-services`, `calendar-rentals`, `calendar-connections`, Calendarios e Agendamentos
-- [ ] Validar Smart Lists (`PATCH`/`DELETE`), 14 acoes em massa, Empresas (14 colunas), Import/Export CSV, Notas (`PATCH`/`DELETE`), Tarefas e Ficha 360 em Contatos
-- [ ] Validar Kanban full-width com drag-and-drop, acoes rapidas no card, Lista, Previsao e CRUD completo de Pipelines/Etapas e Oportunidades
-- [ ] Validar `npm run lint && npm test && npm run build`
+- [x] Corrigir layout full-height 3 colunas de Conversas, eliminar scrollbar horizontal do composer e truncamento das pills de filtro
+- [x] Garantir CRUD completo (API + UI + confirmacao) em Conversas (Threads, Manual Actions `DELETE`, Snippets, Trigger Links)
+- [x] Aprimorar grade horaria Dia/Semana e drawer de detalhes em Calendarios + Booking Widget + CRUD completo em `calendar-groups`, `calendar-services`, `calendar-rentals`, `calendar-connections`, Calendarios e Agendamentos
+- [x] Validar Smart Lists (`PATCH`/`DELETE`), 14 acoes em massa, Empresas (14 colunas), Import/Export CSV, Notas (`PATCH`/`DELETE`), Tarefas e Ficha 360 em Contatos
+- [x] Validar Kanban full-width com drag-and-drop, acoes rapidas no card, Lista, Previsao e CRUD completo de Pipelines/Etapas e Oportunidades
+- [x] Validar `npm run lint && npm test && npm run build`
 
 ### `QA-05` — Pagamentos, Automacao, AI Studio e Agentes de IA (CRUD Completo)
 - [ ] Validar 11 abas + 7 Settings de Pagamentos + CRUD completo (API + UI) em Faturas/Orcamentos, Documentos (`PATCH`/`DELETE`), Pedidos (`DELETE`), Assinaturas (`PATCH`/`DELETE`), Links, Produtos (`PATCH`), Colecoes (`PATCH`/`DELETE`), Cupons (`PATCH`) e Vale-Presentes (`PATCH`/`DELETE`)

@@ -41,9 +41,9 @@
       "id": "QA-04-CORE-CRM-CONVERSATIONS-CALENDARS-CONTACTS-OPPS",
       "order": 4,
       "title": "QA Profundo, Paridade e CRUD Completo (API+UI): Conversas 3 Colunas, Calendarios (Grupos/Servicos/Locacoes/Conexoes/Agendamentos), Contatos (Smart Lists/Notas/Tarefas/Empresas/360) e Oportunidades",
-      "status": "pending",
-      "commit": null,
-      "completedAt": null
+      "status": "completed",
+      "commit": "a107433",
+      "completedAt": "2026-12-24T20:36:03Z"
     },
     {
       "id": "QA-05-PAYMENTS-AUTOMATION-AI",
