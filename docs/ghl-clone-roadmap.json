@@ -77,9 +77,9 @@
       "id": "S08-AUTOMATION-WORKFLOWS",
       "order": 8,
       "title": "Automation Completo (Workflow Visual Canvas Builder 4 Abas, Catalogo Triggers/Actions incluindo Eventos do Turbo-Static, If/Else, Wait, Split, Goal, Motor Assincrono BullMQ, Overview e Global Workflow Settings)",
-      "status": "pending",
-      "commit": null,
-      "completedAt": null
+      "status": "completed",
+      "commit": "5a149c4",
+      "completedAt": "2026-12-24T10:36:26Z"
     },
     {
       "id": "S09-AI-STUDIO-AGENTS",
