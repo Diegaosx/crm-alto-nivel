@@ -33,6 +33,29 @@ interface GhlHeaderProps {
   onOpenProfileMenu: () => void;
 }
 
+function resolveActiveHeaderTabKey(tabs: SubNavTabDef[], activeSubPath: string): string | null {
+  const clean = (activeSubPath || '').replace(/\/+$/, '') || '/';
+  // 1. Exact match on tab path or dropdown item path
+  for (const tab of tabs) {
+    if (tab.path === clean || tab.dropdown?.some((d) => d.path === clean)) {
+      return tab.key;
+    }
+  }
+  // 2. Longest prefix match across all tab/dropdown paths
+  let bestKey: string | null = null;
+  let bestLen = -1;
+  for (const tab of tabs) {
+    const candidates = [tab.path, ...(tab.dropdown?.map((d) => d.path) ?? [])];
+    for (const candidate of candidates) {
+      if (clean.startsWith(`${candidate}/`) && candidate.length > bestLen) {
+        bestLen = candidate.length;
+        bestKey = tab.key;
+      }
+    }
+  }
+  return bestKey;
+}
+
 export function GhlHeader({
   locale,
   title,
@@ -51,10 +74,15 @@ export function GhlHeader({
   onOpenProfileMenu,
 }: GhlHeaderProps) {
   const t = getCrmShellTranslations(locale);
-  const [openDropdownKey, setOpenDropdownKey] = useState<string | null>(null);
+  const [openDropdown, setOpenDropdown] = useState<{ key: string; left: number } | null>(null);
+  const activeTabKey = resolveActiveHeaderTabKey(tabs, activeSubPath);
+
+  const openDropdownTab = openDropdown
+    ? tabs.find((tab) => tab.key === openDropdown.key && tab.dropdown?.length)
+    : undefined;
 
   return (
-    <header className="h-[50px] shrink-0 bg-white border-b border-slate-200 px-3 sm:px-4 flex items-center justify-between gap-3 z-30">
+    <header className="h-[50px] shrink-0 bg-white border-b border-slate-200 px-3 sm:px-4 flex items-center justify-between gap-3 z-30 relative">
       {/* Left: Mobile menu trigger + Active Module Title + Horizontal Top Sub-Nav */}
       <div className="flex items-center gap-3 min-w-0 flex-1 overflow-x-auto no-scrollbar">
         <button
@@ -84,20 +112,24 @@ export function GhlHeader({
           >
             {tabs.map((tab) => {
               const label = t.subNav[tab.labelKey] || tab.fallbackLabel;
-              const isActive =
-                activeSubPath === tab.path ||
-                Boolean(tab.dropdown?.some((d) => d.path === activeSubPath));
+              const isActive = activeTabKey === tab.key;
               const hasDropdown = Boolean(tab.dropdown && tab.dropdown.length > 0);
 
               return (
                 <div key={tab.key} className="relative h-full flex items-center shrink-0">
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={(e) => {
                       if (hasDropdown) {
-                        setOpenDropdownKey((prev) => (prev === tab.key ? null : tab.key));
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const maxLeft = Math.max(12, window.innerWidth - 230);
+                        setOpenDropdown((prev) =>
+                          prev?.key === tab.key
+                            ? null
+                            : { key: tab.key, left: Math.min(rect.left, maxLeft) }
+                        );
                       } else {
-                        setOpenDropdownKey(null);
+                        setOpenDropdown(null);
                         onSelectTabPath(tab.path);
                       }
                     }}
@@ -123,39 +155,6 @@ export function GhlHeader({
                     )}
                     {hasDropdown && <ChevronDown className="w-3 h-3 opacity-70" />}
                   </button>
-
-                  {hasDropdown && openDropdownKey === tab.key && (
-                    <>
-                      <div
-                        className="fixed inset-0 z-40"
-                        onClick={() => setOpenDropdownKey(null)}
-                        aria-hidden="true"
-                      />
-                      <div className="fixed sm:absolute left-auto top-[50px] z-50 min-w-[200px] bg-white border border-slate-200 rounded-lg shadow-xl py-1">
-                        {tab.dropdown!.map((d) => {
-                          const dLabel = t.subNav[d.labelKey] || d.fallbackLabel;
-                          const dActive = activeSubPath === d.path;
-                          return (
-                            <button
-                              key={d.key}
-                              type="button"
-                              onClick={() => {
-                                setOpenDropdownKey(null);
-                                onSelectTabPath(d.path);
-                              }}
-                              className={`w-full px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
-                                dActive
-                                  ? 'bg-blue-50 text-[#2563eb] font-semibold'
-                                  : 'text-slate-700 hover:bg-slate-50'
-                              }`}
-                            >
-                              {dLabel}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </>
-                  )}
                 </div>
               );
             })}
@@ -163,8 +162,44 @@ export function GhlHeader({
         )}
       </div>
 
+      {openDropdown && openDropdownTab?.dropdown && (
+        <>
+          <div
+            className="fixed inset-0 z-[55]"
+            onClick={() => setOpenDropdown(null)}
+            aria-hidden="true"
+          />
+          <div
+            className="fixed top-[50px] z-[60] min-w-[210px] bg-white border border-slate-200 rounded-lg shadow-xl py-1"
+            style={{ left: `${openDropdown.left}px` }}
+          >
+            {openDropdownTab.dropdown.map((d) => {
+              const dLabel = t.subNav[d.labelKey] || d.fallbackLabel;
+              const dActive = activeSubPath === d.path;
+              return (
+                <button
+                  key={d.key}
+                  type="button"
+                  onClick={() => {
+                    setOpenDropdown(null);
+                    onSelectTabPath(d.path);
+                  }}
+                  className={`w-full px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
+                    dActive
+                      ? 'bg-blue-50 text-[#2563eb] font-semibold'
+                      : 'text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {dLabel}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+
       {/* Right Global Controls — exact GHL v2 order (NO official GHL support chat) */}
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-2.5 shrink-0 pl-1">
         {/* 1. Wallet Credits Pill */}
         <button
           type="button"

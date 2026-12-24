@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AUTOMATION_TABS,
   AutomationTopTab,
   CrmAutomationOverview,
   CrmGlobalWorkflowSettings,
@@ -15,7 +14,6 @@ import {
 } from '@kore-base/shared';
 import {
   AlertTriangle,
-  BarChart3,
   CheckCircle2,
   Copy,
   FileJson,
@@ -25,9 +23,7 @@ import {
   Plus,
   Save,
   Search,
-  Settings,
   Trash2,
-  Workflow,
   X,
 } from 'lucide-react';
 import { apiFetch } from '../../api';
@@ -40,12 +36,6 @@ interface AutomationModuleViewProps {
   activeSubPath: string;
   onNavigateSubPath: (subPath: string) => void;
 }
-
-const TAB_TO_PATH: Record<AutomationTopTab, string> = {
-  workflows: '/automation/workflows',
-  overview: '/automation/overview',
-  settings: '/automation/workflows/settings',
-};
 
 const WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -60,7 +50,6 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
   locationId,
   locale,
   activeSubPath,
-  onNavigateSubPath,
 }) => {
   const t = useMemo(() => getCrmS08Translations(locale), [locale]);
   const [activeTab, setActiveTab] = useState<AutomationTopTab>(() => resolveTab(activeSubPath));
@@ -108,6 +97,7 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
 
   useEffect(() => {
     setActiveTab(resolveTab(activeSubPath));
+    setOpenWorkflow(null);
   }, [activeSubPath]);
 
   const loadWorkflows = useCallback(async () => {
@@ -151,12 +141,6 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
     if (activeTab === 'overview') void loadOverview();
     if (activeTab === 'settings') void loadGlobalSettings();
   }, [activeTab, loadGlobalSettings, loadOverview, loadWorkflows]);
-
-  const handleSelectTopTab = (tab: AutomationTopTab) => {
-    setActiveTab(tab);
-    setOpenWorkflow(null);
-    onNavigateSubPath(TAB_TO_PATH[tab]);
-  };
 
   const handleCreateWorkflow = async () => {
     if (!newName.trim() && createModal !== 'recipe') {
@@ -312,44 +296,20 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* 3 Top Navigation Tabs */}
-      <div className="bg-white border border-slate-200 rounded-xl px-4 flex items-center justify-between gap-4 shadow-sm">
-        <div className="flex items-center gap-1 overflow-x-auto">
-          {AUTOMATION_TABS.map((tabKey) => (
-            <button
-              key={tabKey}
-              type="button"
-              onClick={() => handleSelectTopTab(tabKey)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-3 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-                activeTab === tabKey
-                  ? 'border-blue-600 text-blue-600'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {tabKey === 'workflows' && <Workflow className="w-3.5 h-3.5" />}
-              {tabKey === 'overview' && <BarChart3 className="w-3.5 h-3.5" />}
-              {tabKey === 'settings' && <Settings className="w-3.5 h-3.5" />}
-              {t.tabs[tabKey]}
-            </button>
-          ))}
+      {toast && (
+        <div
+          className={`fixed bottom-5 right-5 z-50 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg shadow-lg text-xs font-semibold ${
+            toast.kind === 'ok' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
+          }`}
+        >
+          {toast.kind === 'ok' ? (
+            <CheckCircle2 className="w-4 h-4" />
+          ) : (
+            <AlertTriangle className="w-4 h-4" />
+          )}
+          {toast.text}
         </div>
-        {toast && (
-          <div
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium ${
-              toast.kind === 'ok'
-                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                : 'bg-rose-50 text-rose-700 border border-rose-200'
-            }`}
-          >
-            {toast.kind === 'ok' ? (
-              <CheckCircle2 className="w-3.5 h-3.5" />
-            ) : (
-              <AlertTriangle className="w-3.5 h-3.5" />
-            )}
-            {toast.text}
-          </div>
-        )}
-      </div>
+      )}
 
       {/* TAB 1: WORKFLOWS LIST VIEW */}
       {activeTab === 'workflows' && (
@@ -403,7 +363,7 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                {t.list.createBtn}
+                {t.list.createBtn.replace(/^\+\s*/, '')}
               </button>
             </div>
           </div>

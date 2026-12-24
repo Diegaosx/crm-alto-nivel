@@ -60,7 +60,6 @@ export function OpportunitiesModuleView({
   locationId,
   locale,
   activeSubPath,
-  onNavigateSubPath,
   forceTab,
 }: OpportunitiesModuleViewProps) {
   const t = getCrmS05Translations(locale);
@@ -486,57 +485,26 @@ export function OpportunitiesModuleView({
 
   return (
     <div className="space-y-4">
-      {/* Sub-navigation pills */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-1">
-          {(
-            [
-              { key: 'list', label: t.opportunities.tabs.list, path: '/opportunities/list' },
-              { key: 'forecast', label: t.opportunities.tabs.forecast, path: '/opportunities/forecast' },
-              { key: 'pipelines', label: t.opportunities.tabs.pipelines, path: '/opportunities/pipeline' },
-              {
-                key: 'bulk_actions',
-                label: t.opportunities.tabs.bulkActions,
-                path: '/opportunities/bulk-actions',
-              },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => onNavigateSubPath(tab.path)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors ${
-                activeTab === tab.key
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+      {(activeTab === 'list' || activeTab === 'forecast') && pipelines.length > 0 && (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <select
+            value={selectedPipelineId}
+            onChange={(e) => setSelectedPipelineId(e.target.value)}
+            className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            {pipelines.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          {activeTab === 'list' && (
+            <span className="px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-[11px] font-semibold text-blue-700">
+              {t.opportunities.countTemplate.replace('{count}', String(opportunities.length))}
+            </span>
+          )}
         </div>
-
-        {(activeTab === 'list' || activeTab === 'forecast') && pipelines.length > 0 && (
-          <div className="flex items-center gap-2">
-            <select
-              value={selectedPipelineId}
-              onChange={(e) => setSelectedPipelineId(e.target.value)}
-              className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              {pipelines.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-            {activeTab === 'list' && (
-              <span className="px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-[11px] font-semibold text-blue-700">
-                {t.opportunities.countTemplate.replace('{count}', String(opportunities.length))}
-              </span>
-            )}
-          </div>
-        )}
-      </div>
+      )}
 
       {/* TAB 1: OPPORTUNITIES (KANBAN + LIST) */}
       {activeTab === 'list' && (
@@ -1666,7 +1634,7 @@ export function OpportunitiesModuleView({
                     className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs font-medium flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3 h-3" />
-                    {t.opportunities.pipelines.addStage}
+                    {t.opportunities.pipelines.addStage.replace(/^\+\s*/, '')}
                   </button>
                 </div>
 

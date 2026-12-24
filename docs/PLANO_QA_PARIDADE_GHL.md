@@ -37,6 +37,25 @@ Apos publicar o CRM via imagem Docker no Railway e inspecionar todos os modulos 
 
 ---
 
+## 1.1. Entregas Ja Validadas ao Vivo e Blindadas Contra Regressao (NAO REVERTER)
+
+Antes de iniciar `QA-02` ate `QA-08`, todas as entregas abaixo ja foram implementadas, testadas e validadas ao vivo em `https://crm.hubagy.com` (commits `333663a`, `cc9de9a`, `8533b35`, `d6c2b48` e `QA-01`). **NENHUM ciclo autonomo subsequente pode sobrescrever, simplificar ou regredir estes comportamentos:**
+
+1. **Motor de IA do Sistema (`/settings/ai-engine`, exclusivo `UserRole.ADMIN`) + Integracao Profunda HubAgy & OpenRouter (`333663a`):**
+   - Protocolo padrao HubAgy `openai` (OpenAI-compatible) com suporte a `anthropic`, busca dinamica de modelos reais (`models` live), persistencia de `conversation_id` por thread, suporte a modo agente (`agent mode`), fallback automatico para OpenRouter e chaves criptografadas em repouso com AES-256-GCM.
+2. **Agency Launchpad (`/v2/agency/launchpad`) e Agency Ask AI (`/v2/agency/ask-ai`) (`333663a`, `cc9de9a`, `8533b35`):**
+   - Layout full-bleed limpo sem header duplicado, renderizacao otimista imediata da primeira mensagem do usuario, historico persistente e seletor de modelos reais conectados ao HubAgy/OpenRouter.
+3. **Calendarios v2 (`/calendars/view`) (`333663a`, `8533b35`):**
+   - Paridade visual GoHighLevel v2 ja ativa (seletor de categoria Reunioes/Servicos/Locacoes, engrenagem de configuracoes no `GhlHeader`, acentuacao `pt-BR`/`es`/`en`, grade horaria e menu `+ Novo`). Na `QA-04`, preservar 100% esse visual e aprofundar apenas o CRUD completo (grupos, servicos, locacoes, conexoes, agendamentos) e detalhes do drawer.
+4. **Estabilidade de Producao SPA/Auth & Layout Full-Width Alinhado ao Header (`cc9de9a`, `d6c2b48`):**
+   - Correcao de refresh multi-aba sem logout acidental (`cc9de9a`), eliminacao do flash indevido de `CrmModulePlaceholder` durante carregamento de contexto, `chunkRecovery.ts` com auto-reload inteligente em chunks desatualizados apos deploy, resposta `404` limpa para `/assets/*` inexistentes (sem retornar `index.html`) e paginas full-width alinhadas ao `GhlHeader`.
+5. **Shell Global, Navegacao Unica e Rotas Deterministas (`QA-01-SHELL-NAV-ROUTES`):**
+   - Remocao das barras internas duplicadas de abas em todos os modulos (`Opportunities`, `Payments`, `Automation`, `AI Agents`, `Marketing`, `Sites`, `Memberships`, `Reputation`, `Reporting`, `App Marketplace`).
+   - Remocao de abas redundantes em telas de visao unica (`Launchpad/Ask AI`, `Dashboard`, `AI Studio`, `Media Storage`), mantendo acesso a Visao do Sistema Kore-Base em `/dashboard/system` via menu de perfil.
+   - Botao verde de colapsar sidebar na borda inferior direita (paridade GHL), Location Switcher com `Nome + Cidade/UF` ou dominio amigavel (nunca exibindo `loc_...`), dropdowns `fixed` sem clipping no `GhlHeader`, match exato/prefixo mais longo na aba ativa, `resolveSubAccountRoute` e `resolveAgencyRoute` cobrindo todos os aliases/prefixos (`/ai-studio`, `/launchpad`, `/sites`, `/ai-agents/*`, `/memberships/client-portal*`, `/settings/*`, `/crm-settings`) e eliminacao total de `+ +` duplicado em botoes.
+
+---
+
 ## 2. Roadmap Sequencial de QA, Paridade e Refinamento (`QA-01` a `QA-08`)
 
 Cada etapa abaixo e atomica, independente, verificavel por `npm run lint && npm test && npm run build`, e executada em ordem estrita (`QA-01` -> `QA-08`) via rotina dedicada do Cowork 24/7.

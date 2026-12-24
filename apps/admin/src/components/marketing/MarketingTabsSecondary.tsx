@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AFFILIATE_SUB_TABS,
   AffiliateSubTab,
@@ -23,18 +23,32 @@ interface SharedProps {
   showToast: (kind: 'ok' | 'error', text: string) => void;
 }
 
+function resolveAffiliateSubTab(subPath?: string): AffiliateSubTab {
+  if (!subPath) return 'campaigns';
+  if (subPath.endsWith('/affiliates')) return 'affiliates';
+  if (subPath.endsWith('/payouts')) return 'payouts';
+  if (subPath.endsWith('/media')) return 'media';
+  if (subPath.endsWith('/settings')) return 'settings';
+  return 'campaigns';
+}
+
 export const AffiliateManagerTab: React.FC<
   SharedProps & {
+    activeSubPath?: string;
     campaigns: CrmAffiliateCampaign[];
     affiliates: CrmAffiliateRecord[];
     payouts: CrmAffiliatePayout[];
     onRefresh: () => void;
   }
-> = ({ apiBase, headers, campaigns, affiliates, payouts, onRefresh, showToast }) => {
-  const [sub, setSub] = useState<AffiliateSubTab>('campaigns');
+> = ({ apiBase, headers, activeSubPath, campaigns, affiliates, payouts, onRefresh, showToast }) => {
+  const [sub, setSub] = useState<AffiliateSubTab>(() => resolveAffiliateSubTab(activeSubPath));
   const [name, setName] = useState('');
   const [target, setTarget] = useState('Signature Lead Funnel');
   const [pct, setPct] = useState(20);
+
+  useEffect(() => {
+    setSub(resolveAffiliateSubTab(activeSubPath));
+  }, [activeSubPath]);
 
   return (
     <div className="space-y-4">

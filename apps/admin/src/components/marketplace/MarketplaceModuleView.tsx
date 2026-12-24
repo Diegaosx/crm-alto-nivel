@@ -5,7 +5,6 @@ import {
   CrmMarketplaceTicket,
   Locale,
   MARKETPLACE_FILTER_GROUPS,
-  MARKETPLACE_TABS,
   MarketplaceFilterGroup,
   MarketplaceTabKey,
   getCrmS11Translations,
@@ -21,23 +20,25 @@ interface MarketplaceModuleViewProps {
   onNavigateSubPath: (subPath: string) => void;
 }
 
-const TAB_TO_PATH: Record<MarketplaceTabKey, string> = {
-  all_apps: '/marketplace',
-  installed: '/marketplace/installed',
-  reselling: '/marketplace/reselling',
-  ai_agents: '/marketplace/ai-agents',
-  earnings: '/marketplace/earnings',
-  tickets: '/marketplace/tickets',
-  templates: '/marketplace/templates',
-};
-
 function resolveTab(subPath: string): MarketplaceTabKey {
-  if (subPath.startsWith('/marketplace/installed')) return 'installed';
-  if (subPath.startsWith('/marketplace/reselling')) return 'reselling';
-  if (subPath.startsWith('/marketplace/ai-agents')) return 'ai_agents';
-  if (subPath.startsWith('/marketplace/earnings')) return 'earnings';
-  if (subPath.startsWith('/marketplace/tickets')) return 'tickets';
-  if (subPath.startsWith('/marketplace/templates')) return 'templates';
+  if (subPath.startsWith('/integration/installed') || subPath.startsWith('/marketplace/installed')) {
+    return 'installed';
+  }
+  if (subPath.startsWith('/integration/reselling') || subPath.startsWith('/marketplace/reselling')) {
+    return 'reselling';
+  }
+  if (subPath.startsWith('/integration/ai-agents') || subPath.startsWith('/marketplace/ai-agents')) {
+    return 'ai_agents';
+  }
+  if (subPath.startsWith('/integration/earnings') || subPath.startsWith('/marketplace/earnings')) {
+    return 'earnings';
+  }
+  if (subPath.startsWith('/integration/tickets') || subPath.startsWith('/marketplace/tickets')) {
+    return 'tickets';
+  }
+  if (subPath.startsWith('/integration/templates') || subPath.startsWith('/marketplace/templates')) {
+    return 'templates';
+  }
   return 'all_apps';
 }
 
@@ -46,7 +47,6 @@ export const MarketplaceModuleView: React.FC<MarketplaceModuleViewProps> = ({
   locationId,
   locale,
   activeSubPath,
-  onNavigateSubPath,
 }) => {
   const t = useMemo(() => getCrmS11Translations(locale), [locale]);
   const [activeTab, setActiveTab] = useState<MarketplaceTabKey>(() => resolveTab(activeSubPath));
@@ -131,11 +131,6 @@ export const MarketplaceModuleView: React.FC<MarketplaceModuleViewProps> = ({
     }
   };
 
-  const handleSelectTab = (tab: MarketplaceTabKey) => {
-    setActiveTab(tab);
-    onNavigateSubPath(TAB_TO_PATH[tab]);
-  };
-
   const showCatalog = activeTab === 'all_apps' || activeTab === 'ai_agents' || activeTab === 'templates';
 
   return (
@@ -149,24 +144,6 @@ export const MarketplaceModuleView: React.FC<MarketplaceModuleViewProps> = ({
           {toast.text}
         </div>
       )}
-
-      {/* 7 Exact Top Tabs */}
-      <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 pb-2">
-        {MARKETPLACE_TABS.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => handleSelectTab(tab)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-              activeTab === tab
-                ? 'bg-blue-600 text-white'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {t.marketplaceTabs[tab]}
-          </button>
-        ))}
-      </div>
 
       {/* CATALOG WITH 7 ACCORDION SIDEBAR FILTERS */}
       {showCatalog && (

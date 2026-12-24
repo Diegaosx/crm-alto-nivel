@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AI_AGENTS_TABS,
   AiAgentsTabKey,
   AiUsagePeriod,
   CONVERSATION_AI_CHANNELS,
@@ -285,24 +284,6 @@ export const AiAgentsModuleView: React.FC<AiAgentsModuleViewProps> = ({
           <span>{toast.text}</span>
         </div>
       )}
-
-      {/* 8 Exact Top Sub-Nav Tabs */}
-      <div className="bg-white border border-slate-200 rounded-xl p-2 flex items-center gap-1 overflow-x-auto">
-        {AI_AGENTS_TABS.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => handleSelectTab(tab)}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition ${
-              activeTab === tab
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {t.tabs[tab]}
-          </button>
-        ))}
-      </div>
 
       {/* TAB 1: MANAGED AGENTS */}
       {activeTab === 'managed_agents' && (

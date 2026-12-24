@@ -7,7 +7,6 @@ import {
   CrmCallReportRow,
   CrmCustomReport,
   Locale,
-  REPORTING_TABS,
   ReportingTabKey,
   getCrmS11Translations,
 } from '@kore-base/shared';
@@ -21,16 +20,6 @@ interface ReportingModuleViewProps {
   activeSubPath: string;
   onNavigateSubPath: (subPath: string) => void;
 }
-
-const TAB_TO_PATH: Record<ReportingTabKey, string> = {
-  custom_reports: '/reporting/reports',
-  google_ads: '/reporting/google-ads',
-  facebook_ads: '/reporting/facebook-ads',
-  attribution: '/reporting/attribution',
-  call_report: '/reporting/call',
-  appointment_report: '/reporting/appointment',
-  local_audit: '/reporting/local-marketing-audit',
-};
 
 function resolveTab(subPath: string): ReportingTabKey {
   if (subPath.startsWith('/reporting/google-ads')) return 'google_ads';
@@ -95,7 +84,6 @@ export const ReportingModuleView: React.FC<ReportingModuleViewProps> = ({
   locationId,
   locale,
   activeSubPath,
-  onNavigateSubPath,
 }) => {
   const t = useMemo(() => getCrmS11Translations(locale), [locale]);
   const [activeTab, setActiveTab] = useState<ReportingTabKey>(() => resolveTab(activeSubPath));
@@ -148,11 +136,6 @@ export const ReportingModuleView: React.FC<ReportingModuleViewProps> = ({
     void loadTab(activeTab, attrModel);
   }, [activeTab, attrModel, loadTab]);
 
-  const handleSelectTab = (tab: ReportingTabKey) => {
-    setActiveTab(tab);
-    onNavigateSubPath(TAB_TO_PATH[tab]);
-  };
-
   const handleExportCsv = async () => {
     const res = await apiFetch(`${apiBase}/attribution/export.csv`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -170,24 +153,6 @@ export const ReportingModuleView: React.FC<ReportingModuleViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* 7 Exact Tabs */}
-      <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 pb-2">
-        {REPORTING_TABS.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => handleSelectTab(tab)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-              activeTab === tab
-                ? 'bg-blue-600 text-white'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {t.reportingTabs[tab]}
-          </button>
-        ))}
-      </div>
-
       {/* CUSTOM REPORTS */}
       {activeTab === 'custom_reports' && (
         <div className="space-y-4 text-xs">

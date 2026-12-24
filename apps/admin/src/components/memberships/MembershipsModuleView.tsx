@@ -10,7 +10,6 @@ import {
   CrmGokollabListing,
   CrmPortalState,
   Locale,
-  MEMBERSHIPS_TABS,
   MembershipsTabKey,
   getCrmS11Translations,
 } from '@kore-base/shared';
@@ -25,14 +24,6 @@ interface MembershipsModuleViewProps {
   onNavigateSubPath: (subPath: string) => void;
 }
 
-const TAB_TO_PATH: Record<MembershipsTabKey, string> = {
-  client_portal: '/memberships/client-portal/client-portal-ai',
-  courses: '/memberships/courses/dashboard-v2',
-  communities: '/memberships/communities/groups',
-  credentials: '/memberships/certificates',
-  gokollab: '/memberships/gokollab',
-};
-
 function resolveTab(subPath: string): MembershipsTabKey {
   if (subPath.startsWith('/memberships/courses')) return 'courses';
   if (subPath.startsWith('/memberships/communities')) return 'communities';
@@ -41,16 +32,25 @@ function resolveTab(subPath: string): MembershipsTabKey {
   return 'client_portal';
 }
 
+function resolveCoursesSubTab(subPath: string): CoursesSubTabKey {
+  if (subPath.startsWith('/memberships/courses/products')) return 'products';
+  if (subPath.startsWith('/memberships/courses/offers')) return 'offers';
+  if (subPath.startsWith('/memberships/courses/analytics')) return 'analytics';
+  if (subPath.startsWith('/memberships/courses/settings')) return 'settings';
+  return 'dashboard';
+}
+
 export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
   token,
   locationId,
   locale,
   activeSubPath,
-  onNavigateSubPath,
 }) => {
   const t = useMemo(() => getCrmS11Translations(locale), [locale]);
   const [activeTab, setActiveTab] = useState<MembershipsTabKey>(() => resolveTab(activeSubPath));
-  const [coursesSub, setCoursesSub] = useState<CoursesSubTabKey>('dashboard');
+  const [coursesSub, setCoursesSub] = useState<CoursesSubTabKey>(() =>
+    resolveCoursesSubTab(activeSubPath)
+  );
   const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   const [portal, setPortal] = useState<CrmPortalState | null>(null);
@@ -84,6 +84,9 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
 
   useEffect(() => {
     setActiveTab(resolveTab(activeSubPath));
+    if (activeSubPath.startsWith('/memberships/courses')) {
+      setCoursesSub(resolveCoursesSubTab(activeSubPath));
+    }
   }, [activeSubPath]);
 
   const loadCurrent = useCallback(
@@ -137,25 +140,6 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
           <span>{toast.text}</span>
         </div>
       )}
-
-      {/* 5 Exact Top Sub-Nav Tabs */}
-      <div className="bg-white border border-slate-200 rounded-xl p-2 flex items-center gap-1 overflow-x-auto">
-        {MEMBERSHIPS_TABS.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => {
-              setActiveTab(tab);
-              onNavigateSubPath(TAB_TO_PATH[tab]);
-            }}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer ${
-              activeTab === tab ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {t.membershipsTabs[tab]}
-          </button>
-        ))}
-      </div>
 
       {activeTab === 'client_portal' && portal && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">

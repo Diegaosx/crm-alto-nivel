@@ -12,7 +12,6 @@ import {
   FUNNEL_INNER_TABS,
   FunnelInnerTab,
   Locale,
-  SITES_TABS,
   SitesTabKey,
   getCrmS10Translations,
 } from '@kore-base/shared';
@@ -49,23 +48,6 @@ interface SitesModuleViewProps {
   forceTab?: SitesTabKey;
 }
 
-const TAB_TO_PATH: Record<SitesTabKey, string> = {
-  funnels: '/funnels-websites/funnels',
-  websites: '/funnels-websites/websites',
-  stores: '/funnels-websites/stores',
-  webinars: '/funnels-websites/webinars',
-  analytics: '/analytics',
-  blogs: '/blogs',
-  wordpress: '/wordpress',
-  client_portal: '/funnels-websites/client-portal/dashboard',
-  forms: '/form-builder/main',
-  surveys: '/survey-builder/main',
-  quizzes: '/quiz-builder/main',
-  chat_widget: '/funnels-websites/chat-widget',
-  qr_codes: '/qr-codes',
-  settings: '/settings/domain',
-};
-
 function resolveTab(subPath: string): SitesTabKey {
   if (subPath.startsWith('/funnels-websites/websites')) return 'websites';
   if (subPath.startsWith('/funnels-websites/stores')) return 'stores';
@@ -95,7 +77,6 @@ export const SitesModuleView: React.FC<SitesModuleViewProps> = ({
   locationId,
   locale,
   activeSubPath,
-  onNavigateSubPath,
   forceTab,
 }) => {
   const t = useMemo(() => getCrmS10Translations(locale), [locale]);
@@ -237,11 +218,6 @@ export const SitesModuleView: React.FC<SitesModuleViewProps> = ({
     });
   };
 
-  const handleSelectTab = (tab: SitesTabKey) => {
-    setActiveTab(tab);
-    onNavigateSubPath(TAB_TO_PATH[tab]);
-  };
-
   const activeKind = SITE_TAB_TO_KIND[activeTab];
   const selectedFunnel = sites.find((s) => s.id === selectedFunnelId) ?? sites[0] ?? null;
 
@@ -306,24 +282,6 @@ export const SitesModuleView: React.FC<SitesModuleViewProps> = ({
         </div>
       )}
 
-      {/* 14 Exact Top Sub-Nav Tabs (13 + Settings) */}
-      <div className="bg-white border border-slate-200 rounded-xl p-2 flex items-center gap-1 overflow-x-auto">
-        {SITES_TABS.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => handleSelectTab(tab)}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer ${
-              activeTab === tab
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {t.sitesTabs[tab]}
-          </button>
-        ))}
-      </div>
-
       {activeKind && (
         <div className="space-y-4">
           <form
@@ -355,13 +313,14 @@ export const SitesModuleView: React.FC<SitesModuleViewProps> = ({
               className="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              {activeKind === 'funnel'
+              {(activeKind === 'funnel'
                 ? t.sites.newFunnel
                 : activeKind === 'website'
                   ? t.sites.newWebsite
                   : activeKind === 'store'
                     ? t.sites.newStore
-                    : t.sites.newWebinar}
+                    : t.sites.newWebinar
+              ).replace(/^\+\s*/, '')}
             </button>
           </form>
 

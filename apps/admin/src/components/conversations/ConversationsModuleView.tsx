@@ -534,7 +534,7 @@ export function ConversationsModuleView({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            {t.snippets.createBtn}
+            {t.snippets.createBtn.replace(/^\+\s*/, '')}
           </button>
         </div>
 

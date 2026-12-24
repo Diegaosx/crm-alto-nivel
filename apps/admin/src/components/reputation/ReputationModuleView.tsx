@@ -9,7 +9,6 @@ import {
   CrmReviewWidget,
   CrmVideoTestimonial,
   Locale,
-  REPUTATION_TABS,
   REPUTATION_WIDGET_LAYOUTS,
   ReputationTabKey,
   ReputationWidgetLayout,
@@ -163,24 +162,6 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
           {toast.text}
         </div>
       )}
-
-      {/* 8 Exact Top Tabs */}
-      <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 pb-2">
-        {REPUTATION_TABS.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => handleSelectTab(tab)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-              activeTab === tab
-                ? 'bg-blue-600 text-white'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {t.reputationTabs[tab]}
-          </button>
-        ))}
-      </div>
 
       {/* OVERVIEW */}
       {activeTab === 'overview' && overview && (

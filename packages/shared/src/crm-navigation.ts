@@ -121,10 +121,7 @@ export const SUB_ACCOUNT_NAV_MODULES: SubAccountModuleNavDef[] = [
     path: '/dashboard',
     group: 'top',
     iconName: 'layout-dashboard',
-    tabs: [
-      { key: 'overview', labelKey: 'dashboard', fallbackLabel: 'Dashboard', path: '/dashboard' },
-      { key: 'kore_overview', labelKey: 'systemOverview', fallbackLabel: 'System Overview', path: '/dashboard/system' },
-    ],
+    tabs: [],
   },
   {
     key: 'conversations',
@@ -222,9 +219,7 @@ export const SUB_ACCOUNT_NAV_MODULES: SubAccountModuleNavDef[] = [
     group: 'core',
     badge: 'beta',
     iconName: 'wand-sparkles',
-    tabs: [
-      { key: 'vibe', labelKey: 'aiStudio', fallbackLabel: 'AI Studio', path: '/vibe', badge: 'beta' },
-    ],
+    tabs: [],
   },
   {
     key: 'ai_agents',
@@ -355,9 +350,7 @@ export const SUB_ACCOUNT_NAV_MODULES: SubAccountModuleNavDef[] = [
     path: '/media-storage',
     group: 'core',
     iconName: 'folder-open',
-    tabs: [
-      { key: 'files', labelKey: 'mediaStorage', fallbackLabel: 'Media Storage', path: '/media-storage' },
-    ],
+    tabs: [],
   },
   {
     key: 'reputation',
@@ -1786,6 +1779,151 @@ export function getCrmShellTranslations(locale?: string | null): CrmShellTransla
   if (lowered.startsWith('es')) return CRM_SHELL_TRANSLATIONS.es;
   if (lowered.startsWith('en')) return CRM_SHELL_TRANSLATIONS.en;
   return CRM_SHELL_TRANSLATIONS['pt-BR'];
+}
+
+export interface ResolvedSubAccountRoute {
+  mode: 'sub_account' | 'sub_account_settings';
+  moduleKey: CrmModuleKey;
+  settingKey?: SubAccountSettingsKey;
+  canonicalSubPath: string;
+}
+
+export interface ResolvedAgencyRoute {
+  mode: 'agency' | 'agency_settings';
+  moduleKey: CrmAgencyModuleKey;
+  settingKey?: AgencySettingsKey;
+  canonicalSubPath: string;
+}
+
+const SUB_ACCOUNT_PREFIX_ALIASES: Array<{
+  prefix: string;
+  moduleKey: CrmModuleKey;
+  canonicalWhenExact?: string;
+}> = [
+  { prefix: '/ai-studio', moduleKey: 'ai_studio', canonicalWhenExact: '/vibe' },
+  { prefix: '/vibe', moduleKey: 'ai_studio' },
+  { prefix: '/launchpad', moduleKey: 'launchpad', canonicalWhenExact: '/ask-ai' },
+  { prefix: '/ask-ai', moduleKey: 'launchpad' },
+  { prefix: '/dashboard', moduleKey: 'dashboard' },
+  { prefix: '/conversations', moduleKey: 'conversations' },
+  { prefix: '/calendars', moduleKey: 'calendars' },
+  { prefix: '/contacts', moduleKey: 'contacts' },
+  { prefix: '/tasks', moduleKey: 'contacts' },
+  { prefix: '/businesses', moduleKey: 'contacts' },
+  { prefix: '/opportunities', moduleKey: 'opportunities' },
+  { prefix: '/payments', moduleKey: 'payments' },
+  { prefix: '/ai-agents', moduleKey: 'ai_agents' },
+  { prefix: '/marketing', moduleKey: 'marketing' },
+  { prefix: '/automation', moduleKey: 'automation' },
+  { prefix: '/sites', moduleKey: 'sites', canonicalWhenExact: '/funnels-websites/funnels' },
+  { prefix: '/funnels-websites', moduleKey: 'sites' },
+  { prefix: '/analytics', moduleKey: 'sites' },
+  { prefix: '/blogs', moduleKey: 'sites' },
+  { prefix: '/wordpress', moduleKey: 'sites' },
+  { prefix: '/form-builder', moduleKey: 'sites' },
+  { prefix: '/survey-builder', moduleKey: 'sites' },
+  { prefix: '/quiz-builder', moduleKey: 'sites' },
+  { prefix: '/qr-codes', moduleKey: 'sites' },
+  { prefix: '/memberships', moduleKey: 'memberships' },
+  { prefix: '/media-storage', moduleKey: 'media_storage' },
+  { prefix: '/reputation', moduleKey: 'reputation' },
+  { prefix: '/reporting', moduleKey: 'reporting' },
+  { prefix: '/integration', moduleKey: 'app_marketplace' },
+  { prefix: '/marketplace', moduleKey: 'app_marketplace' },
+];
+
+export function resolveSubAccountRoute(rawSubPath: string): ResolvedSubAccountRoute {
+  const cleaned = (rawSubPath || '/dashboard').replace(/\/+$/, '') || '/dashboard';
+
+  if (cleaned === '/settings' || cleaned.startsWith('/settings/') || cleaned === '/crm-settings') {
+    const exactSetting = SUB_ACCOUNT_SETTINGS_NAV.find(
+      (s) => s.path === cleaned || cleaned.startsWith(`${s.path}/`)
+    );
+    const settingKey: SubAccountSettingsKey = exactSetting?.key ?? 'business_profile';
+    return {
+      mode: 'sub_account_settings',
+      moduleKey: 'settings',
+      settingKey,
+      canonicalSubPath: exactSetting ? cleaned : '/settings/company',
+    };
+  }
+
+  for (const mod of SUB_ACCOUNT_NAV_MODULES) {
+    if (mod.key === 'settings') continue;
+    const exactMatch =
+      cleaned === mod.path ||
+      mod.tabs.some(
+        (tb) => tb.path === cleaned || Boolean(tb.dropdown?.some((d) => d.path === cleaned))
+      );
+    if (exactMatch) {
+      return {
+        mode: 'sub_account',
+        moduleKey: mod.key,
+        canonicalSubPath: cleaned,
+      };
+    }
+  }
+
+  for (const alias of SUB_ACCOUNT_PREFIX_ALIASES) {
+    if (cleaned === alias.prefix || cleaned.startsWith(`${alias.prefix}/`)) {
+      const canonicalSubPath =
+        alias.canonicalWhenExact && cleaned === alias.prefix ? alias.canonicalWhenExact : cleaned;
+      return {
+        mode: 'sub_account',
+        moduleKey: alias.moduleKey,
+        canonicalSubPath,
+      };
+    }
+  }
+
+  return {
+    mode: 'sub_account',
+    moduleKey: 'dashboard',
+    canonicalSubPath: '/dashboard',
+  };
+}
+
+export function resolveAgencyRoute(rawSubPath: string): ResolvedAgencyRoute {
+  const cleaned = (rawSubPath || '/dashboard').replace(/\/+$/, '') || '/dashboard';
+
+  if (cleaned === '/settings' || cleaned.startsWith('/settings/')) {
+    const exactSetting = AGENCY_SETTINGS_NAV.find(
+      (item) => item.path === cleaned || cleaned.startsWith(`${item.path}/`)
+    );
+    const settingKey: AgencySettingsKey =
+      exactSetting?.key ?? (cleaned === '/settings/reselling' ? 'reselling' : 'my_profile');
+    return {
+      mode: 'agency_settings',
+      moduleKey: 'agency_dashboard',
+      settingKey,
+      canonicalSubPath: exactSetting ? cleaned : '/settings/profile',
+    };
+  }
+
+  for (const mod of AGENCY_NAV_MODULES) {
+    if (
+      cleaned === mod.path ||
+      cleaned.startsWith(`${mod.path}/`) ||
+      mod.tabs.some(
+        (tb) =>
+          tb.path === cleaned ||
+          cleaned.startsWith(`${tb.path}/`) ||
+          Boolean(tb.dropdown?.some((d) => d.path === cleaned || cleaned.startsWith(`${d.path}/`)))
+      )
+    ) {
+      return {
+        mode: 'agency',
+        moduleKey: mod.key,
+        canonicalSubPath: cleaned,
+      };
+    }
+  }
+
+  return {
+    mode: 'agency',
+    moduleKey: 'agency_dashboard',
+    canonicalSubPath: '/dashboard',
+  };
 }
 
 export function isValidAdminSpaRoute(pathname: string): boolean {

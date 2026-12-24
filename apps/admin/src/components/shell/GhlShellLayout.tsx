@@ -17,6 +17,8 @@ import {
   User,
   UserRole,
   getCrmShellTranslations,
+  resolveAgencyRoute,
+  resolveSubAccountRoute,
 } from '@kore-base/shared';
 import { ShieldAlert } from 'lucide-react';
 import { apiFetch } from '../../api';
@@ -339,47 +341,31 @@ export function GhlShellLayout({
   const syncFromPathname = useCallback(
     (pathname: string) => {
       const normalized = pathname.replace(/\/+$/, '') || '/';
-      if (normalized.startsWith('/v2/agency/settings') || normalized === '/v2/agency/reselling') {
-        const sub = normalized.replace('/v2/agency', '') || '/settings/profile';
-        setMode('agency_settings');
-        setActiveSubPath(sub);
-        const match = AGENCY_SETTINGS_NAV.find((item) => item.path === sub);
-        if (match) setActiveAgencySetting(match.key);
-        return;
-      }
-      if (normalized.startsWith('/v2/agency')) {
+      if (normalized === '/v2/agency' || normalized.startsWith('/v2/agency/')) {
         const sub = normalized.replace('/v2/agency', '') || '/dashboard';
-        setMode('agency');
-        setActiveSubPath(sub);
-        const match = AGENCY_NAV_MODULES.find(
-          (m) => sub === m.path || sub.startsWith(`${m.path}/`) || m.tabs.some((tb) => tb.path === sub)
-        );
-        if (match) setActiveAgencyModule(match.key);
+        const resolved = resolveAgencyRoute(sub);
+        setMode(resolved.mode);
+        setActiveSubPath(resolved.canonicalSubPath);
+        if (resolved.mode === 'agency_settings' && resolved.settingKey) {
+          setActiveAgencySetting(resolved.settingKey);
+        } else {
+          setActiveAgencyModule(resolved.moduleKey);
+        }
         return;
       }
       const locMatch = normalized.match(/^\/v2\/location\/([^/]+)(\/.*)?$/);
       if (locMatch) {
         const locId = locMatch[1];
         const sub = locMatch[2] || '/dashboard';
+        const resolved = resolveSubAccountRoute(sub);
         setActiveLocationId(locId);
-        setActiveSubPath(sub);
-        if (sub.startsWith('/settings/') || sub === '/crm-settings') {
-          setMode('sub_account_settings');
-          const sMatch = SUB_ACCOUNT_SETTINGS_NAV.find((s) => s.path === sub);
-          if (sMatch) setActiveSubSetting(sMatch.key);
-          return;
+        setMode(resolved.mode);
+        setActiveSubPath(resolved.canonicalSubPath);
+        if (resolved.mode === 'sub_account_settings' && resolved.settingKey) {
+          setActiveSubSetting(resolved.settingKey);
+        } else {
+          setActiveSubModule(resolved.moduleKey);
         }
-        setMode('sub_account');
-        if (sub.startsWith('/contacts/')) {
-          setActiveSubModule('contacts');
-          return;
-        }
-        const mMatch = SUB_ACCOUNT_NAV_MODULES.find(
-          (m) =>
-            m.key !== 'settings' &&
-            (sub === m.path || sub.startsWith(`${m.path}/`) || m.tabs.some((tb) => tb.path === sub))
-        );
-        if (mMatch) setActiveSubModule(mMatch.key);
       }
     },
     []
@@ -725,28 +711,20 @@ export function GhlShellLayout({
       );
     }
 
-    if (
-      mode === 'sub_account' &&
-      activeSubModule === 'dashboard' &&
-      activeSubPath === '/dashboard' &&
-      activeLocation?.id
-    ) {
-      return (
-        <GhlDashboardView
-          token={token}
-          locationId={activeLocation.id}
-          locale={locale}
-          onNavigateSubPath={handleNavigateSubPath}
-        />
-      );
-    }
-
-    if (
-      mode === 'sub_account' &&
-      activeSubModule === 'dashboard' &&
-      activeSubPath === '/dashboard/system'
-    ) {
-      return <DashboardView token={token} user={user} locale={locale} />;
+    if (mode === 'sub_account' && activeSubModule === 'dashboard') {
+      if (activeSubPath === '/dashboard/system') {
+        return <DashboardView token={token} user={user} locale={locale} />;
+      }
+      if (activeLocation?.id) {
+        return (
+          <GhlDashboardView
+            token={token}
+            locationId={activeLocation.id}
+            locale={locale}
+            onNavigateSubPath={handleNavigateSubPath}
+          />
+        );
+      }
     }
 
     if (mode === 'sub_account' && activeSubModule === 'contacts' && activeLocation?.id) {
@@ -1143,7 +1121,10 @@ export function GhlShellLayout({
                 }
               : undefined
         }
-        onOpenKoreDashboard={() => handleSelectSubModule('dashboard')}
+        onOpenKoreDashboard={() => {
+          const locId = activeLocation?.id || 'default';
+          handleNavigateFullPath(`/v2/location/${locId}/dashboard/system`);
+        }}
       />
     );
   };
@@ -1304,7 +1285,10 @@ export function GhlShellLayout({
         onOpenFullWallet={() => handleSelectSubSetting('billing')}
         onOpenFullAskAi={() => handleSelectSubModule('launchpad')}
         onOpenKoreProfile={() => handleSelectSubSetting('my_profile')}
-        onOpenKoreDashboard={() => handleSelectSubModule('dashboard')}
+        onOpenKoreDashboard={() => {
+          const locId = activeLocation?.id || 'default';
+          handleNavigateFullPath(`/v2/location/${locId}/dashboard/system`);
+        }}
         onNavigateSubPath={handleNavigateSubPath}
         onImpersonated={(data) => {
           setImpersonationState({

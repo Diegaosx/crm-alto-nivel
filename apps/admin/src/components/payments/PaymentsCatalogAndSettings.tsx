@@ -231,7 +231,7 @@ export function PaymentsProductsTab({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            {t.products.createBtn}
+            {t.products.createBtn.replace(/^\+\s*/, '')}
           </button>
         </div>
       </div>

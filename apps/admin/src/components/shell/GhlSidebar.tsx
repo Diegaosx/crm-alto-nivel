@@ -146,6 +146,23 @@ export function GhlSidebar({
     .charAt(0)
     .toUpperCase();
 
+  const formatLocationSubtitle = (loc: CrmLocation | null): string => {
+    if (!loc) return agencyName;
+    const cityState = [loc.address?.city, loc.address?.state].filter(Boolean).join(', ');
+    if (cityState) return cityState;
+    const country = loc.address?.country?.trim();
+    if (country) return country;
+    const cleanDomain = (loc.website || '')
+      .trim()
+      .replace(/^https?:\/\//i, '')
+      .replace(/^www\./i, '')
+      .replace(/\/.*$/, '');
+    if (cleanDomain) return cleanDomain;
+    if (loc.niche?.trim()) return loc.niche.trim();
+    if (loc.timezone?.trim()) return loc.timezone.replace(/_/g, ' ');
+    return agencyName;
+  };
+
   const renderSidebarInner = (isCompact: boolean) => (
     <div className="h-full flex flex-col bg-[#1e2430] text-slate-300 select-none relative">
       {/* Zone 1: White-label Logo */}
@@ -196,11 +213,7 @@ export function GhlSidebar({
                   {isAgencyMode ? t.clickHereToSwitch : activeLocation?.friendlyName || agencyName}
                 </div>
                 <div className="text-[10px] text-slate-400 truncate">
-                  {isAgencyMode
-                    ? agencyName
-                    : [activeLocation?.address?.city, activeLocation?.address?.state]
-                        .filter(Boolean)
-                        .join(', ') || activeLocation?.id}
+                  {isAgencyMode ? agencyName : formatLocationSubtitle(activeLocation)}
                 </div>
               </div>
               <ChevronsUpDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -285,9 +298,7 @@ export function GhlSidebar({
                               {loc.friendlyName}
                             </div>
                             <div className="text-[10px] text-slate-500 truncate">
-                              {[loc.address?.city, loc.address?.state, loc.address?.country]
-                                .filter(Boolean)
-                                .join(', ') || loc.id}
+                              {formatLocationSubtitle(loc)}
                             </div>
                           </div>
                         </button>
@@ -585,13 +596,13 @@ export function GhlSidebar({
         </div>
       )}
 
-      {/* Floating Green Collapse Toggle Button (#10b981, 20px x 20px) */}
+      {/* Floating Green Collapse Toggle Button (#10b981, 20px x 20px) — bottom-right edge matching GoHighLevel v2 */}
       <button
         type="button"
         onClick={onToggleCollapse}
         aria-label={collapsed ? t.expandSidebar : t.collapseSidebar}
         title={collapsed ? t.expandSidebar : t.collapseSidebar}
-        className="hidden lg:flex items-center justify-center w-5 h-5 rounded-full bg-[#10b981] hover:bg-emerald-400 text-white shadow-md absolute -right-2.5 top-[58px] z-40 transition-colors cursor-pointer"
+        className="hidden lg:flex items-center justify-center w-5 h-5 rounded-full bg-[#10b981] hover:bg-emerald-400 text-white shadow-md absolute -right-2.5 bottom-3 z-40 transition-colors cursor-pointer"
       >
         {collapsed ? (
           <ChevronRight className="w-3.5 h-3.5" />

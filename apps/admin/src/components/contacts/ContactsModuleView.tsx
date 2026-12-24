@@ -527,7 +527,7 @@ export function ContactsModuleView({
                 }`}
               >
                 {bulkIcon(op)}
-                <span>{t.actions[op]}</span>
+                <span>{op === 'add_contact' ? t.actions[op].replace(/^\+\s*/, '') : t.actions[op]}</span>
               </button>
             ))}
           </div>

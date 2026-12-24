@@ -16,7 +16,6 @@ import {
   EMAIL_SUB_TABS,
   EmailSubTab,
   Locale,
-  MARKETING_TABS,
   MarketingTabKey,
   getCrmS10Translations,
 } from '@kore-base/shared';
@@ -37,18 +36,6 @@ interface MarketingModuleViewProps {
   onNavigateSubPath: (subPath: string) => void;
 }
 
-const TAB_TO_PATH: Record<MarketingTabKey, string> = {
-  social_planner: '/marketing/social-planner',
-  emails: '/marketing/emails/statistics',
-  snippets: '/marketing/templates',
-  countdown_timers: '/marketing/countdown-timer',
-  trigger_links: '/marketing/trigger-links',
-  affiliate_manager: '/marketing/affiliate-manager',
-  brand_boards: '/marketing/brand-boards',
-  ad_manager: '/marketing/ad-manager/home',
-  prospecting: '/marketing/prospecting',
-};
-
 function resolveTab(subPath: string): MarketingTabKey {
   if (subPath.startsWith('/marketing/emails')) return 'emails';
   if (subPath.startsWith('/marketing/templates')) return 'snippets';
@@ -66,7 +53,6 @@ export const MarketingModuleView: React.FC<MarketingModuleViewProps> = ({
   locationId,
   locale,
   activeSubPath,
-  onNavigateSubPath,
 }) => {
   const t = useMemo(() => getCrmS10Translations(locale), [locale]);
   const [activeTab, setActiveTab] = useState<MarketingTabKey>(() => resolveTab(activeSubPath));
@@ -174,11 +160,6 @@ export const MarketingModuleView: React.FC<MarketingModuleViewProps> = ({
     void loadCurrent(activeTab);
   }, [activeTab, loadCurrent]);
 
-  const handleSelectTab = (tab: MarketingTabKey) => {
-    setActiveTab(tab);
-    onNavigateSubPath(TAB_TO_PATH[tab]);
-  };
-
   return (
     <div className="space-y-4">
       {toast && (
@@ -191,24 +172,6 @@ export const MarketingModuleView: React.FC<MarketingModuleViewProps> = ({
           <span>{toast.text}</span>
         </div>
       )}
-
-      {/* 9 Exact Top Sub-Nav Tabs */}
-      <div className="bg-white border border-slate-200 rounded-xl p-2 flex items-center gap-1 overflow-x-auto">
-        {MARKETING_TABS.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => handleSelectTab(tab)}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer ${
-              activeTab === tab
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {t.marketingTabs[tab]}
-          </button>
-        ))}
-      </div>
 
       {activeTab === 'social_planner' && (
         <div className="space-y-4">
@@ -597,6 +560,7 @@ export const MarketingModuleView: React.FC<MarketingModuleViewProps> = ({
           apiBase={apiBase}
           headers={headers}
           locale={locale}
+          activeSubPath={activeSubPath}
           campaigns={affCampaigns}
           affiliates={affiliates}
           payouts={payouts}

@@ -672,7 +672,7 @@ export const WorkflowCanvasBuilder: React.FC<WorkflowCanvasBuilderProps> = ({
                     className="w-56 min-h-[72px] rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-400 bg-white/70 hover:bg-blue-50/40 text-xs font-semibold text-slate-600 hover:text-blue-700 flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
-                    {t.builder.addTrigger}
+                    {t.builder.addTrigger.replace(/^\+\s*/, '')}
                   </button>
                 </div>
               </div>

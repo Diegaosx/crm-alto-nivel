@@ -11,6 +11,8 @@ import {
   SUB_ACCOUNT_SETTINGS_NAV,
   UserRole,
   isValidAdminSpaRoute,
+  resolveAgencyRoute,
+  resolveSubAccountRoute,
 } from '@kore-base/shared';
 import { env } from '../config/env';
 import { crmStore } from '../db/crm-store';
@@ -108,6 +110,69 @@ describe('S02-GLOBAL-SHELL — Navigation Registry, i18n, SPA Routing & Shell AP
     assert.equal(isValidAdminSpaRoute('/v2/agency/settings/security'), true);
     assert.equal(isValidAdminSpaRoute('/unknown-page-xyz'), false);
     assert.equal(isValidAdminSpaRoute('/api/v1/unknown'), false);
+  });
+
+  it('QA-01: keeps single-view modules free of redundant header tabs and resolves all GHL aliases/prefixes', () => {
+    const singleViewKeys = ['launchpad', 'dashboard', 'ai_studio', 'media_storage'];
+    for (const key of singleViewKeys) {
+      const mod = SUB_ACCOUNT_NAV_MODULES.find((m) => m.key === key);
+      assert.ok(mod, `Expected module ${key}`);
+      assert.equal(mod.tabs.length, 0, `Module ${key} must have 0 redundant header tabs`);
+    }
+
+    assert.deepEqual(resolveSubAccountRoute('/ai-studio'), {
+      mode: 'sub_account',
+      moduleKey: 'ai_studio',
+      canonicalSubPath: '/vibe',
+    });
+    assert.deepEqual(resolveSubAccountRoute('/launchpad'), {
+      mode: 'sub_account',
+      moduleKey: 'launchpad',
+      canonicalSubPath: '/ask-ai',
+    });
+    assert.deepEqual(resolveSubAccountRoute('/sites'), {
+      mode: 'sub_account',
+      moduleKey: 'sites',
+      canonicalSubPath: '/funnels-websites/funnels',
+    });
+    assert.equal(resolveSubAccountRoute('/dashboard/system').moduleKey, 'dashboard');
+    assert.equal(resolveSubAccountRoute('/ai-agents/get-started').moduleKey, 'ai_agents');
+    assert.equal(resolveSubAccountRoute('/ai-agents/voice-ai').moduleKey, 'ai_agents');
+    assert.equal(resolveSubAccountRoute('/memberships/client-portal').moduleKey, 'memberships');
+    assert.equal(resolveSubAccountRoute('/memberships/client-portal/dashboard').moduleKey, 'memberships');
+    assert.equal(resolveSubAccountRoute('/automation/workflows/settings').moduleKey, 'automation');
+    assert.equal(resolveSubAccountRoute('/payments/settings/notifications').moduleKey, 'payments');
+    assert.equal(resolveSubAccountRoute('/form-builder/list').moduleKey, 'sites');
+    assert.equal(resolveSubAccountRoute('/tasks').moduleKey, 'contacts');
+    assert.equal(resolveSubAccountRoute('/businesses').moduleKey, 'contacts');
+    assert.equal(resolveSubAccountRoute('/integration').moduleKey, 'app_marketplace');
+    assert.equal(resolveSubAccountRoute('/marketplace/installed').moduleKey, 'app_marketplace');
+
+    const aiEngineSetting = resolveSubAccountRoute('/settings/ai-engine');
+    assert.equal(aiEngineSetting.mode, 'sub_account_settings');
+    assert.equal(aiEngineSetting.settingKey, 'ai_engine');
+
+    const crmSettings = resolveSubAccountRoute('/crm-settings');
+    assert.equal(crmSettings.mode, 'sub_account_settings');
+    assert.equal(crmSettings.settingKey, 'opportunities_pipelines');
+
+    const rootSettings = resolveSubAccountRoute('/settings');
+    assert.equal(rootSettings.mode, 'sub_account_settings');
+    assert.equal(rootSettings.settingKey, 'business_profile');
+
+    // Agency route resolution
+    assert.equal(resolveAgencyRoute('/ask-ai').moduleKey, 'ask_ai_agency');
+    assert.equal(resolveAgencyRoute('/launchpad').moduleKey, 'launchpad');
+    assert.equal(resolveAgencyRoute('/accounts').moduleKey, 'sub_accounts');
+    assert.equal(resolveAgencyRoute('/template-library').moduleKey, 'template_library');
+
+    const agencyReselling = resolveAgencyRoute('/settings/reselling');
+    assert.equal(agencyReselling.mode, 'agency_settings');
+    assert.equal(agencyReselling.settingKey, 'reselling');
+
+    const agencyAiEngine = resolveAgencyRoute('/settings/ai-engine');
+    assert.equal(agencyAiEngine.mode, 'agency_settings');
+    assert.equal(agencyAiEngine.settingKey, 'ai_engine');
   });
 
   it('serves search, notifications, changelog, QR code, and pin/default preferences', async () => {

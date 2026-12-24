@@ -16,7 +16,6 @@ import {
   CrmTransaction,
   DocumentStatus,
   Locale,
-  PAYMENTS_TABS,
   PaymentsTabKey,
   getCrmS07Translations,
 } from '@kore-base/shared';
@@ -55,20 +54,6 @@ interface PaymentsModuleViewProps {
   onNavigateSubPath: (subPath: string) => void;
 }
 
-const TAB_TO_PATH: Record<PaymentsTabKey, string> = {
-  invoices: '/payments/invoices',
-  documents: '/payments/proposals-estimates',
-  orders: '/payments/v2/orders',
-  subscriptions: '/payments/v2/subscriptions',
-  payment_links: '/payments/v2/paymentlinks',
-  transactions: '/payments/v2/transactions',
-  products: '/payments/products',
-  coupons: '/payments/coupons',
-  gift_cards: '/payments/gift-cards',
-  settings: '/payments/settings/receipts',
-  integrations: '/payments/integrations',
-};
-
 function resolveTabFromPath(subPath: string): PaymentsTabKey {
   if (subPath.startsWith('/payments/proposals-estimates')) return 'documents';
   if (subPath.startsWith('/payments/v2/orders')) return 'orders';
@@ -78,7 +63,7 @@ function resolveTabFromPath(subPath: string): PaymentsTabKey {
   if (subPath.startsWith('/payments/products')) return 'products';
   if (subPath.startsWith('/payments/coupons')) return 'coupons';
   if (subPath.startsWith('/payments/gift-cards')) return 'gift_cards';
-  if (subPath.startsWith('/payments/settings/receipts')) return 'settings';
+  if (subPath.startsWith('/payments/settings')) return 'settings';
   if (subPath.startsWith('/payments/integrations')) return 'integrations';
   return 'invoices';
 }
@@ -574,26 +559,6 @@ export function PaymentsModuleView({
 
   return (
     <div className="space-y-4">
-      {/* Compact 11-tab strip */}
-      <div className="bg-white border border-slate-200 rounded-xl px-2 py-1.5 overflow-x-auto">
-        <div className="flex items-center gap-1 min-w-max">
-          {PAYMENTS_TABS.map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => onNavigateSubPath(TAB_TO_PATH[tab])}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer transition ${
-                activeTab === tab
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              {t.tabs[tab]}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {/* TAB 1: INVOICES & ESTIMATES */}
       {activeTab === 'invoices' && (
         <div className="space-y-4">
@@ -670,7 +635,7 @@ export function PaymentsModuleView({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                {t.invoices.newBtn}
+                {t.invoices.newBtn.replace(/^\+\s*/, '')}
               </button>
             </div>
           </div>
@@ -1108,7 +1073,7 @@ export function PaymentsModuleView({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              {t.subscriptions.addBtn}
+              {t.subscriptions.addBtn.replace(/^\+\s*/, '')}
             </button>
           </div>
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
