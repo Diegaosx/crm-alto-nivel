@@ -85,9 +85,9 @@
       "id": "S09-AI-STUDIO-AGENTS",
       "order": 9,
       "title": "AI Agents (8 Abas: Managed Agents 9 Use Cases, Voice AI + Test Call, Conversation AI, Knowledge Base + KB Gaps, Agent Templates, Content AI, Agent Logs, AI Usage) + AI Studio Beta (let's vibe conectado ao Turbo-Static)",
-      "status": "pending",
-      "commit": null,
-      "completedAt": null
+      "status": "completed",
+      "commit": "ae09b4d",
+      "completedAt": "2026-12-24T11:05:43Z"
     },
     {
       "id": "S10-MARKETING-SITES-TURBO",
