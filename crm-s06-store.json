@@ -1,0 +1,801 @@
+{
+  "threads": [
+    {
+      "id": "thr_339a4230346d",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "contactId": "cnt_4eeb64151a1a",
+      "contactName": "Ana LiveChat",
+      "contactEmail": "ana.chat@example.com",
+      "contactPhone": "",
+      "assignedTo": null,
+      "followers": [],
+      "channels": [
+        "live_chat"
+      ],
+      "lastChannel": "live_chat",
+      "lastDirection": "inbound",
+      "lastMessagePreview": "Can I book a demo today?",
+      "lastMessageAt": "2026-12-24T11:05:19.003Z",
+      "unreadCount": 1,
+      "starred": false,
+      "archived": false,
+      "slaStatus": "warning",
+      "tags": [
+        "turbo-static-chat"
+      ],
+      "dndEnabled": false,
+      "activeWorkflows": [],
+      "createdAt": "2026-12-24T11:05:19.002Z",
+      "updatedAt": "2026-12-24T11:05:19.003Z"
+    },
+    {
+      "id": "thr_2821ae4b98ae",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "contactId": "cnt_bb73d84b62cc",
+      "contactName": "Marina Costa",
+      "contactEmail": "marina@example.com",
+      "contactPhone": "+5511977770001",
+      "assignedTo": "a@example.com",
+      "followers": [],
+      "channels": [
+        "whatsapp",
+        "internal_comment"
+      ],
+      "lastChannel": "internal_comment",
+      "lastDirection": "internal",
+      "lastMessagePreview": "@manager follow up tomorrow",
+      "lastMessageAt": "2026-12-24T11:05:18.882Z",
+      "unreadCount": 0,
+      "starred": true,
+      "archived": false,
+      "slaStatus": "ok",
+      "tags": [],
+      "dndEnabled": false,
+      "activeWorkflows": [],
+      "createdAt": "2026-12-24T11:05:18.849Z",
+      "updatedAt": "2026-12-24T11:05:18.920Z"
+    },
+    {
+      "id": "thr_743edda48cd4",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "contactId": "cnt_seed_taylor",
+      "contactName": "Taylor Reynolds",
+      "contactEmail": "taylor.reynolds@example.com",
+      "contactPhone": "+15552340011",
+      "assignedTo": "sales@crm.local",
+      "followers": [
+        "manager@crm.local"
+      ],
+      "channels": [
+        "whatsapp",
+        "sms",
+        "voice_call",
+        "internal_comment"
+      ],
+      "lastChannel": "whatsapp",
+      "lastDirection": "inbound",
+      "lastMessagePreview": "Can we move the Discovery Call to Thursday afternoon?",
+      "lastMessageAt": "2026-12-24T10:53:18.794Z",
+      "unreadCount": 2,
+      "starred": true,
+      "archived": false,
+      "slaStatus": "warning",
+      "tags": [
+        "vip",
+        "hot-lead"
+      ],
+      "dndEnabled": false,
+      "activeWorkflows": [
+        "Discovery Call Confirmation",
+        "Lead Nurture 7-Day"
+      ],
+      "createdAt": "2026-12-24T08:05:18.794Z",
+      "updatedAt": "2026-12-24T10:53:18.794Z"
+    },
+    {
+      "id": "thr_a15385f497db",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "contactId": "cnt_seed_jordan",
+      "contactName": "Jordan Mendes",
+      "contactEmail": "jordan.mendes@example.com",
+      "contactPhone": "+5511999990022",
+      "assignedTo": null,
+      "followers": [],
+      "channels": [
+        "live_chat",
+        "email"
+      ],
+      "lastChannel": "live_chat",
+      "lastDirection": "inbound",
+      "lastMessagePreview": "Hi! I saw your pricing page on Turbo-Static and have a question.",
+      "lastMessageAt": "2026-12-24T10:27:18.794Z",
+      "unreadCount": 1,
+      "starred": false,
+      "archived": false,
+      "slaStatus": "breached",
+      "tags": [
+        "turbo-static-chat",
+        "pricing"
+      ],
+      "dndEnabled": false,
+      "activeWorkflows": [
+        "Live Chat Auto-Reply"
+      ],
+      "createdAt": "2026-12-24T09:30:18.794Z",
+      "updatedAt": "2026-12-24T10:27:18.794Z"
+    },
+    {
+      "id": "thr_bcb9fd28b3bd",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "contactId": "cnt_seed_camila",
+      "contactName": "Camila Duarte",
+      "contactEmail": "camila@example.com",
+      "contactPhone": "+5521988880033",
+      "assignedTo": "sales@crm.local",
+      "followers": [],
+      "channels": [
+        "email",
+        "payment"
+      ],
+      "lastChannel": "payment",
+      "lastDirection": "outbound",
+      "lastMessagePreview": "Invoice #1042 sent ($1,490.00)",
+      "lastMessageAt": "2026-12-24T07:05:18.794Z",
+      "unreadCount": 0,
+      "starred": false,
+      "archived": false,
+      "slaStatus": "ok",
+      "tags": [
+        "proposal-sent"
+      ],
+      "dndEnabled": false,
+      "activeWorkflows": [
+        "Invoice Follow-up"
+      ],
+      "createdAt": "2026-12-23T11:05:18.794Z",
+      "updatedAt": "2026-12-24T07:05:18.794Z"
+    },
+    {
+      "id": "thr_587f851b7186",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "contactId": "cnt_seed_lucas",
+      "contactName": "Lucas Silva",
+      "contactEmail": "lucas@example.com",
+      "contactPhone": "+15557778899",
+      "assignedTo": "support@crm.local",
+      "followers": [],
+      "channels": [
+        "ig_dm",
+        "review"
+      ],
+      "lastChannel": "ig_dm",
+      "lastDirection": "inbound",
+      "lastMessagePreview": "Loved the onboarding walkthrough, thanks!",
+      "lastMessageAt": "2026-12-24T04:05:18.794Z",
+      "unreadCount": 0,
+      "starred": true,
+      "archived": false,
+      "slaStatus": "ok",
+      "tags": [
+        "promoter"
+      ],
+      "dndEnabled": false,
+      "activeWorkflows": [
+        "Review Request Sequence"
+      ],
+      "createdAt": "2026-12-22T22:25:18.794Z",
+      "updatedAt": "2026-12-24T04:05:18.794Z"
+    },
+    {
+      "id": "thr_7f10bce643eb",
+      "locationId": "loc_888949e8a39a74ab",
+      "contactId": "cnt_seed_taylor",
+      "contactName": "Taylor Reynolds",
+      "contactEmail": "taylor.reynolds@example.com",
+      "contactPhone": "+15552340011",
+      "assignedTo": "sales@crm.local",
+      "followers": [
+        "manager@crm.local"
+      ],
+      "channels": [
+        "whatsapp",
+        "sms",
+        "voice_call",
+        "internal_comment"
+      ],
+      "lastChannel": "whatsapp",
+      "lastDirection": "inbound",
+      "lastMessagePreview": "Can we move the Discovery Call to Thursday afternoon?",
+      "lastMessageAt": "2026-12-24T10:53:19.025Z",
+      "unreadCount": 2,
+      "starred": true,
+      "archived": false,
+      "slaStatus": "warning",
+      "tags": [
+        "vip",
+        "hot-lead"
+      ],
+      "dndEnabled": false,
+      "activeWorkflows": [
+        "Discovery Call Confirmation",
+        "Lead Nurture 7-Day"
+      ],
+      "createdAt": "2026-12-24T08:05:19.025Z",
+      "updatedAt": "2026-12-24T10:53:19.025Z"
+    },
+    {
+      "id": "thr_c18eac0821f3",
+      "locationId": "loc_888949e8a39a74ab",
+      "contactId": "cnt_seed_jordan",
+      "contactName": "Jordan Mendes",
+      "contactEmail": "jordan.mendes@example.com",
+      "contactPhone": "+5511999990022",
+      "assignedTo": null,
+      "followers": [],
+      "channels": [
+        "live_chat",
+        "email"
+      ],
+      "lastChannel": "live_chat",
+      "lastDirection": "inbound",
+      "lastMessagePreview": "Hi! I saw your pricing page on Turbo-Static and have a question.",
+      "lastMessageAt": "2026-12-24T10:27:19.025Z",
+      "unreadCount": 1,
+      "starred": false,
+      "archived": false,
+      "slaStatus": "breached",
+      "tags": [
+        "turbo-static-chat",
+        "pricing"
+      ],
+      "dndEnabled": false,
+      "activeWorkflows": [
+        "Live Chat Auto-Reply"
+      ],
+      "createdAt": "2026-12-24T09:30:19.025Z",
+      "updatedAt": "2026-12-24T10:27:19.025Z"
+    },
+    {
+      "id": "thr_72d263aadc3d",
+      "locationId": "loc_888949e8a39a74ab",
+      "contactId": "cnt_seed_camila",
+      "contactName": "Camila Duarte",
+      "contactEmail": "camila@example.com",
+      "contactPhone": "+5521988880033",
+      "assignedTo": "sales@crm.local",
+      "followers": [],
+      "channels": [
+        "email",
+        "payment"
+      ],
+      "lastChannel": "payment",
+      "lastDirection": "outbound",
+      "lastMessagePreview": "Invoice #1042 sent ($1,490.00)",
+      "lastMessageAt": "2026-12-24T07:05:19.025Z",
+      "unreadCount": 0,
+      "starred": false,
+      "archived": false,
+      "slaStatus": "ok",
+      "tags": [
+        "proposal-sent"
+      ],
+      "dndEnabled": false,
+      "activeWorkflows": [
+        "Invoice Follow-up"
+      ],
+      "createdAt": "2026-12-23T11:05:19.025Z",
+      "updatedAt": "2026-12-24T07:05:19.025Z"
+    },
+    {
+      "id": "thr_9ae9d7972692",
+      "locationId": "loc_888949e8a39a74ab",
+      "contactId": "cnt_seed_lucas",
+      "contactName": "Lucas Silva",
+      "contactEmail": "lucas@example.com",
+      "contactPhone": "+15557778899",
+      "assignedTo": "support@crm.local",
+      "followers": [],
+      "channels": [
+        "ig_dm",
+        "review"
+      ],
+      "lastChannel": "ig_dm",
+      "lastDirection": "inbound",
+      "lastMessagePreview": "Loved the onboarding walkthrough, thanks!",
+      "lastMessageAt": "2026-12-24T04:05:19.025Z",
+      "unreadCount": 0,
+      "starred": true,
+      "archived": false,
+      "slaStatus": "ok",
+      "tags": [
+        "promoter"
+      ],
+      "dndEnabled": false,
+      "activeWorkflows": [
+        "Review Request Sequence"
+      ],
+      "createdAt": "2026-12-22T22:25:19.025Z",
+      "updatedAt": "2026-12-24T04:05:19.025Z"
+    }
+  ],
+  "messages": [
+    {
+      "id": "msg_abd592cbf0ea",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "threadId": "thr_743edda48cd4",
+      "channel": "sms",
+      "direction": "outbound",
+      "status": "delivered",
+      "body": "Hi Taylor! Thanks for requesting a demo. Does tomorrow at 2 PM work?",
+      "authorName": "Sales Team",
+      "authorEmail": "sales@crm.local",
+      "createdAt": "2026-12-24T08:35:18.794Z"
+    },
+    {
+      "id": "msg_7af00d06cb47",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "threadId": "thr_743edda48cd4",
+      "channel": "voice_call",
+      "direction": "outbound",
+      "status": "delivered",
+      "body": "Outbound Discovery Call completed.",
+      "authorName": "Sales Team",
+      "durationSeconds": 184,
+      "transcript": "Discussed multi-location setup, calendar sync, and pricing tiers.",
+      "createdAt": "2026-12-24T09:30:18.794Z"
+    },
+    {
+      "id": "msg_fefda5a1b8d4",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "threadId": "thr_743edda48cd4",
+      "channel": "internal_comment",
+      "direction": "internal",
+      "status": "read",
+      "body": "@manager Lead requested Enterprise SLA addendum before closing.",
+      "authorName": "Sales Team",
+      "authorEmail": "sales@crm.local",
+      "createdAt": "2026-12-24T10:05:18.794Z"
+    },
+    {
+      "id": "msg_f5e3218b9135",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "threadId": "thr_743edda48cd4",
+      "channel": "whatsapp",
+      "direction": "inbound",
+      "status": "read",
+      "body": "Can we move the Discovery Call to Thursday afternoon?",
+      "authorName": "Taylor Reynolds",
+      "createdAt": "2026-12-24T10:53:18.794Z"
+    },
+    {
+      "id": "msg_9cf21ecaaec4",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "threadId": "thr_a15385f497db",
+      "channel": "live_chat",
+      "direction": "inbound",
+      "status": "delivered",
+      "body": "Hi! I saw your pricing page on Turbo-Static and have a question.",
+      "authorName": "Jordan Mendes",
+      "createdAt": "2026-12-24T10:27:18.794Z"
+    },
+    {
+      "id": "msg_485746ba5cc7",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "threadId": "thr_bcb9fd28b3bd",
+      "channel": "email",
+      "direction": "outbound",
+      "status": "opened",
+      "subject": "Your Growth Plan Proposal",
+      "body": "Hi Camila, attached is the complete breakdown for your team rollout.",
+      "authorName": "Sales Team",
+      "authorEmail": "sales@crm.local",
+      "createdAt": "2026-12-24T05:45:18.794Z"
+    },
+    {
+      "id": "msg_196c577c0000",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "threadId": "thr_bcb9fd28b3bd",
+      "channel": "payment",
+      "direction": "outbound",
+      "status": "sent",
+      "body": "Invoice #1042 sent ($1,490.00)",
+      "authorName": "Billing Bot",
+      "paymentAmountCents": 149000,
+      "createdAt": "2026-12-24T07:05:18.794Z"
+    },
+    {
+      "id": "msg_a3618144d51e",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "threadId": "thr_587f851b7186",
+      "channel": "review",
+      "direction": "inbound",
+      "status": "read",
+      "body": "Smooth migration and super responsive support team.",
+      "authorName": "Lucas Silva",
+      "reviewRating": 5,
+      "createdAt": "2026-12-24T03:05:18.794Z"
+    },
+    {
+      "id": "msg_9f053268621d",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "threadId": "thr_587f851b7186",
+      "channel": "ig_dm",
+      "direction": "inbound",
+      "status": "read",
+      "body": "Loved the onboarding walkthrough, thanks!",
+      "authorName": "Lucas Silva",
+      "createdAt": "2026-12-24T04:05:18.794Z"
+    },
+    {
+      "id": "msg_a6344c7b4614",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "threadId": "thr_2821ae4b98ae",
+      "channel": "whatsapp",
+      "direction": "outbound",
+      "status": "sent",
+      "body": "Hello Marina!",
+      "authorName": "a@example.com",
+      "authorEmail": "a@example.com",
+      "scheduledFor": null,
+      "createdAt": "2026-12-24T11:05:18.849Z"
+    },
+    {
+      "id": "msg_472fc62aed82",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "threadId": "thr_2821ae4b98ae",
+      "channel": "internal_comment",
+      "direction": "internal",
+      "status": "read",
+      "body": "@manager follow up tomorrow",
+      "authorName": "a@example.com",
+      "authorEmail": "a@example.com",
+      "scheduledFor": null,
+      "createdAt": "2026-12-24T11:05:18.882Z"
+    },
+    {
+      "id": "msg_61e89f8447a9",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "threadId": "thr_339a4230346d",
+      "channel": "live_chat",
+      "direction": "inbound",
+      "status": "sent",
+      "body": "Can I book a demo today?",
+      "authorName": "Ana LiveChat",
+      "scheduledFor": null,
+      "createdAt": "2026-12-24T11:05:19.003Z"
+    },
+    {
+      "id": "msg_56b5f523883c",
+      "locationId": "loc_888949e8a39a74ab",
+      "threadId": "thr_7f10bce643eb",
+      "channel": "sms",
+      "direction": "outbound",
+      "status": "delivered",
+      "body": "Hi Taylor! Thanks for requesting a demo. Does tomorrow at 2 PM work?",
+      "authorName": "Sales Team",
+      "authorEmail": "sales@crm.local",
+      "createdAt": "2026-12-24T08:35:19.025Z"
+    },
+    {
+      "id": "msg_c614e0da7811",
+      "locationId": "loc_888949e8a39a74ab",
+      "threadId": "thr_7f10bce643eb",
+      "channel": "voice_call",
+      "direction": "outbound",
+      "status": "delivered",
+      "body": "Outbound Discovery Call completed.",
+      "authorName": "Sales Team",
+      "durationSeconds": 184,
+      "transcript": "Discussed multi-location setup, calendar sync, and pricing tiers.",
+      "createdAt": "2026-12-24T09:30:19.025Z"
+    },
+    {
+      "id": "msg_8c05662947f4",
+      "locationId": "loc_888949e8a39a74ab",
+      "threadId": "thr_7f10bce643eb",
+      "channel": "internal_comment",
+      "direction": "internal",
+      "status": "read",
+      "body": "@manager Lead requested Enterprise SLA addendum before closing.",
+      "authorName": "Sales Team",
+      "authorEmail": "sales@crm.local",
+      "createdAt": "2026-12-24T10:05:19.025Z"
+    },
+    {
+      "id": "msg_8123b1b221e8",
+      "locationId": "loc_888949e8a39a74ab",
+      "threadId": "thr_7f10bce643eb",
+      "channel": "whatsapp",
+      "direction": "inbound",
+      "status": "read",
+      "body": "Can we move the Discovery Call to Thursday afternoon?",
+      "authorName": "Taylor Reynolds",
+      "createdAt": "2026-12-24T10:53:19.025Z"
+    },
+    {
+      "id": "msg_d150c405d2d8",
+      "locationId": "loc_888949e8a39a74ab",
+      "threadId": "thr_c18eac0821f3",
+      "channel": "live_chat",
+      "direction": "inbound",
+      "status": "delivered",
+      "body": "Hi! I saw your pricing page on Turbo-Static and have a question.",
+      "authorName": "Jordan Mendes",
+      "createdAt": "2026-12-24T10:27:19.025Z"
+    },
+    {
+      "id": "msg_3e3683e1e78c",
+      "locationId": "loc_888949e8a39a74ab",
+      "threadId": "thr_72d263aadc3d",
+      "channel": "email",
+      "direction": "outbound",
+      "status": "opened",
+      "subject": "Your Growth Plan Proposal",
+      "body": "Hi Camila, attached is the complete breakdown for your team rollout.",
+      "authorName": "Sales Team",
+      "authorEmail": "sales@crm.local",
+      "createdAt": "2026-12-24T05:45:19.025Z"
+    },
+    {
+      "id": "msg_19bf97bc9a61",
+      "locationId": "loc_888949e8a39a74ab",
+      "threadId": "thr_72d263aadc3d",
+      "channel": "payment",
+      "direction": "outbound",
+      "status": "sent",
+      "body": "Invoice #1042 sent ($1,490.00)",
+      "authorName": "Billing Bot",
+      "paymentAmountCents": 149000,
+      "createdAt": "2026-12-24T07:05:19.025Z"
+    },
+    {
+      "id": "msg_b33ca6616d30",
+      "locationId": "loc_888949e8a39a74ab",
+      "threadId": "thr_9ae9d7972692",
+      "channel": "review",
+      "direction": "inbound",
+      "status": "read",
+      "body": "Smooth migration and super responsive support team.",
+      "authorName": "Lucas Silva",
+      "reviewRating": 5,
+      "createdAt": "2026-12-24T03:05:19.025Z"
+    },
+    {
+      "id": "msg_03d3d606b737",
+      "locationId": "loc_888949e8a39a74ab",
+      "threadId": "thr_9ae9d7972692",
+      "channel": "ig_dm",
+      "direction": "inbound",
+      "status": "read",
+      "body": "Loved the onboarding walkthrough, thanks!",
+      "authorName": "Lucas Silva",
+      "createdAt": "2026-12-24T04:05:19.025Z"
+    }
+  ],
+  "manualActions": [
+    {
+      "id": "ma_2dc8877311e2",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "workflowName": "Speed to Lead 5-Min",
+      "contactId": "cnt_seed_taylor",
+      "contactName": "Taylor Reynolds",
+      "contactPhone": "+15552340011",
+      "assignedTo": "sales@crm.local",
+      "type": "call",
+      "status": "pending",
+      "notes": "Confirm Thursday availability and share calendar link.",
+      "dateAdded": "2026-12-24T10:20:18.794Z",
+      "completedAt": null
+    },
+    {
+      "id": "ma_57dfbcdfc120",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "workflowName": "Pricing Follow-up",
+      "contactId": "cnt_seed_jordan",
+      "contactName": "Jordan Mendes",
+      "contactPhone": "+5511999990022",
+      "assignedTo": "sales@crm.local",
+      "type": "sms",
+      "status": "answered",
+      "notes": "Send comparison sheet snippet.",
+      "dateAdded": "2026-12-24T10:35:18.794Z",
+      "completedAt": "2026-12-24T11:05:18.943Z"
+    },
+    {
+      "id": "ma_a850c78fe4eb",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "workflowName": "Renewal Check-in",
+      "contactId": "cnt_seed_camila",
+      "contactName": "Camila Duarte",
+      "contactPhone": "+5521988880033",
+      "assignedTo": "support@crm.local",
+      "type": "call",
+      "status": "answered",
+      "notes": "Confirmed invoice receipt.",
+      "dateAdded": "2026-12-24T06:05:18.794Z",
+      "completedAt": "2026-12-24T06:45:18.794Z"
+    },
+    {
+      "id": "ma_272f98d46a8c",
+      "locationId": "loc_888949e8a39a74ab",
+      "workflowName": "Speed to Lead 5-Min",
+      "contactId": "cnt_seed_taylor",
+      "contactName": "Taylor Reynolds",
+      "contactPhone": "+15552340011",
+      "assignedTo": "sales@crm.local",
+      "type": "call",
+      "status": "pending",
+      "notes": "Confirm Thursday availability and share calendar link.",
+      "dateAdded": "2026-12-24T10:20:19.025Z",
+      "completedAt": null
+    },
+    {
+      "id": "ma_0b0f5dd6534f",
+      "locationId": "loc_888949e8a39a74ab",
+      "workflowName": "Pricing Follow-up",
+      "contactId": "cnt_seed_jordan",
+      "contactName": "Jordan Mendes",
+      "contactPhone": "+5511999990022",
+      "assignedTo": "sales@crm.local",
+      "type": "sms",
+      "status": "pending",
+      "notes": "Send comparison sheet snippet.",
+      "dateAdded": "2026-12-24T10:35:19.025Z",
+      "completedAt": null
+    },
+    {
+      "id": "ma_7db5ed4fafe1",
+      "locationId": "loc_888949e8a39a74ab",
+      "workflowName": "Renewal Check-in",
+      "contactId": "cnt_seed_camila",
+      "contactName": "Camila Duarte",
+      "contactPhone": "+5521988880033",
+      "assignedTo": "support@crm.local",
+      "type": "call",
+      "status": "answered",
+      "notes": "Confirmed invoice receipt.",
+      "dateAdded": "2026-12-24T06:05:19.025Z",
+      "completedAt": "2026-12-24T06:45:19.025Z"
+    }
+  ],
+  "snippets": [
+    {
+      "id": "snp_ec4e3b476b35",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "name": "Quick Booking Reply",
+      "folder": "Sales",
+      "type": "text",
+      "subject": "",
+      "body": "Hi {{contact.first_name}}, here is our link to pick a time that works best: /widget/booking/discovery-call",
+      "usageCount": 14,
+      "createdAt": "2026-12-23T01:45:18.794Z",
+      "updatedAt": "2026-12-24T06:05:18.794Z"
+    },
+    {
+      "id": "snp_dad5643a2ef7",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "name": "Proposal Follow-up Email",
+      "folder": "Sales",
+      "type": "email",
+      "subject": "Quick check-in on your proposal, {{contact.first_name}}",
+      "body": "Hello {{contact.first_name}},\n\nJust checking if you had any questions about the proposal sent by {{location.name}}.\n\nBest,\n{{user.name}}",
+      "usageCount": 9,
+      "createdAt": "2026-12-23T05:05:18.794Z",
+      "updatedAt": "2026-12-24T07:45:18.794Z"
+    },
+    {
+      "id": "snp_ae0455fb9547",
+      "locationId": "loc_888949e8a39a74ab",
+      "name": "Quick Booking Reply",
+      "folder": "Sales",
+      "type": "text",
+      "subject": "",
+      "body": "Hi {{contact.first_name}}, here is our link to pick a time that works best: /widget/booking/discovery-call",
+      "usageCount": 14,
+      "createdAt": "2026-12-23T01:45:19.025Z",
+      "updatedAt": "2026-12-24T06:05:19.025Z"
+    },
+    {
+      "id": "snp_c0becacc31e5",
+      "locationId": "loc_888949e8a39a74ab",
+      "name": "Proposal Follow-up Email",
+      "folder": "Sales",
+      "type": "email",
+      "subject": "Quick check-in on your proposal, {{contact.first_name}}",
+      "body": "Hello {{contact.first_name}},\n\nJust checking if you had any questions about the proposal sent by {{location.name}}.\n\nBest,\n{{user.name}}",
+      "usageCount": 9,
+      "createdAt": "2026-12-23T05:05:19.025Z",
+      "updatedAt": "2026-12-24T07:45:19.025Z"
+    }
+  ],
+  "triggerLinks": [
+    {
+      "id": "trk_7b6dcf7ff08e",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "name": "Promo",
+      "shortCode": "PLtwPg",
+      "targetUrl": "https://example.com/promo",
+      "clickCount": 1,
+      "uniqueContacts": 1,
+      "lastClickedAt": "2026-12-24T11:05:18.980Z",
+      "createdAt": "2026-12-24T11:05:18.970Z",
+      "updatedAt": "2026-12-24T11:05:18.980Z"
+    },
+    {
+      "id": "trk_eea8ee7a4288",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "name": "Book Discovery Call",
+      "shortCode": "dc0aa5",
+      "targetUrl": "https://example.com/widget/booking/discovery-call",
+      "clickCount": 27,
+      "uniqueContacts": 19,
+      "lastClickedAt": "2026-12-24T10:15:18.794Z",
+      "createdAt": "2026-12-22T09:05:18.794Z",
+      "updatedAt": "2026-12-24T10:15:18.794Z"
+    },
+    {
+      "id": "trk_eb2f85572837",
+      "locationId": "loc_c31a5277d2d60aa5",
+      "name": "Pricing & Plans Page",
+      "shortCode": "pr0aa5",
+      "targetUrl": "https://example.com/pricing",
+      "clickCount": 41,
+      "uniqueContacts": 31,
+      "lastClickedAt": "2026-12-24T10:46:18.794Z",
+      "createdAt": "2026-12-22T12:25:18.794Z",
+      "updatedAt": "2026-12-24T10:46:18.794Z"
+    },
+    {
+      "id": "trk_7722ba3bc715",
+      "locationId": "loc_888949e8a39a74ab",
+      "name": "Book Discovery Call",
+      "shortCode": "dc74ab",
+      "targetUrl": "https://example.com/widget/booking/discovery-call",
+      "clickCount": 27,
+      "uniqueContacts": 19,
+      "lastClickedAt": "2026-12-24T10:15:19.025Z",
+      "createdAt": "2026-12-22T09:05:19.025Z",
+      "updatedAt": "2026-12-24T10:15:19.025Z"
+    },
+    {
+      "id": "trk_84d0faaa48f6",
+      "locationId": "loc_888949e8a39a74ab",
+      "name": "Pricing & Plans Page",
+      "shortCode": "pr74ab",
+      "targetUrl": "https://example.com/pricing",
+      "clickCount": 41,
+      "uniqueContacts": 31,
+      "lastClickedAt": "2026-12-24T10:46:19.025Z",
+      "createdAt": "2026-12-22T12:25:19.025Z",
+      "updatedAt": "2026-12-24T10:46:19.025Z"
+    }
+  ],
+  "settings": [
+    {
+      "locationId": "loc_c31a5277d2d60aa5",
+      "slaTargetMinutes": 10,
+      "slaAlertEnabled": true,
+      "defaultReplyChannel": "sms",
+      "soundNotifications": true,
+      "desktopNotifications": false,
+      "showSystemMessages": true,
+      "turboStaticChatEnabled": true,
+      "updatedAt": "2026-12-24T11:05:18.994Z"
+    },
+    {
+      "locationId": "loc_888949e8a39a74ab",
+      "slaTargetMinutes": 15,
+      "slaAlertEnabled": true,
+      "defaultReplyChannel": "sms",
+      "soundNotifications": true,
+      "desktopNotifications": false,
+      "showSystemMessages": true,
+      "turboStaticChatEnabled": true,
+      "updatedAt": "2026-12-24T11:05:19.025Z"
+    }
+  ],
+  "seededLocations": [
+    "loc_c31a5277d2d60aa5",
+    "loc_888949e8a39a74ab"
+  ]
+}

@@ -1,0 +1,969 @@
+{
+  "invoices": [
+    {
+      "id": "inv_2a7184a2b136",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "kind": "invoice",
+      "number": "INV-1005",
+      "title": "=SUM(1,1) Audit Proposal",
+      "contactId": "cnt_07adac050d2b",
+      "contactName": "Maria Test",
+      "contactEmail": "maria@test.com",
+      "issueDate": "2026-12-24",
+      "dueDate": "2027-01-07",
+      "currency": "USD",
+      "items": [
+        {
+          "id": "li_f36ebaad3378",
+          "name": "Consulting",
+          "quantity": 1,
+          "unitPriceCents": 75000,
+          "taxPct": 0
+        }
+      ],
+      "discountType": "percent",
+      "discountValue": 0,
+      "depositPct": 0,
+      "notes": "",
+      "terms": "",
+      "autoReminders": false,
+      "amountCents": 75000,
+      "amountPaidCents": 75000,
+      "status": "paid",
+      "publicToken": "inv_10e9bb35b400",
+      "paidAt": "2026-12-24T11:05:18.933Z",
+      "createdAt": "2026-12-24T11:05:18.897Z",
+      "updatedAt": "2026-12-24T11:05:18.933Z"
+    },
+    {
+      "id": "inv_118ddb536fb5",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "kind": "estimate",
+      "number": "EST-1004",
+      "title": "=SUM(1,1) Audit Proposal",
+      "contactId": "cnt_958c7d68a40c",
+      "contactName": "Maria Test",
+      "contactEmail": "maria@test.com",
+      "issueDate": "2026-12-24",
+      "dueDate": "2027-01-07",
+      "currency": "USD",
+      "items": [
+        {
+          "id": "li_1",
+          "name": "Consulting",
+          "quantity": 1,
+          "unitPriceCents": 75000,
+          "taxPct": 0
+        }
+      ],
+      "discountType": "percent",
+      "discountValue": 0,
+      "depositPct": 0,
+      "notes": "",
+      "terms": "",
+      "autoReminders": false,
+      "amountCents": 75000,
+      "amountPaidCents": 0,
+      "status": "draft",
+      "publicToken": "est_c1b37658d2ca",
+      "paidAt": null,
+      "createdAt": "2026-12-24T11:05:18.874Z",
+      "updatedAt": "2026-12-24T11:05:18.874Z"
+    },
+    {
+      "id": "inv_d91db52d66bb",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "kind": "invoice",
+      "number": "INV-1001",
+      "title": "Q4 Growth Retainer",
+      "contactId": "cnt_seed_camila",
+      "contactName": "Camila Duarte",
+      "contactEmail": "camila@example.com",
+      "issueDate": "2026-12-19",
+      "dueDate": "2027-01-03",
+      "currency": "USD",
+      "items": [
+        {
+          "id": "li_2548582e3bf8",
+          "productId": "prd_8246b3287ebf",
+          "name": "Growth Retainer Plan",
+          "quantity": 1,
+          "unitPriceCents": 149000,
+          "taxPct": 0
+        }
+      ],
+      "discountType": "percent",
+      "discountValue": 0,
+      "depositPct": 0,
+      "notes": "Thank you for partnering with us.",
+      "terms": "Net 15",
+      "autoReminders": true,
+      "amountCents": 149000,
+      "amountPaidCents": 0,
+      "status": "sent",
+      "publicToken": "inv_a667c0485dc0",
+      "paidAt": null,
+      "createdAt": "2026-12-19T11:05:18.867Z",
+      "updatedAt": "2026-12-19T11:05:18.867Z"
+    },
+    {
+      "id": "inv_3cd32d87d78a",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "kind": "invoice",
+      "number": "INV-1002",
+      "title": "Conversion Audit Workshop",
+      "contactId": "cnt_seed_taylor",
+      "contactName": "Taylor Reynolds",
+      "contactEmail": "taylor.reynolds@example.com",
+      "issueDate": "2026-12-12",
+      "dueDate": "2026-12-22",
+      "currency": "USD",
+      "items": [
+        {
+          "id": "li_935d008b9207",
+          "productId": "prd_4b1d05576e41",
+          "name": "Conversion Audit Workshop",
+          "quantity": 1,
+          "unitPriceCents": 49000,
+          "taxPct": 0
+        }
+      ],
+      "discountType": "fixed",
+      "discountValue": 0,
+      "depositPct": 0,
+      "notes": "",
+      "terms": "Due upon receipt",
+      "autoReminders": true,
+      "amountCents": 49000,
+      "amountPaidCents": 49000,
+      "status": "paid",
+      "publicToken": "inv_64d8324abab1",
+      "paidAt": "2026-12-14T11:05:18.867Z",
+      "createdAt": "2026-12-12T11:05:18.867Z",
+      "updatedAt": "2026-12-14T11:05:18.867Z"
+    },
+    {
+      "id": "inv_cecdbf8e7df0",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "kind": "estimate",
+      "number": "EST-2001",
+      "title": "Annual Scale Proposal",
+      "contactId": "cnt_seed_jordan",
+      "contactName": "Jordan Mendes",
+      "contactEmail": "jordan.mendes@example.com",
+      "issueDate": "2026-12-23",
+      "dueDate": "2027-01-07",
+      "currency": "USD",
+      "items": [
+        {
+          "id": "li_6b269b9eda70",
+          "name": "Scale Setup & Migration",
+          "quantity": 1,
+          "unitPriceCents": 250000,
+          "taxPct": 0
+        }
+      ],
+      "discountType": "percent",
+      "discountValue": 10,
+      "depositPct": 50,
+      "notes": "Valid for 15 days.",
+      "terms": "50% deposit upon approval.",
+      "autoReminders": false,
+      "amountCents": 225000,
+      "amountPaidCents": 0,
+      "status": "draft",
+      "publicToken": "est_6dedf299cf2f",
+      "paidAt": null,
+      "createdAt": "2026-12-23T11:05:18.867Z",
+      "updatedAt": "2026-12-23T11:05:18.867Z"
+    }
+  ],
+  "documents": [
+    {
+      "id": "doc_8a1d08f6fb66",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "title": "Enterprise SLA",
+      "isTemplate": false,
+      "contactId": "cnt_110ac587e9ea",
+      "contactName": "Carlos Signer",
+      "contactEmail": "carlos@sign.test",
+      "status": "completed",
+      "valueCents": 300000,
+      "currency": "USD",
+      "blocks": [
+        {
+          "id": "blk_d80b51a74d42",
+          "type": "text",
+          "label": "Proposal Terms",
+          "content": "Project scope and deliverables."
+        },
+        {
+          "id": "blk_65a6ee58dd45",
+          "type": "signature",
+          "label": "Signature",
+          "content": "Carlos Signer",
+          "required": true
+        }
+      ],
+      "signers": [
+        {
+          "id": "sgn_c99aa6c39678",
+          "name": "Carlos Signer",
+          "email": "carlos@sign.test",
+          "role": "primary",
+          "order": 1,
+          "signedAt": "2026-12-24T11:05:18.968Z",
+          "signatureText": "Carlos Signer",
+          "ipAddress": "127.0.0.1"
+        }
+      ],
+      "publicToken": "doc_c886ac9c7ce2",
+      "sha256Hash": "dba6ffa76a4e0be5313c25539da7af490a7230106abd281044b4345a6c6d9bbe",
+      "certificateIssuedAt": "2026-12-24T11:05:18.968Z",
+      "createdAt": "2026-12-24T11:05:18.950Z",
+      "updatedAt": "2026-12-24T11:05:18.968Z"
+    },
+    {
+      "id": "doc_6121406401af",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "title": "Growth Retainer Service Agreement",
+      "isTemplate": false,
+      "contactId": "cnt_seed_camila",
+      "contactName": "Camila Duarte",
+      "contactEmail": "camila@example.com",
+      "status": "waiting_for_others",
+      "valueCents": 149000,
+      "currency": "USD",
+      "blocks": [
+        {
+          "id": "blk_441f0781c172",
+          "type": "text",
+          "label": "Scope of Services",
+          "content": "Implementation of omnichannel CRM, funnels, booking calendars and automations."
+        },
+        {
+          "id": "blk_64266ed47c53",
+          "type": "product_list",
+          "label": "Growth Retainer Plan",
+          "content": "Monthly recurring fee",
+          "priceCents": 149000
+        },
+        {
+          "id": "blk_f3e519cc136e",
+          "type": "signature",
+          "label": "Client Signature",
+          "content": "",
+          "required": true
+        }
+      ],
+      "signers": [
+        {
+          "id": "sgn_2734874e9a64",
+          "name": "Camila Duarte",
+          "email": "camila@example.com",
+          "role": "primary",
+          "order": 1,
+          "signedAt": null
+        }
+      ],
+      "publicToken": "doc_c9b6dcf5aa47",
+      "sha256Hash": null,
+      "certificateIssuedAt": null,
+      "createdAt": "2026-12-21T11:05:18.867Z",
+      "updatedAt": "2026-12-22T11:05:18.867Z"
+    },
+    {
+      "id": "doc_d2ddd1222419",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "title": "MSA Enterprise Contract",
+      "isTemplate": false,
+      "contactId": "cnt_seed_taylor",
+      "contactName": "Taylor Reynolds",
+      "contactEmail": "taylor.reynolds@example.com",
+      "status": "completed",
+      "valueCents": 49000,
+      "currency": "USD",
+      "blocks": [
+        {
+          "id": "blk_335f8cdea3f3",
+          "type": "text",
+          "label": "Agreement Summary",
+          "content": "Conversion audit workshop terms and confidentiality clause."
+        },
+        {
+          "id": "blk_ab8b10cdcece",
+          "type": "signature",
+          "label": "Client Signature",
+          "content": "Taylor Reynolds",
+          "required": true
+        }
+      ],
+      "signers": [
+        {
+          "id": "sgn_8ed7116c7295",
+          "name": "Taylor Reynolds",
+          "email": "taylor.reynolds@example.com",
+          "role": "primary",
+          "order": 1,
+          "signedAt": "2026-12-20T11:05:18.867Z",
+          "signatureText": "Taylor Reynolds",
+          "ipAddress": "127.0.0.1"
+        }
+      ],
+      "publicToken": "doc_76a218012ddb",
+      "sha256Hash": "c0bcfe0aa445e8e1d6c9cff1c776080438faf550709b8f1275c54bfdaed103e4",
+      "certificateIssuedAt": "2026-12-20T11:05:18.867Z",
+      "createdAt": "2026-12-18T11:05:18.867Z",
+      "updatedAt": "2026-12-20T11:05:18.867Z"
+    },
+    {
+      "id": "doc_3c98d59e0823",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "title": "Standard Agency Proposal Template",
+      "isTemplate": true,
+      "contactId": "",
+      "contactName": "",
+      "contactEmail": "",
+      "status": "draft",
+      "valueCents": 0,
+      "currency": "USD",
+      "blocks": [
+        {
+          "id": "blk_511692d2e9c2",
+          "type": "text",
+          "label": "Executive Summary",
+          "content": "Reusable proposal template for incoming leads."
+        },
+        {
+          "id": "blk_e655964426d9",
+          "type": "signature",
+          "label": "Acceptance Signature",
+          "content": "",
+          "required": true
+        }
+      ],
+      "signers": [],
+      "publicToken": "tpl_76516d143b4b",
+      "sha256Hash": null,
+      "certificateIssuedAt": null,
+      "createdAt": "2026-12-09T11:05:18.867Z",
+      "updatedAt": "2026-12-09T11:05:18.867Z"
+    }
+  ],
+  "orders": [
+    {
+      "id": "ord_38b22c8ac7b3",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "orderNumber": "ORD-5001",
+      "contactId": "cnt_seed_taylor",
+      "contactName": "Taylor Reynolds",
+      "contactEmail": "taylor.reynolds@example.com",
+      "source": "store",
+      "status": "completed",
+      "fulfillmentStatus": "fulfilled",
+      "trackingCode": "TRK-998811",
+      "items": [
+        {
+          "name": "Conversion Audit Workshop",
+          "quantity": 1,
+          "unitPriceCents": 49000,
+          "kind": "main"
+        }
+      ],
+      "subtotalCents": 49000,
+      "taxCents": 0,
+      "shippingCents": 0,
+      "totalCents": 49000,
+      "currency": "USD",
+      "shippingAddress": "Digital Delivery",
+      "createdAt": "2026-12-16T11:05:18.867Z",
+      "updatedAt": "2026-12-17T11:05:18.867Z"
+    },
+    {
+      "id": "ord_adb64241410e",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "orderNumber": "ORD-5002",
+      "contactId": "cnt_seed_lucas",
+      "contactName": "Lucas Silva",
+      "contactEmail": "lucas@example.com",
+      "source": "funnel",
+      "status": "completed",
+      "fulfillmentStatus": "unfulfilled",
+      "trackingCode": null,
+      "items": [
+        {
+          "name": "Growth Retainer Plan",
+          "quantity": 1,
+          "unitPriceCents": 149000,
+          "kind": "main"
+        },
+        {
+          "name": "Priority Setup Bump",
+          "quantity": 1,
+          "unitPriceCents": 19900,
+          "kind": "order_bump"
+        }
+      ],
+      "subtotalCents": 168900,
+      "taxCents": 0,
+      "shippingCents": 0,
+      "totalCents": 168900,
+      "currency": "USD",
+      "shippingAddress": "Sao Paulo, BR",
+      "createdAt": "2026-12-22T11:05:18.867Z",
+      "updatedAt": "2026-12-22T11:05:18.867Z"
+    }
+  ],
+  "abandonedCheckouts": [
+    {
+      "id": "abd_1b5f97c1a6b2",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "contactName": "Lead Checkout",
+      "contactEmail": "lead@checkout.test",
+      "contactPhone": "+5511999998888",
+      "source": "funnel",
+      "cartValueCents": 0,
+      "currency": "USD",
+      "itemsSummary": "Turbo-Static Checkout Step 1",
+      "recovered": false,
+      "capturedAt": "2026-12-24T11:05:19.043Z"
+    },
+    {
+      "id": "abd_c270ffaadf8d",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "contactName": "Jordan Mendes",
+      "contactEmail": "jordan.mendes@example.com",
+      "contactPhone": "+5511999990022",
+      "source": "funnel",
+      "cartValueCents": 149000,
+      "currency": "USD",
+      "itemsSummary": "Growth Retainer Plan (Step 1 captured)",
+      "recovered": false,
+      "capturedAt": "2026-12-23T11:05:18.867Z"
+    }
+  ],
+  "subscriptions": [
+    {
+      "id": "sub_8f2da15e5a69",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "provider": "stripe",
+      "customerName": "Lucas Silva",
+      "customerEmail": "lucas@example.com",
+      "source": "funnel",
+      "planName": "Growth Retainer Plan",
+      "amountCents": 149000,
+      "currency": "USD",
+      "interval": "monthly",
+      "status": "active",
+      "nextBillingDate": "2027-01-21",
+      "createdAt": "2026-12-22T11:05:18.867Z",
+      "updatedAt": "2026-12-22T11:05:18.867Z"
+    }
+  ],
+  "paymentLinks": [
+    {
+      "id": "lnk_6a79b3a86fb2",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "name": "Discovery Audit Fast Checkout",
+      "slug": "audit-f45b",
+      "status": "active",
+      "productIds": [
+        "prd_4b1d05576e41"
+      ],
+      "priceCents": 49000,
+      "currency": "USD",
+      "ctaLabel": "Pay",
+      "allowQuantity": true,
+      "collectAddress": false,
+      "requirePhone": true,
+      "allowCoupon": true,
+      "redirectUrl": "",
+      "successMessage": "Thank you! Your audit session is confirmed.",
+      "createdAt": "2026-12-14T11:05:18.867Z",
+      "updatedAt": "2026-12-14T11:05:18.867Z"
+    }
+  ],
+  "transactions": [
+    {
+      "id": "txn_f96e7df82889",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "customerName": "Maria Test",
+      "customerEmail": "maria@test.com",
+      "provider": "pix",
+      "method": "pix",
+      "source": "invoice",
+      "amountCents": 75000,
+      "currency": "USD",
+      "status": "succeeded",
+      "receiptNumber": "REC-1003",
+      "transactionDate": "2026-12-24T11:05:18.933Z"
+    },
+    {
+      "id": "txn_4954d940064f",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "orderId": "ord_38b22c8ac7b3",
+      "customerName": "Taylor Reynolds",
+      "customerEmail": "taylor.reynolds@example.com",
+      "provider": "stripe",
+      "method": "card",
+      "source": "store",
+      "amountCents": 49000,
+      "currency": "USD",
+      "status": "succeeded",
+      "receiptNumber": "REC-1001",
+      "transactionDate": "2026-12-16T11:05:18.867Z"
+    },
+    {
+      "id": "txn_c390611472f1",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "customerName": "Lucas Silva",
+      "customerEmail": "lucas@example.com",
+      "provider": "stripe",
+      "method": "card",
+      "source": "funnel",
+      "amountCents": 168900,
+      "currency": "USD",
+      "status": "succeeded",
+      "receiptNumber": "REC-1002",
+      "transactionDate": "2026-12-22T11:05:18.867Z"
+    }
+  ],
+  "products": [
+    {
+      "id": "prd_c6a562e0a5bd",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "title": "Turbo Plan",
+      "description": "",
+      "collection": "Core Plans",
+      "mediaUrl": "",
+      "includeInOnlineStore": true,
+      "taxCategory": "digital_service",
+      "statementDescriptor": "TURBO PLAN",
+      "prices": [
+        {
+          "id": "prc_ad85d4c78dd3",
+          "label": "Standard",
+          "billingInterval": "one_time",
+          "amountCents": 19900,
+          "currency": "USD"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_e714ebc51639",
+          "name": "Default",
+          "sku": "SKU-840D",
+          "priceCents": 19900,
+          "stock": 25,
+          "trackInventory": true,
+          "continueWhenOutOfStock": false,
+          "weightGrams": 0
+        }
+      ],
+      "syncedToTurboStaticAt": "2026-12-24T11:05:18.992Z",
+      "createdAt": "2026-12-24T11:05:18.976Z",
+      "updatedAt": "2026-12-24T11:05:18.984Z"
+    },
+    {
+      "id": "prd_8246b3287ebf",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "title": "Growth Retainer Plan",
+      "description": "Monthly omnichannel CRM, funnels and AI automation package.",
+      "collection": "Core Plans",
+      "mediaUrl": "",
+      "includeInOnlineStore": true,
+      "taxCategory": "digital_service",
+      "statementDescriptor": "CRM GROWTH",
+      "prices": [
+        {
+          "id": "prc_295b79dd4d84",
+          "label": "Monthly",
+          "billingInterval": "monthly",
+          "amountCents": 149000,
+          "compareAtCents": 199000,
+          "currency": "USD",
+          "trialDays": 7,
+          "setupFeeCents": 0,
+          "membershipOffer": "VIP Onboarding Course"
+        },
+        {
+          "id": "prc_621df863ccdb",
+          "label": "Annual",
+          "billingInterval": "yearly",
+          "amountCents": 1490000,
+          "currency": "USD"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_0ddd4d13de70",
+          "name": "Standard (1 Location)",
+          "sku": "GRW-STD-01",
+          "priceCents": 149000,
+          "stock": 99,
+          "trackInventory": false,
+          "continueWhenOutOfStock": true,
+          "weightGrams": 0
+        },
+        {
+          "id": "var_5d8b386a5b63",
+          "name": "Scale (5 Locations)",
+          "sku": "GRW-SCL-05",
+          "priceCents": 299000,
+          "stock": 25,
+          "trackInventory": true,
+          "continueWhenOutOfStock": false,
+          "weightGrams": 0
+        }
+      ],
+      "syncedToTurboStaticAt": "2026-12-24T11:05:18.992Z",
+      "createdAt": "2026-12-04T11:05:18.867Z",
+      "updatedAt": "2026-12-22T11:05:18.867Z"
+    },
+    {
+      "id": "prd_4b1d05576e41",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "title": "Conversion Audit Workshop",
+      "description": "One-time live audit of funnel, ads and follow-up sequence.",
+      "collection": "Digital Add-ons",
+      "mediaUrl": "",
+      "includeInOnlineStore": true,
+      "taxCategory": "consulting",
+      "statementDescriptor": "CRM AUDIT",
+      "prices": [
+        {
+          "id": "prc_a795b53d8cc6",
+          "label": "One-time",
+          "billingInterval": "one_time",
+          "amountCents": 49000,
+          "currency": "USD"
+        }
+      ],
+      "variants": [
+        {
+          "id": "var_60d725db2a94",
+          "name": "Live 90m Session",
+          "sku": "AUD-90M",
+          "priceCents": 49000,
+          "stock": 12,
+          "trackInventory": true,
+          "continueWhenOutOfStock": false,
+          "weightGrams": 0
+        }
+      ],
+      "syncedToTurboStaticAt": "2026-12-24T11:05:18.992Z",
+      "createdAt": "2026-12-09T11:05:18.867Z",
+      "updatedAt": "2026-12-19T11:05:18.867Z"
+    }
+  ],
+  "collections": [
+    {
+      "id": "col_776cdc40ed6c",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "name": "Core Plans",
+      "slug": "core-plans",
+      "productCount": 1,
+      "createdAt": "2026-12-04T11:05:18.867Z"
+    },
+    {
+      "id": "col_1b7fc8d57b06",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "name": "Digital Add-ons",
+      "slug": "digital-add-ons",
+      "productCount": 1,
+      "createdAt": "2026-12-06T11:05:18.867Z"
+    }
+  ],
+  "coupons": [
+    {
+      "id": "cpn_5a92a97bccc1",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "name": "Black Friday",
+      "code": "BF30",
+      "discountType": "percent",
+      "discountValue": 30,
+      "startDate": "2026-12-24",
+      "endDate": null,
+      "maxRedemptions": null,
+      "limitOnePerCustomer": false,
+      "applyToRecurring": false,
+      "productScope": "all",
+      "redemptionCount": 0,
+      "status": "active",
+      "createdAt": "2026-12-24T11:05:19.000Z"
+    },
+    {
+      "id": "cpn_1a891b2ad9b2",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "name": "Launch 20% Off",
+      "code": "LAUNCH20",
+      "discountType": "percent",
+      "discountValue": 20,
+      "startDate": "2026-12-19",
+      "endDate": "2027-01-23",
+      "maxRedemptions": 100,
+      "limitOnePerCustomer": true,
+      "applyToRecurring": false,
+      "productScope": "all",
+      "redemptionCount": 7,
+      "status": "active",
+      "createdAt": "2026-12-19T11:05:18.867Z"
+    }
+  ],
+  "giftCards": [
+    {
+      "id": "gc_8ab09b0dd3aa",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "name": "Holiday Card",
+      "code": "GC-72AE-A03C-B8A4",
+      "recipientEmail": "gift@test.com",
+      "initialAmountCents": 10000,
+      "balanceCents": 6000,
+      "currency": "USD",
+      "expiresAt": null,
+      "scheduledSendAt": null,
+      "status": "active",
+      "redemptions": [
+        {
+          "amountCents": 4000,
+          "note": "Order 1",
+          "at": "2026-12-24T11:05:19.018Z"
+        }
+      ],
+      "createdAt": "2026-12-24T11:05:19.008Z"
+    },
+    {
+      "id": "gc_ad1544ee9a7a",
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "name": "VIP Onboarding Credit $100",
+      "code": "GC-A5D5-35C2-9378",
+      "recipientEmail": "vip@example.com",
+      "initialAmountCents": 10000,
+      "balanceCents": 10000,
+      "currency": "USD",
+      "expiresAt": "2027-06-22",
+      "scheduledSendAt": null,
+      "status": "active",
+      "redemptions": [],
+      "createdAt": "2026-12-20T11:05:18.867Z"
+    }
+  ],
+  "settings": [
+    {
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "receipts": {
+        "enabled": true,
+        "title": "RECEIPT",
+        "prefix": "REC-",
+        "nextNumber": 1004,
+        "fromName": "Billing Team",
+        "fromEmail": "billing@crm.local",
+        "subject": "Your payment receipt",
+        "templateName": "Default",
+        "notes": "Thank you for your business."
+      },
+      "paymentLinks": {
+        "theme": "light",
+        "backgroundColor": "#FFFFFF",
+        "buttonColor": "#155EEF",
+        "useBrandBoard": true,
+        "customTerms": "By completing payment you agree to our Terms of Service."
+      },
+      "miscellaneousCharges": {
+        "enabled": false,
+        "label": "Processing Fee",
+        "percentFee": 2.9,
+        "fixedFeeCents": 30
+      },
+      "subscriptions": {
+        "retryCount": 3,
+        "retryIntervalDays": 3,
+        "finalFailureAction": "mark_unpaid",
+        "autoCreateInvoiceOnFailure": true
+      },
+      "taxes": {
+        "taxId": "",
+        "defaultRatePct": 0,
+        "pricesIncludeTax": false,
+        "regions": [
+          {
+            "region": "US-FL",
+            "ratePct": 6
+          }
+        ]
+      },
+      "shippingOrigin": {
+        "businessName": "CRM Alto Nivel HQ",
+        "phone": "+15550001122",
+        "email": "shipping@crm.local",
+        "street1": "100 Main Street",
+        "street2": "Suite 400",
+        "country": "US",
+        "state": "FL",
+        "city": "Miami",
+        "zip": "33101"
+      },
+      "shippingDelivery": {
+        "includeTaxesInSubtotal": false,
+        "blockIfNoMatch": false,
+        "zones": [
+          {
+            "id": "zn_cc68ec1a3f6b",
+            "name": "Domestic Standard",
+            "regions": "US, BR",
+            "rateCents": 1500,
+            "minOrderCents": 0
+          }
+        ],
+        "pickupLocations": [
+          {
+            "id": "pk_d2babcfe808a",
+            "name": "Main Office Pickup",
+            "address": "100 Main Street, Miami, FL",
+            "prepTimeLabel": "Ready in 2 hours",
+            "instructions": "Bring photo ID to front desk."
+          }
+        ]
+      },
+      "updatedAt": "2026-12-24T11:05:18.933Z"
+    }
+  ],
+  "integrations": [
+    {
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "provider": "stripe",
+      "label": "Stripe",
+      "region": "global",
+      "enabled": false,
+      "mode": "test",
+      "encryptedApiKey": null,
+      "maskedKey": null,
+      "methods": [
+        "Card",
+        "Apple Pay",
+        "Google Pay",
+        "PIX/Boleto"
+      ],
+      "manualInstructions": "",
+      "updatedAt": "2026-12-24T11:05:18.874Z"
+    },
+    {
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "provider": "paypal",
+      "label": "PayPal",
+      "region": "global",
+      "enabled": false,
+      "mode": "test",
+      "encryptedApiKey": null,
+      "maskedKey": null,
+      "methods": [
+        "PayPal",
+        "Venmo",
+        "Card"
+      ],
+      "manualInstructions": "",
+      "updatedAt": "2026-12-24T11:05:18.874Z"
+    },
+    {
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "provider": "authorize_net",
+      "label": "Authorize.net",
+      "region": "global",
+      "enabled": false,
+      "mode": "test",
+      "encryptedApiKey": null,
+      "maskedKey": null,
+      "methods": [
+        "Card",
+        "ACH"
+      ],
+      "manualInstructions": "",
+      "updatedAt": "2026-12-24T11:05:18.874Z"
+    },
+    {
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "provider": "nmi",
+      "label": "NMI",
+      "region": "global",
+      "enabled": false,
+      "mode": "test",
+      "encryptedApiKey": null,
+      "maskedKey": null,
+      "methods": [
+        "Card"
+      ],
+      "manualInstructions": "",
+      "updatedAt": "2026-12-24T11:05:18.874Z"
+    },
+    {
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "provider": "square",
+      "label": "Square",
+      "region": "global",
+      "enabled": false,
+      "mode": "test",
+      "encryptedApiKey": null,
+      "maskedKey": null,
+      "methods": [
+        "Card",
+        "In-Person"
+      ],
+      "manualInstructions": "",
+      "updatedAt": "2026-12-24T11:05:18.874Z"
+    },
+    {
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "provider": "asaas",
+      "label": "Asaas (Brasil)",
+      "region": "latam_br",
+      "enabled": true,
+      "mode": "live",
+      "encryptedApiKey": "gcm$cd7e2cb9139332f4a0fd44d0$d475450d1cefa2b77c61f9b6fb152381$6c18f02c4a75a2f4dad9cb17e8541e2d19afd61ae808bbaa2c2e457bc815cd3c6436",
+      "maskedKey": "asaa****5544",
+      "methods": [
+        "PIX QR Code",
+        "Boleto",
+        "Card"
+      ],
+      "manualInstructions": "",
+      "updatedAt": "2026-12-24T11:05:19.031Z"
+    },
+    {
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "provider": "mercado_pago",
+      "label": "Mercado Pago",
+      "region": "latam_br",
+      "enabled": false,
+      "mode": "test",
+      "encryptedApiKey": null,
+      "maskedKey": null,
+      "methods": [
+        "PIX",
+        "Card",
+        "Boleto"
+      ],
+      "manualInstructions": "",
+      "updatedAt": "2026-12-24T11:05:18.874Z"
+    },
+    {
+      "locationId": "loc_70a8bc97a4a5f45b",
+      "provider": "manual",
+      "label": "Manual / PIX Transfer",
+      "region": "manual",
+      "enabled": false,
+      "mode": "test",
+      "encryptedApiKey": null,
+      "maskedKey": null,
+      "methods": [
+        "Cash on Delivery",
+        "Bank Transfer",
+        "Manual PIX"
+      ],
+      "manualInstructions": "Share payment confirmation with our billing team.",
+      "updatedAt": "2026-12-24T11:05:18.874Z"
+    }
+  ],
+  "seededLocations": [
+    "loc_70a8bc97a4a5f45b"
+  ]
+}
