@@ -665,7 +665,29 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
           answers.clientVolume &&
           (answers.toolsSkipped || (answers.currentTools && answers.currentTools.length > 0))
       );
+      const nextPendingQuestion: 1 | 2 | 3 | 4 | null = !answers.usageModel
+        ? 1
+        : !answers.industry
+          ? 2
+          : !answers.clientVolume
+            ? 3
+            : !answers.toolsSkipped && !(answers.currentTools && answers.currentTools.length > 0)
+              ? 4
+              : null;
       const provisioned = Boolean(manifest);
+      const allQuickWinsDone = Boolean(
+        existing.quickWins.contactDone &&
+          existing.quickWins.calendarDone &&
+          existing.quickWins.pipelineDone
+      );
+      const phase: 'questions' | 'provisioning_needed' | 'quick_wins' | 'completed' =
+        !questionsCompleted
+          ? 'questions'
+          : !provisioned
+            ? 'provisioning_needed'
+            : allQuickWinsDone
+              ? 'completed'
+              : 'quick_wins';
       const langName =
         locale === 'pt-BR'
           ? 'Português do Brasil (com acentuação correta)'
@@ -677,11 +699,14 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
         `You are Ask AI, the onboarding & CRM copilot inside CRM Alto Nível (GoHighLevel v2 compatible).`,
         `Always respond in ${langName}, concisely and practically.`,
         `Sub-Account: "${loc.friendlyName}" (niche: ${answers.industry || loc.niche || 'not set yet'}).`,
+        `Onboarding phase: ${phase}, nextPendingQuestion=${nextPendingQuestion ?? 'none'}.`,
         `Onboarding progress: usageModel=${answers.usageModel || 'pending'}, industry=${answers.industry || 'pending'}, clientVolume=${answers.clientVolume || 'pending'}, tools=${answers.currentTools?.join(', ') || (answers.toolsSkipped ? 'skipped' : 'pending')}, assetsProvisioned=${provisioned ? `${manifest?.totalCount ?? 63} assets ready` : 'not provisioned yet'}.`,
         `Quick wins done: contact=${existing.quickWins.contactDone}, calendar=${existing.quickWins.calendarDone}, pipeline=${existing.quickWins.pipelineDone}.`,
-        !provisioned
-          ? 'Guide the user to finish answering the onboarding questions above so we can provision their 63 starter assets, while directly answering their question.'
-          : 'Help the user complete their quick wins (add contact, create calendar, create pipeline) or operate any CRM module.',
+        !questionsCompleted
+          ? `Do NOT mention the "3 quick wins" yet. Guide the user to complete question ${nextPendingQuestion} of 4 above while directly answering their question.`
+          : !provisioned
+            ? 'Do NOT claim 63 assets are already installed yet. Tell the user to click "Finish and set up account" on question 4 to provision their 63 starter assets, while answering their question.'
+            : 'Help the user complete their quick wins (add contact, create calendar, create pipeline) or operate any CRM module.',
       ].join(' ');
 
       const existingConvId =
@@ -710,24 +735,30 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
       let reply = llmRes.output;
       if (!llmRes.liveApiUsed) {
         const lower = message.toLowerCase();
-        if (lower.includes('contact') || lower.includes('contato') || lower.includes('lead') || lower.includes('import')) {
+        if (!questionsCompleted) {
+          const stepHint = t.chatResponses.pendingQuestionsTemplate.replace(
+            '{step}',
+            String(nextPendingQuestion ?? 1)
+          );
+          reply =
+            locale === 'pt-BR'
+              ? `Entendi sua dúvida sobre "${message}". ${stepHint} Assim que concluirmos as 4 perguntas, vou gerar seus 63 ativos e liberar as próximas ações.`
+              : locale === 'es'
+                ? `Entendí tu consulta sobre "${message}". ${stepHint} En cuanto completemos las 4 preguntas, generaré tus 63 activos y habilitaré los siguientes pasos.`
+                : `I understand your question about "${message}". ${stepHint} Once the 4 questions are done, I'll provision your 63 starter assets and unlock the next steps.`;
+        } else if (!provisioned) {
+          reply = t.chatResponses.pendingProvisioningTemplate;
+        } else if (lower.includes('contact') || lower.includes('contato') || lower.includes('contacto') || lower.includes('lead') || lower.includes('import')) {
           reply = t.chatResponses.contactHint;
         } else if (lower.includes('calendar') || lower.includes('agenda') || lower.includes('book') || lower.includes('calendario')) {
           reply = t.chatResponses.calendarHint;
-        } else if (lower.includes('pipeline') || lower.includes('funil') || lower.includes('sales') || lower.includes('oportunidade')) {
+        } else if (lower.includes('pipeline') || lower.includes('funil') || lower.includes('embudo') || lower.includes('sales') || lower.includes('oportunidade')) {
           reply = t.chatResponses.pipelineHint;
-        } else if (lower.includes('asset') || lower.includes('ativo') || lower.includes('template') || lower.includes('63')) {
+        } else if (lower.includes('asset') || lower.includes('ativo') || lower.includes('activo') || lower.includes('template') || lower.includes('63')) {
           const indKey = answers.industry || 'other';
           reply = t.chatResponses.assetsHintTemplate
             .replace('{count}', String(manifest?.totalCount ?? 63))
             .replace('{industry}', t.questions.q2Options[indKey]);
-        } else if (!questionsCompleted || !provisioned) {
-          reply =
-            locale === 'pt-BR'
-              ? `Entendi sua mensagem ("${message}"). Primeiro, conclua as perguntas de configuração acima para que eu personalize sua sub-conta e gere os 63 ativos iniciais. Dica: o administrador pode ativar respostas de IA ao vivo via HubAgy (padrão gemini-helium-low) ou OpenRouter em Configurações → Motor de IA (Sistema).`
-              : locale === 'es'
-                ? `Entendí tu mensaje ("${message}"). Primero completa las preguntas de configuración arriba para personalizar tu subcuenta y generar los 63 activos iniciales. Consejo: el administrador puede activar IA en vivo con HubAgy (modelo gemini-helium-low) u OpenRouter en Configuración → Motor de IA (Sistema).`
-                : `Got your message ("${message}"). Finish the setup questions above so I can tailor your sub-account and generate your 63 starter assets. Tip: the system admin can enable live AI via HubAgy (default gemini-helium-low) or OpenRouter in Settings → AI Engine (System).`;
         } else {
           reply = t.chatResponses.genericReply;
         }
@@ -776,6 +807,12 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
       res.json({
         reply: assistantMsg,
         chatHistory: updatedHistory,
+        onboardingContext: {
+          phase,
+          questionsCompleted,
+          provisioned,
+          nextPendingQuestion,
+        },
         aiMeta: {
           provider: llmRes.provider,
           model: llmRes.model,
@@ -785,6 +822,36 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
           mode: requestedMode,
         },
       });
+    }
+  );
+
+  // --------------------------------------------------------------------------
+  // DELETE /api/v1/locations/:locationId/onboarding/chat (reset conversation)
+  // --------------------------------------------------------------------------
+  router.delete(
+    '/locations/:locationId/onboarding/chat',
+    requireLocationAccess(),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const loc = req.crmLocation!;
+      const existing = crmStore.getOrCreateOnboardingState(loc.id)!;
+      const nextAssets = { ...existing.provisionedAssets };
+      nextAssets.chatHistory = [];
+      delete nextAssets.hubagyConversationId;
+
+      crmStore.updateOnboardingState(loc.id, {
+        provisionedAssets: nextAssets,
+      });
+
+      auditOnboarding(req, start, {
+        action: 'ONBOARDING_ASK_AI_CHAT_CLEARED',
+        category: 'llm',
+        resource: `/api/v1/locations/${loc.id}/onboarding/chat`,
+        status: 'success',
+        metadata: { locationId: loc.id },
+      });
+
+      res.json({ cleared: true, chatHistory: [] });
     }
   );
 

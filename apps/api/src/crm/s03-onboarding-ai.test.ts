@@ -311,4 +311,83 @@ describe('S03-ONBOARDING-AI — Conversational /ask-ai, 63 Assets, Modal, Wallet
       server.close();
     }
   });
+
+  it('QA-03: keeps Ask AI chat contextual to onboarding phase and supports DELETE chat reset', async () => {
+    const { server, baseUrl } = await startTestApp();
+    try {
+      const agency = crmStore.createAgency({ name: 'Ctx Agency', ownerUserId: 'usr_ctx_qa03' });
+      const loc = crmStore.createLocation({
+        agencyId: agency.id,
+        ownerUserId: 'usr_ctx_qa03',
+        friendlyName: 'Ctx Loc',
+      });
+      const token = makeToken('usr_ctx_qa03', 'ctx@example.com', UserRole.CLIENT);
+      const h = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+
+      // Phase 1: Before Q1..Q4 complete, chat must NOT claim 63 assets exist or point to 3 quick wins
+      const c1 = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/onboarding/chat`, {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({ message: 'Quero configurar meus contatos e ativos', locale: 'pt-BR' }),
+      });
+      assert.equal(c1.status, 200);
+      const d1 = (await c1.json()) as {
+        onboardingContext: {
+          phase: string;
+          questionsCompleted: boolean;
+          provisioned: boolean;
+          nextPendingQuestion: number | null;
+        };
+        reply: { text: string };
+      };
+      assert.equal(d1.onboardingContext.phase, 'questions');
+      assert.equal(d1.onboardingContext.questionsCompleted, false);
+      assert.equal(d1.onboardingContext.provisioned, false);
+      assert.equal(d1.onboardingContext.nextPendingQuestion, 1);
+      assert.match(d1.reply.text, /pergunta 1 de 4/i);
+      assert.doesNotMatch(d1.reply.text, /Passo 1 acima|Já adicionei 63/i);
+
+      // Complete Q1..Q4 (still not provisioned)
+      await fetch(`${baseUrl}/api/v1/locations/${loc.id}/onboarding/answers`, {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({
+          usageModel: 'marketing_agency',
+          industry: 'real_estate',
+          clientVolume: '1_10',
+          currentTools: ['hubspot'],
+        }),
+      });
+
+      const c2 = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/onboarding/chat`, {
+        method: 'POST',
+        headers: h,
+        body: JSON.stringify({ message: 'Como vejo meus ativos?', locale: 'es' }),
+      });
+      assert.equal(c2.status, 200);
+      const d2 = (await c2.json()) as {
+        onboardingContext: { phase: string; questionsCompleted: boolean; provisioned: boolean };
+        reply: { text: string };
+      };
+      assert.equal(d2.onboardingContext.phase, 'provisioning_needed');
+      assert.equal(d2.onboardingContext.questionsCompleted, true);
+      assert.equal(d2.onboardingContext.provisioned, false);
+      assert.match(d2.reply.text, /Finalizar y configurar cuenta/i);
+
+      // Reset persisted chat history via DELETE
+      const delRes = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/onboarding/chat`, {
+        method: 'DELETE',
+        headers: h,
+      });
+      assert.equal(delRes.status, 200);
+      const delData = (await delRes.json()) as { cleared: boolean; chatHistory: unknown[] };
+      assert.equal(delData.cleared, true);
+      assert.equal(delData.chatHistory.length, 0);
+
+      const logs = dbRepo.listAuditLogs({ limit: 50 });
+      assert.ok(logs.some((l) => l.action === 'ONBOARDING_ASK_AI_CHAT_CLEARED'));
+    } finally {
+      server.close();
+    }
+  });
 });

@@ -262,6 +262,8 @@ export interface OnboardingI18nBundle {
     calendarHint: string;
     pipelineHint: string;
     assetsHintTemplate: string;
+    pendingQuestionsTemplate: string;
+    pendingProvisioningTemplate: string;
     genericReply: string;
   };
 }
@@ -347,8 +349,8 @@ export const ONBOARDING_CALL_BONUS_CENTS = 2500;
 export const ONBOARDING_TRIAL_SKIP_BONUS_CENTS = 5000;
 
 export const DEFAULT_PIPELINE_STAGES_BY_LOCALE: Record<Locale, string[]> = {
-  'pt-BR': ['Novo Lead', 'Contatado', 'Qualificado', 'Proposta Enviada', 'Negociacao', 'Fechado', 'Ganho'],
-  es: ['Nuevo Lead', 'Contactado', 'Calificado', 'Propuesta Enviada', 'Negociacion', 'Cerrado', 'Ganado'],
+  'pt-BR': ['Novo Lead', 'Contatado', 'Qualificado', 'Proposta Enviada', 'Negociação', 'Fechado', 'Ganho'],
+  es: ['Nuevo Lead', 'Contactado', 'Calificado', 'Propuesta Enviada', 'Negociación', 'Cerrado', 'Ganado'],
   en: ['New Lead', 'Contacted', 'Qualified', 'Proposal Sent', 'Negotiation', 'Closed', 'Won'],
 };
 
@@ -512,7 +514,7 @@ export const CRM_ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingI18nBundle> =
       turboStaticLocalNote: 'Manifesto local provisionado; pronto para sincronizar com Turbo-Static.',
     },
     modal: {
-      eyebrow: 'ADICIONADO A SUA CONTA',
+      eyebrow: 'ADICIONADO À SUA CONTA',
       titleTemplate: '{count} ativos prontos para uso estão configurados!',
       subtitle: 'Tudo foi instalado com base no seu nicho e pode ser editado a qualquer momento.',
       starterCreditFooter: '$2 em créditos iniciais aplicados',
@@ -537,7 +539,7 @@ export const CRM_ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingI18nBundle> =
       tags: 'Tags',
       review_settings: 'Configurações de avaliação',
       contact_detail_views: 'Visualizações de contato',
-      dashboards: 'Paineis',
+      dashboards: 'Painéis',
       knowledge_bases: 'Bases de conhecimento',
     },
     quickWins: {
@@ -570,7 +572,7 @@ export const CRM_ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingI18nBundle> =
       win3CompleteMetaTemplate: '{count} etapas configuradas no funil comercial',
       bonusUnlockedTitle: 'Você desbloqueou $15 em créditos!',
       bonusUnlockedBody:
-        'Adicionado a sua carteira - use quando quiser para comprar domínios, enviar SMS ou e-mails ou usar nossos recursos de IA.',
+        'Adicionado à sua carteira — use quando quiser para comprar domínios, enviar SMS ou e-mails ou usar nossos recursos de IA.',
       summaryTitleTemplate: '{done} DE 3 CONCLUÍDOS',
       summaryContactLabel: 'Contato',
       summaryContactAction: 'Adicionar contato',
@@ -620,6 +622,8 @@ export const CRM_ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingI18nBundle> =
       calendarHint: 'No Passo 2 acima você pode definir o nome da sua agenda de 30 minutos e copiar o link público.',
       pipelineHint: 'No Passo 3 acima você cria seu pipeline comercial com 7 etapas padrão prontas.',
       assetsHintTemplate: 'Já adicionei {count} ativos em 17 categorias para o nicho {industry}. Clique em "Ver o que adicionamos" para inspecionar todos.',
+      pendingQuestionsTemplate: 'Ainda falta concluir a pergunta {step} de 4 acima para eu personalizar sua sub-conta e preparar os 63 ativos iniciais.',
+      pendingProvisioningTemplate: 'Suas respostas já estão prontas! Clique em "Concluir e configurar conta" na pergunta 4 acima para gerar seus 63 ativos iniciais e liberar os 3 passos rápidos.',
       genericReply: 'Entendi sua mensagem. Você pode concluir qualquer um dos 3 passos rápidos acima para desbloquear +$15 em créditos ou abrir a lista completa de 63 ativos.',
     },
   },
@@ -630,13 +634,13 @@ export const CRM_ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingI18nBundle> =
       newChat: 'Nuevo chat',
       historyTitle: 'Conversaciones recientes',
       currentSession: 'Configuración inicial',
-      emptyHistory: 'Sin conversaciones previas todavia.',
+      emptyHistory: 'Sin conversaciones previas todavía.',
     },
     welcome: {
       badge: 'ASISTENTE DE ONBOARDING',
-      greetingTemplate: 'Hola {name}, bienvenido! Soy tu asistente de onboarding.',
+      greetingTemplate: '¡Hola {name}, bienvenido! Soy tu asistente de onboarding.',
       subtitle:
-        'Ya revise {domain}. Unas preguntas rápidas y configurare tu cuenta alrededor de como trabajas.',
+        'Ya revisé {domain}. Unas preguntas rápidas y configuraré tu cuenta alrededor de cómo trabajas.',
       domainFallback: 'tu negocio',
     },
     actions: {
@@ -664,22 +668,22 @@ export const CRM_ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingI18nBundle> =
       q2Context:
         'Ahora definamos tu industria. Esto me permite instalar los embudos, automatizaciones y plantillas de correo más relevantes desde el primer día.',
       q2Options: {
-        real_estate: 'Bienes raices',
+        real_estate: 'Bienes raíces',
         health_wellness: 'Salud y bienestar',
         home_services: 'Servicios del hogar',
         financial_services: 'Servicios financieros',
-        coaching_consulting: 'Coaching y consultoria',
+        coaching_consulting: 'Coaching y consultoría',
         ecommerce: 'E-commerce',
         legal: 'Legal',
         automotive: 'Automotriz',
-        restaurant_hospitality: 'Restaurantes y hosteleria',
+        restaurant_hospitality: 'Restaurantes y hotelería',
         other: 'Otro',
       },
       q3Title: '¿Cuántos clientes gestionas actualmente o esperas gestionar?',
       q3Context:
         'Esto me ayuda a dimensionar tu espacio de trabajo y priorizar los pasos correctos.',
       q3Options: {
-        just_starting: 'Recien empezando',
+        just_starting: 'Recién empezando',
         '1_10': '1 - 10',
         '11_50': '11 - 50',
         '50_plus': '50+',
@@ -709,8 +713,8 @@ export const CRM_ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingI18nBundle> =
     },
     modal: {
       eyebrow: 'AGREGADO A TU CUENTA',
-      titleTemplate: '{count} activos listos para usar ya están disponibles!',
-      subtitle: 'Todo se instalo según tu industria y puedes editarlo cuando quieras.',
+      titleTemplate: '¡{count} activos listos para usar ya están disponibles!',
+      subtitle: 'Todo se instaló según tu industria y puedes editarlo cuando quieras.',
       starterCreditFooter: '$2 de crédito inicial aplicado',
       letsBuild: 'A construir',
       turboStaticBadge: 'Turbo-Static',
@@ -742,14 +746,14 @@ export const CRM_ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingI18nBundle> =
       skippedBadge: 'OMITIDO',
       incentiveBadge: '+$15 en créditos',
       watchHowItWorks: 'Ver cómo funciona (2 min)',
-      videoModalTitle: 'Guia rápida: poniendo tu sub-cuenta en marcha',
+      videoModalTitle: 'Guía rápida: poniendo tu sub-cuenta en marcha',
       videoModalBody:
         'En menos de 2 minutos puedes importar contactos, activar tu agenda pública y organizar tu pipeline comercial.',
       win1Title: '¿Cómo quieres traer tus contactos?',
       win1ImportTitleTemplate: 'Importar desde {tool}',
       win1ImportSubtitle: '5 min - Etiquetas, responsables y campos personalizados conservados',
       win1ManualTitle: 'Agregar un contacto manualmente',
-      win1ManualSubtitle: 'Ingresa nombre y correo o teléfono y lo creare por ti',
+      win1ManualSubtitle: 'Ingresa nombre y correo o teléfono y lo crearé por ti',
       win1NameLabel: 'Nombre completo',
       win1EmailLabel: 'Correo electrónico',
       win1PhoneLabel: 'Teléfono (opcional)',
@@ -764,9 +768,9 @@ export const CRM_ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingI18nBundle> =
       win3Title: '¿Cómo quieres nombrar tu pipeline?',
       win3DefaultName: 'Sales',
       win3CompleteMetaTemplate: '{count} etapas configuradas en el embudo comercial',
-      bonusUnlockedTitle: 'Desbloqueaste $15 en créditos!',
+      bonusUnlockedTitle: '¡Desbloqueaste $15 en créditos!',
       bonusUnlockedBody:
-        'Agregado a tu cartera - usalo cuando quieras para comprar dominios, enviar SMS o correos o usar nuestras funciones de IA.',
+        'Agregado a tu cartera — úsalo cuando quieras para comprar dominios, enviar SMS o correos o usar nuestras funciones de IA.',
       summaryTitleTemplate: '{done} DE 3 COMPLETADOS',
       summaryContactLabel: 'Contacto',
       summaryContactAction: 'Agregar contacto',
@@ -815,8 +819,10 @@ export const CRM_ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingI18nBundle> =
       contactHint: 'Puedes agregar tu primer contacto en la tarjeta del Paso 1 arriba.',
       calendarHint: 'En el Paso 2 arriba puedes nombrar tu calendario de 30 minutos y copiar el enlace público.',
       pipelineHint: 'En el Paso 3 arriba creas tu pipeline comercial con 7 etapas listas.',
-      assetsHintTemplate: 'Ya agregue {count} activos en 17 categorías para {industry}. Haz clic en "Ver lo que agregamos" para revisarlos.',
-      genericReply: 'Entendi tu mensaje. Puedes completar cualquiera de los 3 pasos rápidos arriba para desbloquear +$15 en créditos o abrir los 63 activos instalados.',
+      assetsHintTemplate: 'Ya agregué {count} activos en 17 categorías para {industry}. Haz clic en "Ver lo que agregamos" para revisarlos.',
+      pendingQuestionsTemplate: 'Aún falta completar la pregunta {step} de 4 arriba para personalizar tu subcuenta y preparar los 63 activos iniciales.',
+      pendingProvisioningTemplate: '¡Tus respuestas están listas! Haz clic en "Finalizar y configurar cuenta" en la pregunta 4 arriba para generar tus 63 activos iniciales y desbloquear los 3 pasos rápidos.',
+      genericReply: 'Entendí tu mensaje. Puedes completar cualquiera de los 3 pasos rápidos arriba para desbloquear +$15 en créditos o abrir los 63 activos instalados.',
     },
   },
   en: {
@@ -1012,6 +1018,8 @@ export const CRM_ONBOARDING_TRANSLATIONS: Record<Locale, OnboardingI18nBundle> =
       calendarHint: 'In Step 2 above you can name your 30-minute personal calendar and copy the public booking link.',
       pipelineHint: 'In Step 3 above you can build your sales pipeline with 7 default stages ready to go.',
       assetsHintTemplate: 'I already added {count} assets across 17 categories for {industry}. Click "See what we added" to inspect each item.',
+      pendingQuestionsTemplate: 'Please finish question {step} of 4 above so I can tailor your sub-account and prepare your 63 starter assets.',
+      pendingProvisioningTemplate: 'Your answers are ready! Click "Finish and set up account" on question 4 above to provision your 63 starter assets and unlock the 3 quick wins.',
       genericReply: 'Got it. Complete any of the 3 quick wins above to unlock +$15 in wallet credits or open the full list of 63 assets.',
     },
   },

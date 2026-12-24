@@ -294,4 +294,99 @@ describe('S04-DASHBOARD-CONTACTS — 235 Widgets, Contacts 14 Bulk Actions, Rest
       server.close();
     }
   });
+
+  it('QA-03: enforces dashboard detail, clone/delete guards, accented summaries, pipeline widget config & audit logs', async () => {
+    const { server, baseUrl } = await startTestApp();
+    try {
+      const agency = crmStore.createAgency({ name: 'QA03 Dash Agency', ownerUserId: 'usr_qa03_dash' });
+      const loc = crmStore.createLocation({
+        agencyId: agency.id,
+        ownerUserId: 'usr_qa03_dash',
+        friendlyName: 'QA03 Dash Loc',
+      });
+      const token = makeToken('usr_qa03_dash', 'qa03@example.com', UserRole.CLIENT);
+      const h = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+
+      const listRes = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/dashboards`, { headers: h });
+      const listData = (await listRes.json()) as {
+        dashboards: Array<{ id: string; name: string; widgets: Array<{ id: string; widgetKey: string; config?: Record<string, unknown> }> }>;
+      };
+      const primary = listData.dashboards[0];
+
+      // GET detail (200 and 404)
+      const detOk = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/dashboards/${primary.id}`, { headers: h });
+      assert.equal(detOk.status, 200);
+      const det404 = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/dashboards/dash_missing`, { headers: h });
+      assert.equal(det404.status, 404);
+
+      // Summary 404 guard & accented pt-BR / es responses
+      const sum404 = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/dashboards/dash_missing/summary`, {
+        method: 'POST',
+        headers: h,
+      });
+      assert.equal(sum404.status, 404);
+
+      const sumPt = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/dashboards/${primary.id}/summary?locale=pt-BR`, {
+        method: 'POST',
+        headers: h,
+      });
+      const sumPtData = (await sumPt.json()) as { summary: string };
+      assert.match(sumPtData.summary, /conversão média/);
+      assert.match(sumPtData.summary, /Recomendação:/);
+      assert.ok(sumPtData.summary.includes(primary.name));
+
+      const sumEs = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/dashboards/${primary.id}/summary?locale=es`, {
+        method: 'POST',
+        headers: h,
+      });
+      const sumEsData = (await sumEs.json()) as { summary: string };
+      assert.match(sumEsData.summary, /conversión media/);
+      assert.match(sumEsData.summary, /Recomendación:/);
+
+      // Cannot delete last remaining dashboard
+      const delLast = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/dashboards/${primary.id}`, {
+        method: 'DELETE',
+        headers: h,
+      });
+      assert.equal(delLast.status, 400);
+
+      // Persist widget pipeline filter inside widget.config.pipeline
+      const updatedWidgets = primary.widgets.map((w) =>
+        w.widgetKey === 'opportunity_status' ? { ...w, config: { ...(w.config ?? {}), pipeline: 'sales' } } : w
+      );
+      const patchRes = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/dashboards/${primary.id}`, {
+        method: 'PATCH',
+        headers: h,
+        body: JSON.stringify({ name: 'Painel QA-03', widgets: updatedWidgets }),
+      });
+      assert.equal(patchRes.status, 200);
+      const patched = (await patchRes.json()) as {
+        dashboard: { name: string; widgets: Array<{ widgetKey: string; config?: Record<string, unknown> }> };
+      };
+      assert.equal(patched.dashboard.name, 'Painel QA-03');
+      const oppStatusW = patched.dashboard.widgets.find((w) => w.widgetKey === 'opportunity_status');
+      assert.equal(oppStatusW?.config?.pipeline, 'sales');
+
+      // Clone then delete cloned dashboard
+      const cloneRes = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/dashboards/${primary.id}/clone`, {
+        method: 'POST',
+        headers: h,
+      });
+      assert.equal(cloneRes.status, 201);
+      const cloned = (await cloneRes.json()) as { dashboard: { id: string } };
+
+      const delClone = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/dashboards/${cloned.dashboard.id}`, {
+        method: 'DELETE',
+        headers: h,
+      });
+      assert.equal(delClone.status, 200);
+
+      const logs = dbRepo.listAuditLogs({ limit: 50 });
+      assert.ok(logs.some((l) => l.action === 'DASHBOARD_CLONED'));
+      assert.ok(logs.some((l) => l.action === 'DASHBOARD_DELETED'));
+      assert.ok(logs.some((l) => l.action === 'DASHBOARD_SUMMARY_GENERATED'));
+    } finally {
+      server.close();
+    }
+  });
 });

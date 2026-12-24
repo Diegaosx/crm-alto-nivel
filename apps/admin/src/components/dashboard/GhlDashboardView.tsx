@@ -32,6 +32,7 @@ import {
   Redo2,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Sparkles,
   StickyNote,
   Trash2,
@@ -72,6 +73,82 @@ const DATE_RANGE_KEYS = [
   'this_year',
 ] as const;
 
+const OPPORTUNITY_WIDGET_KEYS = new Set([
+  'opportunity_status',
+  'opportunity_value',
+  'conversion_rate',
+  'funnel',
+  'stages_distribution',
+]);
+
+type PipelineFilterKey = 'all' | 'sales' | 'marketing';
+
+function getPipelineStats(pipeline: PipelineFilterKey) {
+  if (pipeline === 'sales') {
+    return {
+      openCount: 5,
+      wonCount: 2,
+      lostCount: 1,
+      openVal: 22400,
+      wonVal: 8600,
+      lostVal: 2400,
+      convRate: '25.0%',
+      funnel: [
+        { stageIdx: 0, count: 26, val: 39000, next: '100%', cum: '100%', w: '100%' },
+        { stageIdx: 1, count: 19, val: 28500, next: '73.1%', cum: '73.1%', w: '82%' },
+        { stageIdx: 2, count: 12, val: 18000, next: '63.2%', cum: '46.2%', w: '64%' },
+        { stageIdx: 3, count: 8, val: 12000, next: '66.7%', cum: '30.8%', w: '46%' },
+        { stageIdx: 4, count: 4, val: 8600, next: '50.0%', cum: '15.4%', w: '30%' },
+      ],
+      axisMax: 25000,
+      axisStep: 5000,
+    };
+  }
+  if (pipeline === 'marketing') {
+    return {
+      openCount: 3,
+      wonCount: 1,
+      lostCount: 0,
+      openVal: 10800,
+      wonVal: 3200,
+      lostVal: 1200,
+      convRate: '25.0%',
+      funnel: [
+        { stageIdx: 0, count: 16, val: 24000, next: '100%', cum: '100%', w: '100%' },
+        { stageIdx: 1, count: 12, val: 18000, next: '75.0%', cum: '75.0%', w: '82%' },
+        { stageIdx: 2, count: 7, val: 10500, next: '58.3%', cum: '43.8%', w: '62%' },
+        { stageIdx: 3, count: 4, val: 6000, next: '57.1%', cum: '25.0%', w: '42%' },
+        { stageIdx: 4, count: 2, val: 3200, next: '50.0%', cum: '12.5%', w: '26%' },
+      ],
+      axisMax: 12000,
+      axisStep: 3000,
+    };
+  }
+  return {
+    openCount: 8,
+    wonCount: 3,
+    lostCount: 1,
+    openVal: 33200,
+    wonVal: 11800,
+    lostVal: 3600,
+    convRate: '25.0%',
+    funnel: [
+      { stageIdx: 0, count: 42, val: 63000, next: '100%', cum: '100%', w: '100%' },
+      { stageIdx: 1, count: 31, val: 46500, next: '73.8%', cum: '73.8%', w: '82%' },
+      { stageIdx: 2, count: 19, val: 28500, next: '61.3%', cum: '45.2%', w: '64%' },
+      { stageIdx: 3, count: 12, val: 18000, next: '63.1%', cum: '28.5%', w: '46%' },
+      { stageIdx: 4, count: 6, val: 11800, next: '50.0%', cum: '14.3%', w: '30%' },
+    ],
+    axisMax: 40000,
+    axisStep: 10000,
+  };
+}
+
+function formatAxisTick(val: number): string {
+  if (val === 0) return '$0';
+  return `$${Math.round(val / 1000)}K`;
+}
+
 export function GhlDashboardView({
   token,
   locationId,
@@ -101,6 +178,10 @@ export function GhlDashboardView({
   const [showQuickFilters, setShowQuickFilters] = useState(false);
   const [showNewModal, setShowNewModal] = useState(false);
   const [newDashName, setNewDashName] = useState('');
+  const [showRenameModal, setShowRenameModal] = useState(false);
+  const [renameDashName, setRenameDashName] = useState('');
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [openFilterWidgetId, setOpenFilterWidgetId] = useState<string | null>(null);
 
   // Edit mode & Undo/Redo
   const [editMode, setEditMode] = useState(false);
@@ -123,6 +204,8 @@ export function GhlDashboardView({
   const [showStickyComposer, setShowStickyComposer] = useState(false);
   const [stickyText, setStickyText] = useState('');
   const [stickyColor, setStickyColor] = useState<DashboardStickyNote['color']>('amber');
+  const [editingStickyId, setEditingStickyId] = useState<string | null>(null);
+  const [editingStickyText, setEditingStickyText] = useState('');
 
   // AI Summary modal & toast
   const [summaryOpen, setSummaryOpen] = useState(false);
@@ -281,17 +364,31 @@ export function GhlDashboardView({
 
   const handleAddElement = (kind: 'title' | 'text' | 'image' | 'embed') => {
     if (!activeDashboard) return;
+    const labelMap = {
+      title: L('Título da seção', 'Título de sección', 'Section Heading'),
+      text: L('Nota de texto', 'Nota de texto', 'Rich Text Note'),
+      image: L('Bloco de imagem', 'Bloque de imagen', 'Image Block'),
+      embed: L('Quadro incorporado', 'Marco incrustado', 'Embedded Frame'),
+    };
     const inst: DashboardWidgetInstance = {
       id: `elm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       widgetKey: `element_${kind}`,
-      title: kind === 'title' ? 'Section Heading' : kind === 'text' ? 'Rich Text Note' : kind === 'image' ? 'Image Block' : 'Embedded Frame',
+      title: labelMap[kind],
       category: 'element',
       chartType: kind === 'embed' ? 'embed' : kind === 'image' ? 'image' : 'text',
       colSpan: kind === 'title' ? 3 : 1,
       height: 'sm',
-      config: { content: 'Custom layout element ready for configuration.' },
+      config: { content: L('Elemento pronto para configuração.', 'Elemento listo para configuración.', 'Custom layout element ready for configuration.') },
     };
     mutateWidgets([...activeDashboard.widgets, inst]);
+  };
+
+  const handleWidgetPipelineChange = (widgetId: string, pipeline: PipelineFilterKey) => {
+    if (!activeDashboard) return;
+    const nextWidgets = activeDashboard.widgets.map((wid) =>
+      wid.id === widgetId ? { ...wid, config: { ...(wid.config ?? {}), pipeline } } : wid
+    );
+    mutateWidgets(nextWidgets);
   };
 
   const handleAddCustomMetric = () => {
@@ -365,6 +462,13 @@ export function GhlDashboardView({
     }
   };
 
+  const handleRenameDashboard = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeDashboard || !renameDashName.trim()) return;
+    await persistDashboard(activeDashboard.id, { name: renameDashName.trim() });
+    setShowRenameModal(false);
+  };
+
   const handleDeleteDashboard = async () => {
     if (!activeDashboard || dashboards.length <= 1) return;
     const res = await apiFetch(
@@ -376,6 +480,7 @@ export function GhlDashboardView({
       setDashboards(remaining);
       setActiveDashboardId(remaining[0]?.id ?? null);
       setShowMoreMenu(false);
+      setShowDeleteModal(false);
     }
   };
 
@@ -414,6 +519,16 @@ export function GhlDashboardView({
     ];
     setStickyText('');
     setShowStickyComposer(false);
+    void persistDashboard(activeDashboard.id, { stickyNotes: nextNotes });
+  };
+
+  const handleSaveStickyEdit = (noteId: string) => {
+    if (!activeDashboard || !editingStickyText.trim()) return;
+    const nextNotes = activeDashboard.stickyNotes.map((n) =>
+      n.id === noteId ? { ...n, text: editingStickyText.trim() } : n
+    );
+    setEditingStickyId(null);
+    setEditingStickyText('');
     void persistDashboard(activeDashboard.id, { stickyNotes: nextNotes });
   };
 
@@ -474,106 +589,189 @@ export function GhlDashboardView({
 
   const renderWidgetBody = (w: DashboardWidgetInstance) => {
     const accent = activeTheme.accentHex;
+    const rawPipe = String(w.config?.pipeline ?? 'all');
+    const selectedPipe: PipelineFilterKey =
+      rawPipe === 'sales' || rawPipe === 'marketing' ? rawPipe : 'all';
+    const pStats = getPipelineStats(selectedPipe);
+    const totalCount = pStats.openCount + pStats.wonCount + pStats.lostCount;
+    const totalRevenue = pStats.openVal + pStats.wonVal + pStats.lostVal;
+    const stageNames = [
+      L('Novo Lead', 'Nuevo Lead', 'New Lead'),
+      L('Contatado', 'Contactado', 'Contacted'),
+      L('Reunião Agendada', 'Cita Agendada', 'Booked Call'),
+      L('Proposta Enviada', 'Propuesta Enviada', 'Proposal Sent'),
+      L('Ganho', 'Ganado', 'Won'),
+    ];
+    const axisTicks = Array.from(
+      { length: Math.floor(pStats.axisMax / pStats.axisStep) + 1 },
+      (_, i) => i * pStats.axisStep
+    );
+
+    const pipelineSelector = (
+      <select
+        aria-label={t.cardFilterTitle}
+        value={selectedPipe}
+        onChange={(e) => handleWidgetPipelineChange(w.id, e.target.value as PipelineFilterKey)}
+        className="w-full max-w-[190px] px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-700 focus:outline-none focus:border-blue-500 cursor-pointer"
+      >
+        <option value="all">{t.allPipelines}</option>
+        <option value="sales">{t.salesPipeline}</option>
+        <option value="marketing">{t.marketingPipeline}</option>
+      </select>
+    );
+
     switch (w.widgetKey) {
-      case 'opportunity_status':
+      case 'opportunity_status': {
+        const circ = 226;
+        const openDash = (pStats.openCount / Math.max(totalCount, 1)) * circ;
+        const wonDash = (pStats.wonCount / Math.max(totalCount, 1)) * circ;
+        const lostDash = (pStats.lostCount / Math.max(totalCount, 1)) * circ;
         return (
-          <div className="flex items-center justify-around gap-4 py-2">
-            <svg viewBox="0 0 100 100" className="w-28 h-28 shrink-0">
-              <circle cx="50" cy="50" r="36" fill="none" stroke="#e2e8f0" strokeWidth="14" />
-              <circle cx="50" cy="50" r="36" fill="none" stroke={accent} strokeWidth="14" strokeDasharray="135 226" strokeDashoffset="0" transform="rotate(-90 50 50)" />
-              <circle cx="50" cy="50" r="36" fill="none" stroke="#10b981" strokeWidth="14" strokeDasharray="52 226" strokeDashoffset="-135" transform="rotate(-90 50 50)" />
-              <circle cx="50" cy="50" r="36" fill="none" stroke="#f59e0b" strokeWidth="14" strokeDasharray="24 226" strokeDashoffset="-187" transform="rotate(-90 50 50)" />
-              <text x="50" y="54" textAnchor="middle" className="fill-slate-900 font-bold text-[15px]">
-                {Math.max(metrics.totalContacts, 12)}
-              </text>
-            </svg>
-            <div className="text-xs space-y-1.5 text-slate-600">
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: accent }} />{L('Abertas', 'Abiertas', 'Open')}: <strong>8</strong></div>
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />{L('Ganhas', 'Ganadas', 'Won')}: <strong>3</strong></div>
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />{L('Perdidas', 'Perdidas', 'Lost')}: <strong>1</strong></div>
+          <div className="space-y-3 py-1">
+            {pipelineSelector}
+            <div className="flex items-center justify-around gap-4 py-1">
+              <svg viewBox="0 0 100 100" className="w-28 h-28 shrink-0">
+                <circle cx="50" cy="50" r="36" fill="none" stroke="#e2e8f0" strokeWidth="14" />
+                <circle cx="50" cy="50" r="36" fill="none" stroke={accent} strokeWidth="14" strokeDasharray={`${openDash} ${circ}`} strokeDashoffset="0" transform="rotate(-90 50 50)" />
+                <circle cx="50" cy="50" r="36" fill="none" stroke="#10b981" strokeWidth="14" strokeDasharray={`${wonDash} ${circ}`} strokeDashoffset={-openDash} transform="rotate(-90 50 50)" />
+                <circle cx="50" cy="50" r="36" fill="none" stroke="#f59e0b" strokeWidth="14" strokeDasharray={`${lostDash} ${circ}`} strokeDashoffset={-(openDash + wonDash)} transform="rotate(-90 50 50)" />
+                <text x="50" y="54" textAnchor="middle" className="fill-slate-900 font-bold text-[15px]">
+                  {totalCount}
+                </text>
+              </svg>
+              <div className="text-xs space-y-1.5 text-slate-600">
+                <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: accent }} />{L('Abertas', 'Abiertas', 'Open')}: <strong>{pStats.openCount}</strong></div>
+                <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />{L('Ganhas', 'Ganadas', 'Won')}: <strong>{pStats.wonCount}</strong></div>
+                <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />{L('Perdidas', 'Perdidas', 'Lost')}: <strong>{pStats.lostCount}</strong></div>
+              </div>
             </div>
           </div>
         );
+      }
 
       case 'opportunity_value':
         return (
-          <div className="space-y-3 py-2">
-            <div className="text-2xl font-bold text-slate-900">$48,600</div>
-            <div className="space-y-2 text-xs">
+          <div className="space-y-3 py-1">
+            {pipelineSelector}
+            <div className="space-y-2.5 text-xs pt-1">
               {[
-                { label: L('Abertas', 'Abiertas', 'Open'), pct: 68, val: '$33,200', color: accent },
-                { label: L('Ganhas', 'Ganadas', 'Won'), pct: 24, val: '$11,800', color: '#10b981' },
-                { label: L('Perdidas', 'Perdidas', 'Lost'), pct: 8, val: '$3,600', color: '#94a3b8' },
-              ].map((b) => (
-                <div key={b.label}>
-                  <div className="flex justify-between mb-1 text-slate-600">
-                    <span>{b.label}</span>
-                    <span className="font-semibold text-slate-900">{b.val}</span>
+                { label: L('Abertas', 'Abiertas', 'Open'), val: pStats.openVal, color: accent },
+                { label: L('Ganhas', 'Ganadas', 'Won'), val: pStats.wonVal, color: '#10b981' },
+                { label: L('Perdidas', 'Perdidas', 'Lost'), val: pStats.lostVal, color: '#94a3b8' },
+              ].map((b) => {
+                const widthPct = Math.min(100, Math.round((b.val / Math.max(pStats.axisMax, 1)) * 100));
+                return (
+                  <div key={b.label} className="grid grid-cols-12 items-center gap-2">
+                    <span className="col-span-3 text-slate-600 truncate">{b.label}</span>
+                    <div className="col-span-7 h-5 rounded bg-slate-100 overflow-hidden flex items-center">
+                      <div
+                        className="h-full rounded transition-all"
+                        style={{ width: `${widthPct}%`, backgroundColor: b.color }}
+                      />
+                    </div>
+                    <span className="col-span-2 text-right font-semibold text-slate-800 font-mono text-[11px]">
+                      ${b.val.toLocaleString()}
+                    </span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                    <div className="h-full rounded-full" style={{ width: `${b.pct}%`, backgroundColor: b.color }} />
-                  </div>
+                );
+              })}
+              {/* Monetary X-Axis */}
+              <div className="grid grid-cols-12 gap-2 pt-0.5">
+                <div className="col-span-3" />
+                <div className="col-span-7 flex justify-between text-[10px] font-mono text-slate-400 border-t border-slate-200 pt-1">
+                  {axisTicks.map((tick) => (
+                    <span key={tick}>{formatAxisTick(tick)}</span>
+                  ))}
                 </div>
-              ))}
+                <div className="col-span-2" />
+              </div>
+            </div>
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+              <span className="text-slate-500 font-medium">{t.totalRevenue}</span>
+              <span className="text-sm font-bold text-slate-900 font-mono">
+                ${totalRevenue.toLocaleString()}
+              </span>
             </div>
           </div>
         );
 
       case 'conversion_rate':
         return (
-          <div className="flex flex-col items-center justify-center py-2">
-            <svg viewBox="0 0 120 72" className="w-36 h-20">
-              <path d="M 16 62 A 44 44 0 0 1 104 62" fill="none" stroke="#e2e8f0" strokeWidth="12" strokeLinecap="round" />
-              <path d="M 16 62 A 44 44 0 0 1 78 24" fill="none" stroke={accent} strokeWidth="12" strokeLinecap="round" />
-              <text x="60" y="58" textAnchor="middle" className="fill-slate-900 font-bold text-[18px]">25.0%</text>
-            </svg>
-            <div className="text-xs text-slate-500 mt-1">{L('Receita Ganha', 'Ingresos Ganados', 'Won Revenue')}: <strong className="text-slate-800">$11,800</strong></div>
+          <div className="space-y-2 py-1">
+            {pipelineSelector}
+            <div className="flex flex-col items-center justify-center py-2">
+              <svg viewBox="0 0 120 72" className="w-36 h-20">
+                <path d="M 16 62 A 44 44 0 0 1 104 62" fill="none" stroke="#e2e8f0" strokeWidth="12" strokeLinecap="round" />
+                <path d="M 16 62 A 44 44 0 0 1 78 24" fill="none" stroke={accent} strokeWidth="12" strokeLinecap="round" />
+                <text x="60" y="58" textAnchor="middle" className="fill-slate-900 font-bold text-[18px]">{pStats.convRate}</text>
+              </svg>
+              <div className="text-xs text-slate-500 mt-1">
+                {L('Receita Ganha', 'Ingresos Ganados', 'Won Revenue')}:{' '}
+                <strong className="text-slate-800 font-mono">${pStats.wonVal.toLocaleString()}</strong>
+              </div>
+            </div>
           </div>
         );
 
       case 'funnel':
         return (
-          <div className="space-y-2 py-1">
-            {[
-              { stage: 'New Lead', count: 42, val: '$63,000', next: '100%', cum: '100%', w: '100%' },
-              { stage: 'Contacted', count: 31, val: '$46,500', next: '73.8%', cum: '73.8%', w: '82%' },
-              { stage: 'Booked Call', count: 19, val: '$28,500', next: '61.3%', cum: '45.2%', w: '64%' },
-              { stage: 'Proposal Sent', count: 12, val: '$18,000', next: '63.1%', cum: '28.5%', w: '46%' },
-              { stage: 'Won', count: 6, val: '$11,800', next: '50.0%', cum: '14.3%', w: '30%' },
-            ].map((row) => (
-              <div key={row.stage} className="grid grid-cols-12 items-center gap-2 text-xs">
-                <div className="col-span-3 font-medium text-slate-700 truncate">{row.stage}</div>
-                <div className="col-span-5">
-                  <div className="h-6 rounded bg-slate-100 overflow-hidden flex items-center">
-                    <div
-                      className="h-full flex items-center px-2 text-white text-[11px] font-semibold whitespace-nowrap"
-                      style={{ width: row.w, backgroundColor: accent }}
-                    >
-                      {row.count}
+          <div className="space-y-2.5 py-1">
+            {pipelineSelector}
+            <div className="overflow-x-auto">
+              <div className="min-w-[520px] space-y-1.5">
+                <div className="grid grid-cols-12 items-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-slate-400 border-b border-slate-100 pb-1">
+                  <div className="col-span-2">{t.funnelColumns.stage}</div>
+                  <div className="col-span-4">{t.funnelColumns.count}</div>
+                  <div className="col-span-2 text-right">{t.funnelColumns.value}</div>
+                  <div className="col-span-2 text-right">{t.funnelColumns.nextStepConversion}</div>
+                  <div className="col-span-2 text-right">{t.funnelColumns.cumulative}</div>
+                </div>
+                {pStats.funnel.map((row) => (
+                  <div key={row.stageIdx} className="grid grid-cols-12 items-center gap-2 text-xs">
+                    <div className="col-span-2 font-medium text-slate-700 truncate">
+                      {stageNames[row.stageIdx]}
+                    </div>
+                    <div className="col-span-4">
+                      <div className="h-6 rounded bg-slate-100 overflow-hidden flex items-center">
+                        <div
+                          className="h-full flex items-center px-2 text-white text-[11px] font-semibold whitespace-nowrap"
+                          style={{ width: row.w, backgroundColor: accent }}
+                        >
+                          {row.count}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="col-span-2 text-right font-mono text-slate-700">
+                      ${row.val.toLocaleString()}
+                    </div>
+                    <div className="col-span-2 text-right font-mono text-[11px] text-emerald-700 font-semibold">
+                      {row.next}
+                    </div>
+                    <div className="col-span-2 text-right font-mono text-[11px] text-slate-600">
+                      {row.cum}
                     </div>
                   </div>
-                </div>
-                <div className="col-span-2 text-right font-mono text-slate-700">{row.val}</div>
-                <div className="col-span-2 text-right text-[11px] text-slate-500">
-                  {row.next} / {row.cum}
-                </div>
+                ))}
               </div>
-            ))}
+            </div>
           </div>
         );
 
       case 'stages_distribution':
         return (
-          <div className="flex items-center justify-around gap-3 py-2">
-            <svg viewBox="0 0 100 100" className="w-24 h-24 shrink-0">
-              <circle cx="50" cy="50" r="35" fill="none" stroke="#3b82f6" strokeWidth="14" strokeDasharray="85 220" transform="rotate(-90 50 50)" />
-              <circle cx="50" cy="50" r="35" fill="none" stroke="#8b5cf6" strokeWidth="14" strokeDasharray="65 220" strokeDashoffset="-85" transform="rotate(-90 50 50)" />
-              <circle cx="50" cy="50" r="35" fill="none" stroke="#10b981" strokeWidth="14" strokeDasharray="70 220" strokeDashoffset="-150" transform="rotate(-90 50 50)" />
-            </svg>
-            <div className="text-xs space-y-1 text-slate-600">
-              <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-blue-500" />{L('Novo Lead', 'Nuevo Lead', 'New Lead')} (38%)</div>
-              <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-violet-500" />{L('Qualificado', 'Calificado', 'Qualified')} (30%)</div>
-              <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-emerald-500" />{L('Proposta', 'Propuesta', 'Proposal')} (32%)</div>
+          <div className="space-y-2 py-1">
+            {pipelineSelector}
+            <div className="flex items-center justify-around gap-3 py-2">
+              <svg viewBox="0 0 100 100" className="w-24 h-24 shrink-0">
+                <circle cx="50" cy="50" r="35" fill="none" stroke="#3b82f6" strokeWidth="14" strokeDasharray="85 220" transform="rotate(-90 50 50)" />
+                <circle cx="50" cy="50" r="35" fill="none" stroke="#8b5cf6" strokeWidth="14" strokeDasharray="65 220" strokeDashoffset="-85" transform="rotate(-90 50 50)" />
+                <circle cx="50" cy="50" r="35" fill="none" stroke="#10b981" strokeWidth="14" strokeDasharray="70 220" strokeDashoffset="-150" transform="rotate(-90 50 50)" />
+              </svg>
+              <div className="text-xs space-y-1 text-slate-600">
+                <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-blue-500" />{L('Novo Lead', 'Nuevo Lead', 'New Lead')} (38%)</div>
+                <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-violet-500" />{L('Qualificado', 'Calificado', 'Qualified')} (30%)</div>
+                <div className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-emerald-500" />{L('Proposta', 'Propuesta', 'Proposal')} (32%)</div>
+              </div>
             </div>
           </div>
         );
@@ -582,7 +780,7 @@ export function GhlDashboardView({
         return (
           <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
             {tasks.length === 0 ? (
-              <div className="text-xs text-slate-400 py-6 text-center">No tasks yet.</div>
+              <div className="text-xs text-slate-400 py-6 text-center">{L('Nenhuma tarefa ainda.', 'Sin tareas todavía.', 'No tasks yet.')}</div>
             ) : (
               tasks.slice(0, 6).map((tk) => (
                 <button
@@ -609,7 +807,7 @@ export function GhlDashboardView({
                       {tk.title}
                     </div>
                     <div className="text-[11px] text-slate-400 truncate">
-                      {tk.contactName || 'Unassigned'} - {tk.dueDate}
+                      {tk.contactName || L('Sem responsável', 'Sin asignar', 'Unassigned')} - {tk.dueDate}
                     </div>
                   </div>
                 </button>
@@ -621,7 +819,7 @@ export function GhlDashboardView({
               className="text-xs font-semibold hover:underline cursor-pointer pt-1"
               style={{ color: accent }}
             >
-              View all tasks
+              {L('Ver todas as tarefas', 'Ver todas las tareas', 'View all tasks')}
             </button>
           </div>
         );
@@ -718,13 +916,13 @@ export function GhlDashboardView({
         return (
           <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs py-1">
             {[
-              ['Total Views', '4,210'],
-              ['Search Views', '2,890'],
-              ['Maps Views', '1,320'],
-              ['Website Visits', '318'],
-              ['Direction Req', '94'],
-              ['Calls', '47'],
-              ['Conversations', '19'],
+              [L('Visualizações totais', 'Vistas totales', 'Total Views'), '4,210'],
+              [L('Visualizações na busca', 'Vistas en búsqueda', 'Search Views'), '2,890'],
+              [L('Visualizações no Maps', 'Vistas en Maps', 'Maps Views'), '1,320'],
+              [L('Visitas ao site', 'Visitas al sitio', 'Website Visits'), '318'],
+              [L('Rotas solicitadas', 'Solicitudes de ruta', 'Direction Req'), '94'],
+              [L('Chamadas', 'Llamadas', 'Calls'), '47'],
+              [L('Conversas', 'Conversaciones', 'Conversations'), '19'],
             ].map(([label, val]) => (
               <div key={label} className="flex justify-between border-b border-slate-100 pb-1">
                 <span className="text-slate-500">{label}</span>
@@ -737,7 +935,7 @@ export function GhlDashboardView({
       case 'meta_ads_report':
         return (
           <div className="grid grid-cols-2 gap-2 py-2 text-xs">
-            <div className="p-2.5 rounded bg-slate-50 border border-slate-200"><div className="text-slate-500">Spend</div><div className="font-bold text-slate-900">$1,240</div></div>
+            <div className="p-2.5 rounded bg-slate-50 border border-slate-200"><div className="text-slate-500">{L('Investimento', 'Gasto', 'Spend')}</div><div className="font-bold text-slate-900">$1,240</div></div>
             <div className="p-2.5 rounded bg-slate-50 border border-slate-200"><div className="text-slate-500">CTR</div><div className="font-bold text-slate-900">2.84%</div></div>
             <div className="p-2.5 rounded bg-slate-50 border border-slate-200"><div className="text-slate-500">CPL</div><div className="font-bold text-slate-900">$14.20</div></div>
             <div className="p-2.5 rounded bg-slate-50 border border-slate-200"><div className="text-slate-500">ROAS</div><div className="font-bold text-emerald-700">4.1x</div></div>
@@ -747,10 +945,10 @@ export function GhlDashboardView({
       case 'google_ads_report':
         return (
           <div className="grid grid-cols-2 gap-2 py-2 text-xs">
-            <div className="p-2.5 rounded bg-slate-50 border border-slate-200"><div className="text-slate-500">Spend</div><div className="font-bold text-slate-900">$980</div></div>
-            <div className="p-2.5 rounded bg-slate-50 border border-slate-200"><div className="text-slate-500">Clicks</div><div className="font-bold text-slate-900">612</div></div>
-            <div className="p-2.5 rounded bg-slate-50 border border-slate-200"><div className="text-slate-500">Avg CPC</div><div className="font-bold text-slate-900">$1.60</div></div>
-            <div className="p-2.5 rounded bg-slate-50 border border-slate-200"><div className="text-slate-500">Conversions</div><div className="font-bold text-emerald-700">39</div></div>
+            <div className="p-2.5 rounded bg-slate-50 border border-slate-200"><div className="text-slate-500">{L('Investimento', 'Gasto', 'Spend')}</div><div className="font-bold text-slate-900">$980</div></div>
+            <div className="p-2.5 rounded bg-slate-50 border border-slate-200"><div className="text-slate-500">{L('Cliques', 'Clics', 'Clicks')}</div><div className="font-bold text-slate-900">612</div></div>
+            <div className="p-2.5 rounded bg-slate-50 border border-slate-200"><div className="text-slate-500">{L('CPC médio', 'CPC promedio', 'Avg CPC')}</div><div className="font-bold text-slate-900">$1.60</div></div>
+            <div className="p-2.5 rounded bg-slate-50 border border-slate-200"><div className="text-slate-500">{L('Conversões', 'Conversiones', 'Conversions')}</div><div className="font-bold text-emerald-700">39</div></div>
           </div>
         );
 
@@ -758,10 +956,10 @@ export function GhlDashboardView({
         return (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-1">
             {[
-              { label: 'Deliverability', val: '98.4%', hint: 'Healthy domain' },
-              { label: 'Open Rate', val: '39.2%', hint: '+4.1% vs last period' },
-              { label: 'Avg Response Time', val: '4m 18s', hint: 'Lead SLA < 5 min' },
-              { label: 'Sales Velocity', val: '11.4 days', hint: 'New lead to closed won' },
+              { label: L('Entregabilidade', 'Entregabilidad', 'Deliverability'), val: '98.4%', hint: L('Domínio saudável', 'Dominio saludable', 'Healthy domain') },
+              { label: L('Taxa de abertura', 'Tasa de apertura', 'Open Rate'), val: '39.2%', hint: L('+4,1% vs período anterior', '+4.1% vs período anterior', '+4.1% vs last period') },
+              { label: L('Tempo médio de resposta', 'Tiempo medio de respuesta', 'Avg Response Time'), val: '4m 18s', hint: L('SLA de lead < 5 min', 'SLA de lead < 5 min', 'Lead SLA < 5 min') },
+              { label: L('Velocidade de vendas', 'Velocidad de ventas', 'Sales Velocity'), val: L('11,4 dias', '11.4 días', '11.4 days'), hint: L('Novo lead até fechamento', 'Nuevo lead a ganado', 'New lead to closed won') },
             ].map((item) => (
               <div key={item.label} className="p-3 rounded-lg bg-slate-50 border border-slate-200">
                 <div className="text-[11px] text-slate-500">{item.label}</div>
@@ -806,106 +1004,89 @@ export function GhlDashboardView({
         </div>
       )}
 
-      {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Dashboard Dropdown */}
-          <div className="relative">
-            {editMode && activeDashboard ? (
-              <div className="flex items-center gap-2">
-                <input
-                  value={activeDashboard.name}
-                  onChange={(e) => {
-                    const nextName = e.target.value;
-                    setDashboards((prev) =>
-                      prev.map((d) => (d.id === activeDashboard.id ? { ...d, name: nextName } : d))
-                    );
-                  }}
-                  onBlur={() => void persistDashboard(activeDashboard.id, { name: activeDashboard.name })}
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-900 w-52"
-                />
-                {savedBadge && (
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">
-                    {t.savedBadge}
-                  </span>
-                )}
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowDropdown((p) => !p)}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-900 cursor-pointer"
-              >
-                <span>{activeDashboard?.name ?? 'Dashboard'}</span>
-                <ChevronDown className="w-4 h-4 text-slate-500" />
-              </button>
-            )}
-            {showDropdown && !editMode && (
-              <div className="absolute left-0 mt-1 w-60 rounded-xl border border-slate-200 bg-white shadow-lg py-1 z-30">
-                {dashboards.map((d) => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveDashboardId(d.id);
-                      setShowDropdown(false);
+      {/* Top Toolbar — GoHighLevel v2 exact layout */}
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+        <div className="flex flex-col items-start gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Dashboard Dropdown */}
+            <div className="relative">
+              {editMode && activeDashboard ? (
+                <div className="flex items-center gap-2">
+                  <input
+                    value={activeDashboard.name}
+                    onChange={(e) => {
+                      const nextName = e.target.value;
+                      setDashboards((prev) =>
+                        prev.map((d) => (d.id === activeDashboard.id ? { ...d, name: nextName } : d))
+                      );
                     }}
-                    className={`w-full text-left px-3 py-2 text-xs hover:bg-slate-50 flex items-center justify-between cursor-pointer ${
-                      d.id === activeDashboard?.id ? 'font-semibold text-blue-600' : 'text-slate-700'
-                    }`}
-                  >
-                    <span className="truncate">{d.name}</span>
-                    {d.isDefault && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
-                        Default
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
+                    onBlur={() => void persistDashboard(activeDashboard.id, { name: activeDashboard.name })}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-900 w-52"
+                  />
+                  {savedBadge && (
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">
+                      {t.savedBadge}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowDropdown((p) => !p)}
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-900 cursor-pointer"
+                >
+                  <span>{activeDashboard?.name ?? 'Dashboard'}</span>
+                  <ChevronDown className="w-4 h-4 text-slate-500" />
+                </button>
+              )}
+              {showDropdown && !editMode && (
+                <div className="absolute left-0 mt-1 w-60 rounded-xl border border-slate-200 bg-white shadow-lg py-1 z-30">
+                  {dashboards.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveDashboardId(d.id);
+                        setShowDropdown(false);
+                      }}
+                      className={`w-full text-left px-3 py-2 text-xs hover:bg-slate-50 flex items-center justify-between cursor-pointer ${
+                        d.id === activeDashboard?.id ? 'font-semibold text-blue-600' : 'text-slate-700'
+                      }`}
+                    >
+                      <span className="truncate">{d.name}</span>
+                      {d.isDefault && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                          {L('Padrão', 'Predeterminado', 'Default')}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowNewModal(true)}
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+            >
+              {t.newBtn}
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowNewModal(true)}
-            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
-          >
-            {t.newBtn}
-          </button>
-
           {!editMode && (
-            <>
-              <button
-                type="button"
-                onClick={() => setShowQuickFilters((p) => !p)}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
-              >
-                <Filter className="w-3.5 h-3.5" />
-                <span>{t.quickFilters}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setRefreshing(true);
-                  void loadDashboardData();
-                }}
-                title={t.refresh}
-                className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowStickyComposer((p) => !p)}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
-              >
-                <StickyNote className="w-3.5 h-3.5 text-amber-500" />
-                <span className="hidden sm:inline">{t.addStickyNote}</span>
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => setShowQuickFilters((p) => !p)}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer ${
+                showQuickFilters
+                  ? 'border-blue-300 bg-blue-50 text-blue-700'
+                  : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+              }`}
+            >
+              <Filter className="w-3.5 h-3.5" />
+              <span>{t.quickFilters}</span>
+            </button>
           )}
         </div>
 
@@ -964,9 +1145,33 @@ export function GhlDashboardView({
             </>
           ) : (
             <>
+              <button
+                type="button"
+                onClick={() => {
+                  setRefreshing(true);
+                  void loadDashboardData();
+                }}
+                title={t.refresh}
+                aria-label={t.refresh}
+                className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowStickyComposer((p) => !p)}
+                title={t.addStickyNote}
+                aria-label={t.addStickyNote}
+                className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-amber-500 cursor-pointer"
+              >
+                <StickyNote className="w-3.5 h-3.5" />
+              </button>
+
               <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white">
                 <Calendar className="w-3.5 h-3.5 text-slate-400" />
                 <select
+                  aria-label="Date range"
                   value={activeDashboard?.dateRange ?? 'last_30_days'}
                   onChange={(e) => {
                     if (!activeDashboard) return;
@@ -1006,22 +1211,35 @@ export function GhlDashboardView({
               <button
                 type="button"
                 onClick={() => showToast(t.reportSentToast)}
-                className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+                title={t.sendReport}
+                aria-label={t.sendReport}
+                className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
               >
                 <Mail className="w-3.5 h-3.5" />
-                <span>{t.sendReport}</span>
               </button>
 
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setShowMoreMenu((p) => !p)}
+                  aria-label="More options"
                   className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
                 >
                   <MoreHorizontal className="w-4 h-4" />
                 </button>
                 {showMoreMenu && (
                   <div className="absolute right-0 mt-1 w-48 rounded-xl border border-slate-200 bg-white shadow-lg py-1 z-30 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRenameDashName(activeDashboard?.name ?? '');
+                        setShowRenameModal(true);
+                        setShowMoreMenu(false);
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" /> {t.renameDashboard}
+                    </button>
                     <button
                       type="button"
                       onClick={() => void handleCloneDashboard()}
@@ -1039,7 +1257,10 @@ export function GhlDashboardView({
                     {dashboards.length > 1 && (
                       <button
                         type="button"
-                        onClick={() => void handleDeleteDashboard()}
+                        onClick={() => {
+                          setShowDeleteModal(true);
+                          setShowMoreMenu(false);
+                        }}
                         className="w-full text-left px-3 py-2 hover:bg-red-50 flex items-center gap-2 text-red-600 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" /> {t.deleteDashboard}
@@ -1111,10 +1332,10 @@ export function GhlDashboardView({
             onChange={(e) => setStickyColor(e.target.value as DashboardStickyNote['color'])}
             className="px-2 py-1.5 rounded-lg border border-amber-200 bg-white text-xs"
           >
-            <option value="amber">Amber</option>
-            <option value="sky">Sky</option>
-            <option value="emerald">Emerald</option>
-            <option value="violet">Violet</option>
+            <option value="amber">{L('Âmbar', 'Ámbar', 'Amber')}</option>
+            <option value="sky">{L('Azul', 'Azul', 'Sky')}</option>
+            <option value="emerald">{L('Esmeralda', 'Esmeralda', 'Emerald')}</option>
+            <option value="violet">{L('Violeta', 'Violeta', 'Violet')}</option>
           </select>
           <button
             type="button"
@@ -1126,7 +1347,7 @@ export function GhlDashboardView({
         </div>
       )}
 
-      {/* Active Sticky Notes */}
+      {/* Active Sticky Notes (Create / Edit / Delete) */}
       {activeDashboard && activeDashboard.stickyNotes.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
           {activeDashboard.stickyNotes.map((sn) => {
@@ -1136,19 +1357,63 @@ export function GhlDashboardView({
               emerald: 'bg-emerald-50 border-emerald-200 text-emerald-900',
               violet: 'bg-violet-50 border-violet-200 text-violet-900',
             };
+            const isEditing = editingStickyId === sn.id;
             return (
               <div
                 key={sn.id}
-                className={`p-3 rounded-xl border text-xs flex items-start justify-between gap-2 ${colorMap[sn.color]}`}
+                className={`p-3 rounded-xl border text-xs flex flex-col gap-2 ${colorMap[sn.color]}`}
               >
-                <p className="leading-relaxed">{sn.text}</p>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveSticky(sn.id)}
-                  className="opacity-60 hover:opacity-100 cursor-pointer shrink-0"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+                {isEditing ? (
+                  <>
+                    <input
+                      value={editingStickyText}
+                      onChange={(e) => setEditingStickyText(e.target.value)}
+                      placeholder={t.editStickyPlaceholder}
+                      className="w-full px-2 py-1 rounded border border-slate-300 bg-white text-slate-800 text-xs"
+                    />
+                    <div className="flex justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setEditingStickyId(null)}
+                        className="px-2 py-0.5 rounded text-[11px] bg-white/80 hover:bg-white cursor-pointer"
+                      >
+                        {tc.cancel}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSaveStickyEdit(sn.id)}
+                        className="px-2 py-0.5 rounded text-[11px] bg-slate-900 text-white cursor-pointer"
+                      >
+                        {tc.save}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="leading-relaxed flex-1">{sn.text}</p>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingStickyId(sn.id);
+                          setEditingStickyText(sn.text);
+                        }}
+                        aria-label={tc.edit}
+                        className="opacity-60 hover:opacity-100 cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSticky(sn.id)}
+                        aria-label={tc.delete}
+                        className="opacity-60 hover:opacity-100 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -1389,6 +1654,10 @@ export function GhlDashboardView({
               w.widgetKey in t.widgets
                 ? t.widgets[w.widgetKey as keyof typeof t.widgets]
                 : w.title;
+            const isOppWidget = OPPORTUNITY_WIDGET_KEYS.has(w.widgetKey);
+            const rawPipe = String(w.config?.pipeline ?? 'all');
+            const selectedPipe: PipelineFilterKey =
+              rawPipe === 'sales' || rawPipe === 'marketing' ? rawPipe : 'all';
             const spanClass =
               w.colSpan === 3
                 ? 'md:col-span-2 xl:col-span-3'
@@ -1398,47 +1667,95 @@ export function GhlDashboardView({
             return (
               <div
                 key={w.id}
-                className={`rounded-xl border p-4 shadow-xs ${activeTheme.cardClass} ${spanClass}`}
+                className={`relative rounded-xl border p-4 shadow-xs ${activeTheme.cardClass} ${spanClass}`}
               >
-                <div className="flex items-center justify-between gap-2 mb-2.5">
-                  <h3 className="text-xs font-semibold text-slate-800 truncate">{widgetLabel}</h3>
-                  {editMode && (
-                    <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-start justify-between gap-2 mb-2.5">
+                  <div className="min-w-0">
+                    <h3 className="text-xs font-semibold text-slate-800 truncate">{widgetLabel}</h3>
+                    {isOppWidget && (
+                      <p className="text-[11px] text-slate-400 leading-tight mt-0.5">
+                        {t.statusChangeSubtitle}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {!editMode && isOppWidget && (
                       <button
                         type="button"
-                        onClick={() => handleMoveWidget(idx, -1)}
-                        className="p-1 rounded hover:bg-slate-100 text-slate-500 cursor-pointer"
-                        title="Move up"
+                        onClick={() =>
+                          setOpenFilterWidgetId((prev) => (prev === w.id ? null : w.id))
+                        }
+                        title={t.cardFilterTitle}
+                        aria-label={t.cardFilterTitle}
+                        className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700 cursor-pointer"
                       >
-                        <ChevronUp className="w-3.5 h-3.5" />
+                        <SlidersHorizontal className="w-3.5 h-3.5" />
                       </button>
+                    )}
+                    {editMode && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveWidget(idx, -1)}
+                          className="p-1 rounded hover:bg-slate-100 text-slate-500 cursor-pointer"
+                          title={L('Mover para cima', 'Mover arriba', 'Move up')}
+                        >
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveWidget(idx, 1)}
+                          className="p-1 rounded hover:bg-slate-100 text-slate-500 cursor-pointer"
+                          title={L('Mover para baixo', 'Mover abajo', 'Move down')}
+                        >
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDuplicateWidget(w)}
+                          className="p-1 rounded hover:bg-slate-100 text-slate-500 cursor-pointer"
+                          title={t.duplicateWidget}
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveWidget(w.id)}
+                          className="p-1 rounded hover:bg-red-50 text-red-500 cursor-pointer"
+                          title={t.removeWidget}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+                {!editMode && isOppWidget && openFilterWidgetId === w.id && (
+                  <div className="mb-3 p-2.5 rounded-lg border border-slate-200 bg-slate-50 space-y-2 text-[11px]">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-slate-700">{t.cardFilterTitle}</span>
                       <button
                         type="button"
-                        onClick={() => handleMoveWidget(idx, 1)}
-                        className="p-1 rounded hover:bg-slate-100 text-slate-500 cursor-pointer"
-                        title="Move down"
+                        onClick={() => setOpenFilterWidgetId(null)}
+                        className="text-slate-400 hover:text-slate-700 cursor-pointer"
                       >
-                        <ChevronDown className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDuplicateWidget(w)}
-                        className="p-1 rounded hover:bg-slate-100 text-slate-500 cursor-pointer"
-                        title={t.duplicateWidget}
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveWidget(w.id)}
-                        className="p-1 rounded hover:bg-red-50 text-red-500 cursor-pointer"
-                        title={t.removeWidget}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <X className="w-3 h-3" />
                       </button>
                     </div>
-                  )}
-                </div>
+                    <select
+                      value={selectedPipe}
+                      onChange={(e) => {
+                        handleWidgetPipelineChange(w.id, e.target.value as PipelineFilterKey);
+                        setOpenFilterWidgetId(null);
+                      }}
+                      className="w-full px-2 py-1 rounded border border-slate-200 bg-white text-slate-700"
+                    >
+                      <option value="all">{t.allPipelines}</option>
+                      <option value="sales">{t.salesPipeline}</option>
+                      <option value="marketing">{t.marketingPipeline}</option>
+                    </select>
+                  </div>
+                )}
                 {renderWidgetBody(w)}
               </div>
             );
@@ -1463,7 +1780,7 @@ export function GhlDashboardView({
               autoFocus
               value={newDashName}
               onChange={(e) => setNewDashName(e.target.value)}
-              placeholder="Executive Sales Overview"
+              placeholder={L('Visão Executiva de Vendas', 'Vista Ejecutiva de Ventas', 'Executive Sales Overview')}
               className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
             />
             <div className="flex justify-end gap-2">
@@ -1482,6 +1799,77 @@ export function GhlDashboardView({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Rename Dashboard Modal */}
+      {showRenameModal && activeDashboard && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+          <form
+            onSubmit={(e) => void handleRenameDashboard(e)}
+            className="w-full max-w-md rounded-xl bg-white border border-slate-200 p-5 shadow-xl space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-900">{t.renameDashboard}</h3>
+              <button type="button" onClick={() => setShowRenameModal(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <input
+              autoFocus
+              value={renameDashName}
+              onChange={(e) => setRenameDashName(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowRenameModal(false)}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer"
+              >
+                {tc.cancel}
+              </button>
+              <button
+                type="submit"
+                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                {tc.save}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Delete Dashboard Confirmation Modal */}
+      {showDeleteModal && activeDashboard && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-xl bg-white border border-slate-200 p-5 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-900">{t.deleteConfirmTitle}</h3>
+              <button type="button" onClick={() => setShowDeleteModal(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {t.deleteConfirmBody} (<strong>{activeDashboard.name}</strong>)
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowDeleteModal(false)}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer"
+              >
+                {tc.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDeleteDashboard()}
+                className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                {tc.delete}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

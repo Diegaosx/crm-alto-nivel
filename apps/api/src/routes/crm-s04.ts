@@ -109,6 +109,19 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     }
   );
 
+  router.get(
+    '/locations/:locationId/dashboards/:dashboardId',
+    requireLocationAccess('dashboard', 'read'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const dashboard = crmS04Store.getDashboard(req.crmLocation!.id, req.params.dashboardId);
+      if (!dashboard) {
+        res.status(404).json({ error: 'Dashboard not found' });
+        return;
+      }
+      res.json({ dashboard });
+    }
+  );
+
   router.patch(
     '/locations/:locationId/dashboards/:dashboardId',
     requireLocationAccess('dashboard', 'write'),
@@ -132,11 +145,16 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/dashboards/:dashboardId/clone',
     requireLocationAccess('dashboard', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
       const cloned = crmS04Store.cloneDashboard(req.crmLocation!.id, req.params.dashboardId);
       if (!cloned) {
         res.status(404).json({ error: 'Dashboard not found' });
         return;
       }
+      auditS04(req, start, 'DASHBOARD_CLONED', req.originalUrl, {
+        sourceDashboardId: req.params.dashboardId,
+        dashboardId: cloned.id,
+      });
       res.status(201).json({ dashboard: cloned });
     }
   );
@@ -145,11 +163,22 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/dashboards/:dashboardId',
     requireLocationAccess('dashboard', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const existing = crmS04Store.listDashboards(req.crmLocation!.id);
+      if (!existing.some((d) => d.id === req.params.dashboardId)) {
+        res.status(404).json({ error: 'Dashboard not found' });
+        return;
+      }
+      if (existing.length <= 1) {
+        res.status(400).json({ error: 'Cannot delete the last remaining dashboard' });
+        return;
+      }
       const ok = crmS04Store.deleteDashboard(req.crmLocation!.id, req.params.dashboardId);
       if (!ok) {
         res.status(404).json({ error: 'Dashboard not found' });
         return;
       }
+      auditS04(req, start, 'DASHBOARD_DELETED', req.originalUrl, { dashboardId: req.params.dashboardId });
       res.json({ deleted: true });
     }
   );
@@ -158,14 +187,24 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/dashboards/:dashboardId/summary',
     requireLocationAccess('dashboard', 'read'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const dashboard = crmS04Store.getDashboard(req.crmLocation!.id, req.params.dashboardId);
+      if (!dashboard) {
+        res.status(404).json({ error: 'Dashboard not found' });
+        return;
+      }
       const locale = getReqLocale(req);
       const metrics = crmS04Store.getDashboardMetrics(req.crmLocation!.id);
-      const range = String(req.body?.dateRange || 'last_30_days');
+      const range = String(req.body?.dateRange || dashboard.dateRange || 'last_30_days');
       const summaries: Record<Locale, string> = {
-        'pt-BR': `Resumo executivo (${range}): ${metrics.totalContacts} contato(s) ativos, ${metrics.pendingTasksCount} tarefa(s) pendentes e conversao media estimada de 25% no funil. Recomendacao: priorize follow-up imediato nas tarefas atrasadas e acelere o canal com maior taxa de ganho.`,
-        es: `Resumen ejecutivo (${range}): ${metrics.totalContacts} contacto(s) activos, ${metrics.pendingTasksCount} tarea(s) pendientes y conversion media estimada del 25%. Recomendacion: priorice las tareas vencidas y escale la fuente con mayor tasa de cierre.`,
-        en: `Executive summary (${range}): ${metrics.totalContacts} active contact(s), ${metrics.pendingTasksCount} pending task(s), and an estimated 25% funnel conversion rate. Recommendation: prioritize overdue follow-ups and scale the highest win-rate lead source.`,
+        'pt-BR': `Resumo executivo — ${dashboard.name} (${range}): ${metrics.totalContacts} contato(s) ativos, ${metrics.pendingTasksCount} tarefa(s) pendentes, ${dashboard.widgets.length} widget(s) monitorados e conversão média estimada de 25% no funil. Recomendação: priorize o follow-up imediato nas tarefas atrasadas e acelere o canal com maior taxa de ganho.`,
+        es: `Resumen ejecutivo — ${dashboard.name} (${range}): ${metrics.totalContacts} contacto(s) activos, ${metrics.pendingTasksCount} tarea(s) pendientes, ${dashboard.widgets.length} widget(s) monitoreados y conversión media estimada del 25%. Recomendación: priorice las tareas vencidas y escale la fuente con mayor tasa de cierre.`,
+        en: `Executive summary — ${dashboard.name} (${range}): ${metrics.totalContacts} active contact(s), ${metrics.pendingTasksCount} pending task(s), ${dashboard.widgets.length} monitored widget(s), and an estimated 25% funnel conversion rate. Recommendation: prioritize overdue follow-ups and scale the highest win-rate lead source.`,
       };
+      auditS04(req, start, 'DASHBOARD_SUMMARY_GENERATED', req.originalUrl, {
+        dashboardId: dashboard.id,
+        dateRange: range,
+      });
       res.json({ summary: summaries[locale], metrics, generatedAt: new Date().toISOString() });
     }
   );

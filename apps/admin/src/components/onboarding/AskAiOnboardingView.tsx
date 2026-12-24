@@ -138,6 +138,7 @@ export function AskAiOnboardingView({
   // Chat composer & AI Engine (HubAgy / OpenRouter)
   const [chatInput, setChatInput] = useState('');
   const [chatSending, setChatSending] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
   const [aiEngine, setAiEngine] = useState<PublicAiEngineSummary | null>(null);
   const [selectedProvider, setSelectedProvider] = useState<'auto' | LLMProviderId>('auto');
 
@@ -363,11 +364,29 @@ export function AskAiOnboardingView({
     }
   };
 
+  const handleResetChat = async () => {
+    setChatError(null);
+    setChatHistory([]);
+    try {
+      await apiFetch(
+        `/api/v1/locations/${encodeURIComponent(locationId)}/onboarding/chat`,
+        {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+    } catch {
+      // keep cleared local view even if offline
+    }
+    scrollToBottom();
+  };
+
   const handleSendChat = async (e: React.FormEvent) => {
     e.preventDefault();
     const text = chatInput.trim();
     if (!text || chatSending) return;
     setChatSending(true);
+    setChatError(null);
     setChatInput('');
     const optimisticMsg: OnboardingChatMessage = {
       id: `opt-${Date.now()}`,
@@ -399,9 +418,23 @@ export function AskAiOnboardingView({
         scrollToBottom();
       } else {
         setChatHistory((prev) => prev.filter((m) => m.id !== optimisticMsg.id));
+        setChatError(
+          locale === 'pt-BR'
+            ? 'Não foi possível enviar sua mensagem agora. Tente novamente.'
+            : locale === 'es'
+              ? 'No se pudo enviar tu mensaje ahora. Inténtalo de nuevo.'
+              : 'Could not send your message right now. Please try again.'
+        );
       }
     } catch {
       setChatHistory((prev) => prev.filter((m) => m.id !== optimisticMsg.id));
+      setChatError(
+        locale === 'pt-BR'
+          ? 'Falha de conexão ao conversar com o Ask AI.'
+          : locale === 'es'
+            ? 'Error de conexión al hablar con Ask AI.'
+            : 'Connection error while talking to Ask AI.'
+      );
     } finally {
       setChatSending(false);
     }
@@ -490,10 +523,7 @@ export function AskAiOnboardingView({
 
           <button
             type="button"
-            onClick={() => {
-              setChatHistory([]);
-              scrollToBottom();
-            }}
+            onClick={() => void handleResetChat()}
             title={t.sidebar.newChat}
             className="h-8 px-2 rounded-lg hover:bg-violet-50 text-violet-700 flex items-center gap-2 cursor-pointer"
           >
@@ -1485,6 +1515,19 @@ export function AskAiOnboardingView({
                       : aiEngine?.activeProvider.toUpperCase()}
                 </span>
               )}
+              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-medium">
+                {!q1Done
+                  ? locale === 'pt-BR' ? 'Etapa: pergunta 1/4' : locale === 'es' ? 'Paso: pregunta 1/4' : 'Step: question 1/4'
+                  : !q2Done
+                    ? locale === 'pt-BR' ? 'Etapa: pergunta 2/4' : locale === 'es' ? 'Paso: pregunta 2/4' : 'Step: question 2/4'
+                    : !q3Done
+                      ? locale === 'pt-BR' ? 'Etapa: pergunta 3/4' : locale === 'es' ? 'Paso: pregunta 3/4' : 'Step: question 3/4'
+                      : !q4Done
+                        ? locale === 'pt-BR' ? 'Etapa: pergunta 4/4' : locale === 'es' ? 'Paso: pregunta 4/4' : 'Step: question 4/4'
+                        : !manifest
+                          ? locale === 'pt-BR' ? 'Pronto para provisionar 63 ativos' : locale === 'es' ? 'Listo para aprovisionar 63 activos' : 'Ready to provision 63 assets'
+                          : locale === 'pt-BR' ? `Vitórias rápidas: ${completedCount}/3` : locale === 'es' ? `Victorias rápidas: ${completedCount}/3` : `Quick wins: ${completedCount}/3`}
+              </span>
             </div>
 
             {isSystemAdmin && (
@@ -1504,6 +1547,20 @@ export function AskAiOnboardingView({
               </button>
             )}
           </div>
+
+          {chatError && (
+            <div className="max-w-2xl mx-auto px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium flex items-center justify-between gap-2">
+              <span>{chatError}</span>
+              <button
+                type="button"
+                onClick={() => setChatError(null)}
+                className="text-rose-500 hover:text-rose-800 cursor-pointer"
+                aria-label={t.actions.close}
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          )}
 
           <div className="max-w-2xl mx-auto flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 focus-within:ring-2 focus-within:ring-violet-500 focus-within:bg-white">
             <Sparkles className="w-4 h-4 text-violet-600 shrink-0" />

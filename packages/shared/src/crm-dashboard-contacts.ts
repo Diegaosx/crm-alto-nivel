@@ -436,7 +436,23 @@ export interface CrmS04I18nBundle {
     sendReport: string;
     clearExamples: string;
     cloneDashboard: string;
+    renameDashboard: string;
     deleteDashboard: string;
+    deleteConfirmTitle: string;
+    deleteConfirmBody: string;
+    statusChangeSubtitle: string;
+    totalRevenue: string;
+    salesPipeline: string;
+    marketingPipeline: string;
+    cardFilterTitle: string;
+    editStickyPlaceholder: string;
+    funnelColumns: {
+      stage: string;
+      count: string;
+      value: string;
+      nextStepConversion: string;
+      cumulative: string;
+    };
     dateRangeOptions: Record<string, string>;
     allPipelines: string;
     allUsers: string;
@@ -608,7 +624,23 @@ export const CRM_S04_TRANSLATIONS: Record<Locale, CrmS04I18nBundle> = {
       sendReport: 'Enviar relatório',
       clearExamples: 'Limpar exemplos',
       cloneDashboard: 'Clonar painel',
+      renameDashboard: 'Renomear painel',
       deleteDashboard: 'Excluir painel',
+      deleteConfirmTitle: 'Excluir painel?',
+      deleteConfirmBody: 'Esta ação remove o painel selecionado e seus widgets personalizados. Deseja continuar?',
+      statusChangeSubtitle: '(Alteração de status)',
+      totalRevenue: 'Receita total',
+      salesPipeline: 'Pipeline de Vendas',
+      marketingPipeline: 'Pipeline de Marketing',
+      cardFilterTitle: 'Filtrar widget',
+      editStickyPlaceholder: 'Editar nota adesiva...',
+      funnelColumns: {
+        stage: 'Etapa',
+        count: 'Oportunidades',
+        value: 'Valor',
+        nextStepConversion: 'Conversão próxima etapa',
+        cumulative: 'Cumulativo',
+      },
       dateRangeOptions: {
         today: 'Hoje',
         yesterday: 'Ontem',
@@ -634,7 +666,7 @@ export const CRM_S04_TRANSLATIONS: Record<Locale, CrmS04I18nBundle> = {
       browseByCategory: 'Navegar por categoria',
       catalogCountTemplate: '{count} widgets nativos disponíveis',
       customMetricName: 'Nome da métrica',
-      customMetricFormula: 'Formula (ex.: Receita / Leads)',
+      customMetricFormula: 'Fórmula (ex.: Receita / Leads)',
       addCustomMetric: 'Adicionar métrica',
       addElement: 'Inserir elemento',
       addWidget: 'Adicionar',
@@ -742,7 +774,7 @@ export const CRM_S04_TRANSLATIONS: Record<Locale, CrmS04I18nBundle> = {
         leadScore: 'Score',
       },
       bulkTable: {
-        actionLabel: 'Rotulo da ação',
+        actionLabel: 'Rótulo da ação',
         operation: 'Operação',
         status: 'Status',
         user: 'Usuário',
@@ -862,7 +894,23 @@ export const CRM_S04_TRANSLATIONS: Record<Locale, CrmS04I18nBundle> = {
       sendReport: 'Enviar informe',
       clearExamples: 'Limpiar ejemplos',
       cloneDashboard: 'Clonar panel',
+      renameDashboard: 'Renombrar panel',
       deleteDashboard: 'Eliminar panel',
+      deleteConfirmTitle: '¿Eliminar panel?',
+      deleteConfirmBody: 'Esta acción elimina el panel seleccionado y sus widgets personalizados. ¿Deseas continuar?',
+      statusChangeSubtitle: '(Cambio de estado)',
+      totalRevenue: 'Ingresos totales',
+      salesPipeline: 'Pipeline de Ventas',
+      marketingPipeline: 'Pipeline de Marketing',
+      cardFilterTitle: 'Filtrar widget',
+      editStickyPlaceholder: 'Editar nota adhesiva...',
+      funnelColumns: {
+        stage: 'Etapa',
+        count: 'Oportunidades',
+        value: 'Valor',
+        nextStepConversion: 'Conversión siguiente etapa',
+        cumulative: 'Acumulado',
+      },
       dateRangeOptions: {
         today: 'Hoy',
         yesterday: 'Ayer',
@@ -888,7 +936,7 @@ export const CRM_S04_TRANSLATIONS: Record<Locale, CrmS04I18nBundle> = {
       browseByCategory: 'Explorar por categoría',
       catalogCountTemplate: '{count} widgets integrados disponibles',
       customMetricName: 'Nombre de métrica',
-      customMetricFormula: 'Formula (ej.: Ingresos / Leads)',
+      customMetricFormula: 'Fórmula (ej.: Ingresos / Leads)',
       addCustomMetric: 'Agregar métrica',
       addElement: 'Insertar elemento',
       addWidget: 'Agregar',
@@ -899,7 +947,7 @@ export const CRM_S04_TRANSLATIONS: Record<Locale, CrmS04I18nBundle> = {
       summaryModalClose: 'Cerrar',
       reportSentToast: 'Informe enviado a la cola de correo.',
       trialCardBadge: 'Visible para Propietarios y Admins',
-      trialCardTitle: 'Maximiza tu prueba - Unete a la llamada gratuita y recibe $25 al instante!',
+      trialCardTitle: 'Maximiza tu prueba — ¡Únete a la llamada gratuita y recibe $25 al instante!',
       trialCardCta: 'Unirse a la llamada y ganar $25',
       trialCardFooter: '13 días restantes para asegurar tu lugar.',
       widgets: {
@@ -1116,7 +1164,23 @@ export const CRM_S04_TRANSLATIONS: Record<Locale, CrmS04I18nBundle> = {
       sendReport: 'Send as report',
       clearExamples: 'Clear examples',
       cloneDashboard: 'Clone dashboard',
+      renameDashboard: 'Rename dashboard',
       deleteDashboard: 'Delete dashboard',
+      deleteConfirmTitle: 'Delete dashboard?',
+      deleteConfirmBody: 'This action removes the selected dashboard and its custom widgets. Do you want to continue?',
+      statusChangeSubtitle: '(Status change)',
+      totalRevenue: 'Total revenue',
+      salesPipeline: 'Sales Pipeline',
+      marketingPipeline: 'Marketing Pipeline',
+      cardFilterTitle: 'Filter widget',
+      editStickyPlaceholder: 'Edit sticky note...',
+      funnelColumns: {
+        stage: 'Stage',
+        count: 'Opportunities',
+        value: 'Value',
+        nextStepConversion: 'Next step conversion',
+        cumulative: 'Cumulative',
+      },
       dateRangeOptions: {
         today: 'Today',
         yesterday: 'Yesterday',
