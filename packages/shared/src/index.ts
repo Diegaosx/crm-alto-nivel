@@ -9,3 +9,4 @@ export * from './crm-conversations';
 export * from './crm-payments';
 export * from './crm-automation';
 export * from './crm-ai-studio-agents';
+export * from './crm-marketing-sites';

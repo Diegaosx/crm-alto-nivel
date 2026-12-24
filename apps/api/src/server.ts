@@ -57,6 +57,8 @@ import { createCrmS08Router, createPublicWorkflowWebhookRouter } from './routes/
 import { crmS08Store } from './db/crm-s08-store';
 import { createCrmS09Router } from './routes/crm-s09';
 import { crmS09Store } from './db/crm-s09-store';
+import { createCrmS10Router, createPublicS10Router } from './routes/crm-s10';
+import { crmS10Store } from './db/crm-s10-store';
 import { queueCacheManager } from './infra/queue-cache';
 import { executeLlmPrompt } from './services/llm-gateway';
 import { mailService } from './services/mail-service';
@@ -3198,6 +3200,7 @@ async function startServer() {
   app.use('/api/public/t', createPublicTriggerLinkRouter());
   app.use('/api/public/pay', createPublicPaymentsRouter());
   app.use('/api/public/wf', createPublicWorkflowWebhookRouter());
+  app.use('/api/public', createPublicS10Router());
 
   // CRM Alto Nivel — Sprint 01 Multi-Tenant Foundation, Sprint 02 Shell, Sprint 03 Onboarding, S04/S05/S06/S07/S08 & Turbo-Static Webhook Receiver
   app.use('/api/v1/webhooks', createTurboStaticWebhookRouter());
@@ -3209,6 +3212,7 @@ async function startServer() {
   app.use('/api/v1', createCrmS07Router(requireAuth));
   app.use('/api/v1', createCrmS08Router(requireAuth));
   app.use('/api/v1', createCrmS09Router(requireAuth));
+  app.use('/api/v1', createCrmS10Router(requireAuth));
   app.use('/api/v1', createCrmFoundationRouter(requireAuth));
 
   app.use('/api', (_req: Request, res: Response) => {
@@ -3318,6 +3322,7 @@ async function startServer() {
     crmS07Store.flushSync();
     crmS08Store.flushSync();
     crmS09Store.flushSync();
+    crmS10Store.flushSync();
     server.close(() => {
       dbRepo.flushSync();
       crmStore.flushSync();
@@ -3326,6 +3331,7 @@ async function startServer() {
       crmS07Store.flushSync();
       crmS08Store.flushSync();
       crmS09Store.flushSync();
+      crmS10Store.flushSync();
       void Promise.all([pgDriver.close(), queueCacheManager.shutdown()]).finally(() => {
         process.exit(0);
       });
@@ -3338,6 +3344,7 @@ async function startServer() {
       crmS07Store.flushSync();
       crmS08Store.flushSync();
       crmS09Store.flushSync();
+      crmS10Store.flushSync();
       process.exit(1);
     }, 5000).unref();
   };

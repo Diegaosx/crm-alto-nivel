@@ -14,6 +14,7 @@ import { crmStore } from '../db/crm-store';
 import { crmS06Store } from '../db/crm-s06-store';
 import { crmS07Store } from '../db/crm-s07-store';
 import { crmS08Store } from '../db/crm-s08-store';
+import { crmS10Store } from '../db/crm-s10-store';
 import { dbRepo } from '../db/repository';
 import { queueCacheManager } from '../infra/queue-cache';
 import { ReplayGuard, sanitizeInput } from '../security/crypto-shield';
@@ -202,6 +203,7 @@ export function createTurboStaticWebhookRouter(options: { secret?: string } = {}
 
     if (locationId) {
       crmS08Store.ingestTurboStaticTriggerEvent(locationId, eventTypeRaw, payloadData);
+      crmS10Store.ingestTurboStaticSiteEvent(locationId, eventTypeRaw, payloadData);
     }
 
     const job = queueCacheManager.enqueueJob({

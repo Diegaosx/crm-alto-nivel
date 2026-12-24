@@ -90,6 +90,16 @@ const AiAgentsModuleView = React.lazy(() =>
     default: m.AiAgentsModuleView,
   }))
 );
+const MarketingModuleView = React.lazy(() =>
+  import('../marketing/MarketingModuleView').then((m) => ({
+    default: m.MarketingModuleView,
+  }))
+);
+const SitesModuleView = React.lazy(() =>
+  import('../sites/SitesModuleView').then((m) => ({
+    default: m.SitesModuleView,
+  }))
+);
 
 const SIDEBAR_STORAGE_KEY = 'crm_alto_nivel_sidebar_collapsed';
 
@@ -687,6 +697,30 @@ export function GhlShellLayout({
       );
     }
 
+    if (mode === 'sub_account' && activeSubModule === 'marketing' && activeLocation?.id) {
+      return (
+        <MarketingModuleView
+          token={token}
+          locationId={activeLocation.id}
+          locale={locale}
+          activeSubPath={activeSubPath}
+          onNavigateSubPath={handleNavigateSubPath}
+        />
+      );
+    }
+
+    if (mode === 'sub_account' && activeSubModule === 'sites' && activeLocation?.id) {
+      return (
+        <SitesModuleView
+          token={token}
+          locationId={activeLocation.id}
+          locale={locale}
+          activeSubPath={activeSubPath}
+          onNavigateSubPath={handleNavigateSubPath}
+        />
+      );
+    }
+
     if (mode === 'sub_account_settings' && activeLocation?.id) {
       if (activeSubSetting === 'calendars') {
         return (
@@ -709,6 +743,18 @@ export function GhlShellLayout({
             activeSubPath={activeSubPath}
             onNavigateSubPath={handleNavigateSubPath}
             forceTab="pipelines"
+          />
+        );
+      }
+      if (activeSubSetting === 'domains_redirects') {
+        return (
+          <SitesModuleView
+            token={token}
+            locationId={activeLocation.id}
+            locale={locale}
+            activeSubPath={activeSubPath}
+            onNavigateSubPath={handleNavigateSubPath}
+            forceTab="settings"
           />
         );
       }
