@@ -21,9 +21,9 @@
       "id": "S01-MULTI-TENANT-DB",
       "order": 1,
       "title": "Fundacao Multi-Tenant (Agency + Sub-Accounts/Locations), Carteira de Creditos, Snapshots, RBAC Granular, turbo-static-bridge.ts + Webhook HMAC e Base i18n (pt-BR, es, en)",
-      "status": "pending",
-      "commit": null,
-      "completedAt": null
+      "status": "completed",
+      "commit": "9661d1d",
+      "completedAt": "2026-12-24T07:04:23Z"
     },
     {
       "id": "S02-GLOBAL-SHELL",

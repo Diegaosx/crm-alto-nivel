@@ -8,7 +8,7 @@ Documento de controle de progresso para execucao autonoma sequencial via Cowork 
 
 ## Status Geral dos 12 Sprints
 
-- [ ] **Sprint 01 (`S01-MULTI-TENANT-DB`)** — Fundacao Multi-Tenant (`agencies`, `locations`, `location_members`, `wallets`, `snapshots`), RBAC Granular, `turbo-static-bridge.ts` + Receptor Webhook HMAC e Base i18n (`pt-BR`, `es`, `en`)
+- [x] **Sprint 01 (`S01-MULTI-TENANT-DB`)** — Fundacao Multi-Tenant (`agencies`, `locations`, `location_members`, `wallets`, `snapshots`), RBAC Granular, `turbo-static-bridge.ts` + Receptor Webhook HMAC e Base i18n (`pt-BR`, `es`, `en`)
 - [ ] **Sprint 02 (`S02-GLOBAL-SHELL`)** — Shell Visual 100% GoHighLevel v2 (Sidebar Escura Colapsavel, Location Switcher, `Ctrl+K`, Quick Actions Raio Verde 6 Cards, Header Drawers e Top Sub-Nav Dinamico)
 - [ ] **Sprint 03 (`S03-ONBOARDING-AI`)** — Onboarding Conversacional `/ask-ai` (4 Perguntas com `Change`, Provisionamento Animado de 63 Ativos em 17 Categorias integrado ao `Turbo-Static`, Modal `See what we added`, Wallet `$2 -> $17` e 3 Quick Wins)
 - [ ] **Sprint 04 (`S04-DASHBOARD-CONTACTS`)** — Dashboard Multi-Painel Editavel (14 Widgets + Catalogo 235 Widgets, Summary IA, Sticky Notes, Themes) + Contacts Completo (Smart Lists, 14 Acoes em Massa, Bulk Actions, Tasks, Companies 14 Colunas, Restore e Ficha 360 de 3 Colunas)
@@ -27,7 +27,7 @@ Documento de controle de progresso para execucao autonoma sequencial via Cowork 
 
 | Sprint | Status | Commit SHA | Data Conclusao (UTC) | Observacoes Tecnicas |
 | :--- | :--- | :--- | :--- | :--- |
-| `S01-MULTI-TENANT-DB` | Pendente | `-` | `-` | Aguardando conclusao de `Ordem 01` (`Turbo-Static`) |
+| `S01-MULTI-TENANT-DB` | Concluido | `9661d1d` | `2026-12-24T07:04:23Z` | DDL PostgreSQL multi-tenant (`agencies`, `agency_members`, `locations`, `location_members`, `wallets`, `wallet_transactions`, `location_onboarding_states`, `snapshots`, `snapshot_deployments`, `turbo_static_webhook_events`); `crm-store.ts` com persistencia atomica, snapshot PG, `AES-256-GCM` para segredos, credito de boas-vindas `$2.00`, limite mensal de IA e checksum SHA-256 em snapshots; `crm-rbac.ts` (18 modulos Sub-Account, `onlyAssignedData`, isolamento `403` cross-tenant com `audit_logs`); `turbo-static-bridge.ts` (cliente Control Plane completo + verificacao HMAC `sha256=` + `ReplayGuard`); rotas `/api/v1/*` e webhook `/api/v1/webhooks/turbo-static`; `crm-i18n.ts` (`pt-BR`, `es`, `en` 100% paridade); `npm run lint`, `npm test` (14/14) e `npm run build` aprovados |
 | `S02-GLOBAL-SHELL` | Pendente | `-` | `-` | Aguardando `S01` |
 | `S03-ONBOARDING-AI` | Pendente | `-` | `-` | Aguardando `S02` |
 | `S04-DASHBOARD-CONTACTS` | Pendente | `-` | `-` | Aguardando `S03` |
