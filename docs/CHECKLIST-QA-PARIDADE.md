@@ -13,7 +13,7 @@
 | `QA-02` | i18n 100% (`pt-BR` com acentuacao nativa, `es`, `en`) — Zero Ingles Vazando | `completed` | `4aed58d` | `2026-12-24T19:42:03Z` |
 | `QA-03` | Paridade GoHighLevel: Onboarding Ask AI (`/ask-ai`) + Dashboard (`/dashboard`) | `completed` | `4b07b97` | `2026-12-24T20:05:49Z` |
 | `QA-04` | QA Profundo: Conversas (3 Colunas), Calendarios, Contatos (Ficha 360) e Oportunidades | `completed` | `a107433` | `2026-12-24T20:36:03Z` |
-| `QA-05` | QA Profundo: Pagamentos (11 Abas + 7 Settings), Automacao (Canvas), AI Studio e Agentes IA | `pending` | — | — |
+| `QA-05` | QA Profundo: Pagamentos (11 Abas + 7 Settings), Automacao (Canvas), AI Studio e Agentes IA | `completed` | `885fa19` | `2026-12-24T21:08:01Z` |
 | `QA-06` | QA Profundo: Marketing (Social Planner GHL), Sites (13 Abas) e Bridge Turbo-Static | `pending` | — | — |
 | `QA-07` | QA Profundo: Membros, Midia, Reputacao, Relatorios, Marketplace, Settings (22) e Agencia (20+21) | `pending` | — | — |
 | `QA-08` | Persistencia PostgreSQL Unificada (S04–S12), Seguranca Final e Smoke E2E Producao | `pending` | — | — |
@@ -55,10 +55,10 @@
 - [x] Validar `npm run lint && npm test && npm run build`
 
 ### `QA-05` — Pagamentos, Automacao, AI Studio e Agentes de IA (CRUD Completo)
-- [ ] Validar 11 abas + 7 Settings de Pagamentos + CRUD completo (API + UI) em Faturas/Orcamentos, Documentos (`PATCH`/`DELETE`), Pedidos (`DELETE`), Assinaturas (`PATCH`/`DELETE`), Links, Produtos (`PATCH`), Colecoes (`PATCH`/`DELETE`), Cupons (`PATCH`) e Vale-Presentes (`PATCH`/`DELETE`)
-- [ ] Enriquecer e testar o Visual Workflow Canvas Builder (4 abas, Triggers Turbo-Static, If/Else, Wait, Split, Goal, Testar, Publicar, Receitas, JSON) + CRUD completo de Pastas (`PATCH`/`DELETE`) e Workflows
-- [ ] Integrar AI Studio (`/vibe`) e Agentes de IA ao `llm-gateway` (HubAgy/OpenRouter) + CRUD completo em Projetos AI Studio (`PATCH`/`DELETE`) e todas 8 abas de Agentes de IA (`managed`, `managed/folders`, `voice`, `conversation`, `knowledge-bases`, `sources`, `faqs`, `content`)
-- [ ] Validar `npm run lint && npm test && npm run build`
+- [x] Validar 11 abas + 7 Settings de Pagamentos + CRUD completo (API + UI) em Faturas/Orcamentos, Documentos (`PATCH`/`DELETE`), Pedidos (`DELETE`), Assinaturas (`PATCH`/`DELETE`), Links, Produtos (`PATCH`), Colecoes (`PATCH`/`DELETE`), Cupons (`PATCH`) e Vale-Presentes (`PATCH`/`DELETE`)
+- [x] Enriquecer e testar o Visual Workflow Canvas Builder (4 abas, Triggers Turbo-Static, If/Else, Wait, Split, Goal, Testar, Publicar, Receitas, JSON) + CRUD completo de Pastas (`PATCH`/`DELETE`) e Workflows
+- [x] Integrar AI Studio (`/vibe`) e Agentes de IA ao `llm-gateway` (HubAgy/OpenRouter) + CRUD completo em Projetos AI Studio (`PATCH`/`DELETE`) e todas 8 abas de Agentes de IA (`managed`, `managed/folders`, `voice`, `conversation`, `knowledge-bases`, `sources`, `faqs`, `content`)
+- [x] Validar `npm run lint && npm test && npm run build`
 
 ### `QA-06` — Marketing (Social Planner GHL), Sites (13 Abas) e Turbo-Static Bridge (CRUD Completo)
 - [ ] Evoluir Marketing > Social Planner para nivel GHL (conectores multi-rede, Calendario/Lista/Fila/Aprovacoes, CSV em massa, composer com preview)

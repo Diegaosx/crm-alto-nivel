@@ -49,9 +49,9 @@
       "id": "QA-05-PAYMENTS-AUTOMATION-AI",
       "order": 5,
       "title": "QA Profundo e CRUD Completo (API+UI): Pagamentos (11 Abas + 7 Settings + Documentos/Produtos/Colecoes/Assinaturas/Cupons/Vale-Presentes), Automacao (Pastas + Canvas), AI Studio e Agentes IA (8 Abas)",
-      "status": "pending",
-      "commit": null,
-      "completedAt": null
+      "status": "completed",
+      "commit": "885fa19",
+      "completedAt": "2026-12-24T21:08:01Z"
     },
     {
       "id": "QA-06-MARKETING-SITES-TURBOSTATIC",
