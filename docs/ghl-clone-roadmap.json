@@ -1,0 +1,109 @@
+{
+  "project": "CRM Alto Nível (100% GoHighLevel v2 Clone over Kore-Base)",
+  "repository": "Diegaosx/crm-alto-nivel",
+  "supportedLocales": ["pt-BR", "es", "en"],
+  "auditedReferenceAccount": {
+    "locationId": "diAa14bSgnmqrh5gxEml",
+    "auditedAt": "2026-12-24T03:45:00+01:00",
+    "modulesAudited": 18,
+    "settingsSectionsAudited": 22
+  },
+  "sprints": [
+    {
+      "id": "S01-MULTI-TENANT-DB",
+      "order": 1,
+      "title": "Fundação Multi-Tenant (Agency + Sub-Accounts/Locations), Carteira de Créditos, Snapshots, RBAC Granular e Base i18n (pt-BR, es, en)",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    },
+    {
+      "id": "S02-GLOBAL-SHELL",
+      "order": 2,
+      "title": "Shell Visual 100% GoHighLevel v2 (Sidebar Escura Colapsável, Location Switcher, Ctrl+K, Quick Actions Raio Verde, Header Wallet/Dialer/AskAI/Changelog/Notificações/Perfil e Top Sub-Nav)",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    },
+    {
+      "id": "S03-ONBOARDING-AI",
+      "order": 3,
+      "title": "Onboarding Conversacional Completo (/ask-ai): 4 Perguntas com Change, Provisionamento Animado dos 63 Ativos (17 Categorias), Modal See What We Added, Wallet Credits ($2 + $15) e 3 Quick Wins",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    },
+    {
+      "id": "S04-DASHBOARD-CONTACTS",
+      "order": 4,
+      "title": "Dashboard Multi-Painel Editável (10 Widgets, Summary IA, Sticky Notes) + Contacts Completo (Smart Lists, Bulk Actions, Tasks, Companies, Restore e Ficha 360º 3 Colunas)",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    },
+    {
+      "id": "S05-OPPORTUNITIES-CALENDARS",
+      "order": 5,
+      "title": "Opportunities (Kanban Drag-and-Drop, List, Forecast, Pipelines, Bulk Actions) + Calendars (Calendar View, Appointment List, Calendar Settings e Widget Público de Booking)",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    },
+    {
+      "id": "S06-CONVERSATIONS-OMNICHANNEL",
+      "order": 6,
+      "title": "Conversations Omnichannel 3 Colunas (Team Inbox, Unread/All/Recent/Starred, Composer Multi-Canal, Manual Actions, Snippets, Trigger Links e Analytics)",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    },
+    {
+      "id": "S07-PAYMENTS-COMMERCE",
+      "order": 7,
+      "title": "Payments Completo (11 Abas: Invoices & Estimates, Documents & Contracts, Orders, Subscriptions, Payment Links, Transactions, Products, Coupons, Gift Cards, Settings e Integrations)",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    },
+    {
+      "id": "S08-AUTOMATION-WORKFLOWS",
+      "order": 8,
+      "title": "Automation Completo (Workflow Visual Canvas Builder, Triggers, Actions, If/Else, Wait, Goal, Motor de Execução Assíncrono, Overview e Global Workflow Settings)",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    },
+    {
+      "id": "S09-AI-STUDIO-AGENTS",
+      "order": 9,
+      "title": "AI Agents (8 Abas: Managed Agents com 9 Use Cases, Voice AI, Conversation AI, Knowledge Base, Agent Templates, Content AI, Agent Logs, AI Usage) + AI Studio Beta (let's vibe)",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    },
+    {
+      "id": "S10-MARKETING-SITES",
+      "order": 10,
+      "title": "Marketing (9 Abas: Social Planner, Emails, Snippets, Countdown Timers, Trigger Links, Affiliate Manager, Brand Boards, Ad Manager, Prospecting) + Sites (13 Abas + Builders Públicos)",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    },
+    {
+      "id": "S11-MEMBERSHIPS-MEDIA-REP-REP",
+      "order": 11,
+      "title": "Memberships (Client Portal, Courses, Communities, Credentials, Gokollab) + Media Storage + Reputation (7 Abas) + Reporting (7 Abas) + App Marketplace",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    },
+    {
+      "id": "S12-SETTINGS-AGENCY-VIEW",
+      "order": 12,
+      "title": "Settings Completo da Sub-conta (22 Telas: My Business, Business Services, Other Settings + Custom Objects/Scoring/Private Integrations/Labs/Audit Logs) + Agency View Completa (SaaS/Snapshots)",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    }
+  ]
+}
