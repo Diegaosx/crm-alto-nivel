@@ -61,9 +61,9 @@
       "id": "S06-CONVERSATIONS-OMNICHANNEL",
       "order": 6,
       "title": "Conversations Omnichannel 3 Colunas (Team Inbox, Composer Multi-Canal integrado ao Chat Widget do Turbo-Static, Manual Actions Power Dialer, Snippets, Trigger Links, Analytics e SLA Settings)",
-      "status": "pending",
-      "commit": null,
-      "completedAt": null
+      "status": "completed",
+      "commit": "7646861",
+      "completedAt": "2026-12-24T09:35:51Z"
     },
     {
       "id": "S07-PAYMENTS-COMMERCE",
