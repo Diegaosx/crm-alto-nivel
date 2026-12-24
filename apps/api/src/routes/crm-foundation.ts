@@ -13,6 +13,7 @@ import { env } from '../config/env';
 import { crmStore } from '../db/crm-store';
 import { crmS06Store } from '../db/crm-s06-store';
 import { crmS07Store } from '../db/crm-s07-store';
+import { crmS08Store } from '../db/crm-s08-store';
 import { dbRepo } from '../db/repository';
 import { queueCacheManager } from '../infra/queue-cache';
 import { ReplayGuard, sanitizeInput } from '../security/crypto-shield';
@@ -197,6 +198,10 @@ export function createTurboStaticWebhookRouter(options: { secret?: string } = {}
       locationId
     ) {
       crmS07Store.ingestTurboStaticCheckoutWebhook(locationId, eventTypeRaw, payloadData);
+    }
+
+    if (locationId) {
+      crmS08Store.ingestTurboStaticTriggerEvent(locationId, eventTypeRaw, payloadData);
     }
 
     const job = queueCacheManager.enqueueJob({

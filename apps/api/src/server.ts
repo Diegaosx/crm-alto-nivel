@@ -53,6 +53,8 @@ import { createCrmS06Router, createPublicTriggerLinkRouter } from './routes/crm-
 import { crmS06Store } from './db/crm-s06-store';
 import { createCrmS07Router, createPublicPaymentsRouter } from './routes/crm-s07';
 import { crmS07Store } from './db/crm-s07-store';
+import { createCrmS08Router, createPublicWorkflowWebhookRouter } from './routes/crm-s08';
+import { crmS08Store } from './db/crm-s08-store';
 import { queueCacheManager } from './infra/queue-cache';
 import { executeLlmPrompt } from './services/llm-gateway';
 import { mailService } from './services/mail-service';
@@ -3189,12 +3191,13 @@ async function startServer() {
     res.json({ received: true });
   });
 
-  // Public Booking Widget (S05), Trigger Link click tracker (S06) & Public Payments (S07)
+  // Public Booking Widget (S05), Trigger Link click tracker (S06), Public Payments (S07) & Inbound Workflow Webhooks (S08)
   app.use('/api/public/booking', createPublicBookingRouter());
   app.use('/api/public/t', createPublicTriggerLinkRouter());
   app.use('/api/public/pay', createPublicPaymentsRouter());
+  app.use('/api/public/wf', createPublicWorkflowWebhookRouter());
 
-  // CRM Alto Nivel — Sprint 01 Multi-Tenant Foundation, Sprint 02 Shell, Sprint 03 Onboarding, S04/S05/S06/S07 & Turbo-Static Webhook Receiver
+  // CRM Alto Nivel — Sprint 01 Multi-Tenant Foundation, Sprint 02 Shell, Sprint 03 Onboarding, S04/S05/S06/S07/S08 & Turbo-Static Webhook Receiver
   app.use('/api/v1/webhooks', createTurboStaticWebhookRouter());
   app.use('/api/v1', createCrmShellRouter(requireAuth));
   app.use('/api/v1', createCrmOnboardingRouter(requireAuth));
@@ -3202,6 +3205,7 @@ async function startServer() {
   app.use('/api/v1', createCrmS05Router(requireAuth));
   app.use('/api/v1', createCrmS06Router(requireAuth));
   app.use('/api/v1', createCrmS07Router(requireAuth));
+  app.use('/api/v1', createCrmS08Router(requireAuth));
   app.use('/api/v1', createCrmFoundationRouter(requireAuth));
 
   app.use('/api', (_req: Request, res: Response) => {
@@ -3309,12 +3313,14 @@ async function startServer() {
     crmS05Store.flushSync();
     crmS06Store.flushSync();
     crmS07Store.flushSync();
+    crmS08Store.flushSync();
     server.close(() => {
       dbRepo.flushSync();
       crmStore.flushSync();
       crmS05Store.flushSync();
       crmS06Store.flushSync();
       crmS07Store.flushSync();
+      crmS08Store.flushSync();
       void Promise.all([pgDriver.close(), queueCacheManager.shutdown()]).finally(() => {
         process.exit(0);
       });
@@ -3325,6 +3331,7 @@ async function startServer() {
       crmS05Store.flushSync();
       crmS06Store.flushSync();
       crmS07Store.flushSync();
+      crmS08Store.flushSync();
       process.exit(1);
     }, 5000).unref();
   };

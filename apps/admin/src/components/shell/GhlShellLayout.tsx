@@ -77,6 +77,11 @@ const PaymentsModuleView = React.lazy(() =>
     default: m.PaymentsModuleView,
   }))
 );
+const AutomationModuleView = React.lazy(() =>
+  import('../automation/AutomationModuleView').then((m) => ({
+    default: m.AutomationModuleView,
+  }))
+);
 
 const SIDEBAR_STORAGE_KEY = 'crm_alto_nivel_sidebar_collapsed';
 
@@ -631,6 +636,18 @@ export function GhlShellLayout({
     if (mode === 'sub_account' && activeSubModule === 'payments' && activeLocation?.id) {
       return (
         <PaymentsModuleView
+          token={token}
+          locationId={activeLocation.id}
+          locale={locale}
+          activeSubPath={activeSubPath}
+          onNavigateSubPath={handleNavigateSubPath}
+        />
+      );
+    }
+
+    if (mode === 'sub_account' && activeSubModule === 'automation' && activeLocation?.id) {
+      return (
+        <AutomationModuleView
           token={token}
           locationId={activeLocation.id}
           locale={locale}
