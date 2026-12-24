@@ -74,6 +74,7 @@ export const AgencyAskAiView: React.FC<AgencyAskAiViewProps> = ({
 
   const [prompt, setPrompt] = useState('');
   const [sending, setSending] = useState(false);
+  const [pendingUserMessage, setPendingUserMessage] = useState<string | null>(null);
   const [askBeforeChanges, setAskBeforeChanges] = useState(true);
   const [safetyMenuOpen, setSafetyMenuOpen] = useState(false);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
@@ -256,10 +257,14 @@ export const AgencyAskAiView: React.FC<AgencyAskAiViewProps> = ({
     const message = (overrideMessage ?? prompt).trim();
     if (!message || sending) return;
     setSending(true);
+    setPendingUserMessage(message);
     setPrompt('');
     setMentionQuery(null);
     setPlusMenuOpen(false);
     setSafetyMenuOpen(false);
+    window.setTimeout(() => {
+      scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, 30);
 
     try {
       let targetThreadId = activeThreadId;
@@ -305,6 +310,7 @@ export const AgencyAskAiView: React.FC<AgencyAskAiViewProps> = ({
         }, 60);
       }
     } finally {
+      setPendingUserMessage(null);
       setSending(false);
     }
   };
@@ -332,7 +338,8 @@ export const AgencyAskAiView: React.FC<AgencyAskAiViewProps> = ({
   );
 
   const greetingName = userFirstName || 'Diego';
-  const hasMessages = Boolean(activeThread && activeThread.messages.length > 0);
+  const activeMessages = activeThread?.messages ?? [];
+  const hasMessages = activeMessages.length > 0 || Boolean(pendingUserMessage);
 
   return (
     <div className="h-full min-h-[calc(100dvh-50px)] w-full flex bg-white overflow-hidden">
@@ -601,7 +608,7 @@ export const AgencyAskAiView: React.FC<AgencyAskAiViewProps> = ({
         {hasMessages && (
           <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-6">
             <div className="max-w-3xl mx-auto space-y-5">
-              {activeThread!.messages.map((m) => (
+              {activeMessages.map((m) => (
                 <div
                   key={m.id}
                   className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
@@ -646,15 +653,22 @@ export const AgencyAskAiView: React.FC<AgencyAskAiViewProps> = ({
                   </div>
                 </div>
               ))}
+              {pendingUserMessage && (
+                <div className="flex justify-end">
+                  <div className="max-w-[85%] rounded-2xl px-4 py-3 text-[13.5px] leading-relaxed whitespace-pre-wrap bg-[#155eef] text-white">
+                    {pendingUserMessage}
+                  </div>
+                </div>
+              )}
               {sending && (
-                <div className="flex items-center gap-2 text-xs text-slate-500">
+                <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 w-fit text-xs text-slate-600">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-[#155eef]" />
                   <span>
                     {locale === 'pt-BR'
-                      ? 'Pensando...'
+                      ? `Processando com ${selectedProvider === 'openrouter' ? 'OpenRouter' : selectedProvider === 'gemini' ? 'Gemini' : 'HubAgy'}...`
                       : locale === 'es'
-                        ? 'Pensando...'
-                        : 'Thinking...'}
+                        ? `Procesando con ${selectedProvider === 'openrouter' ? 'OpenRouter' : selectedProvider === 'gemini' ? 'Gemini' : 'HubAgy'}...`
+                        : `Processing with ${selectedProvider === 'openrouter' ? 'OpenRouter' : selectedProvider === 'gemini' ? 'Gemini' : 'HubAgy'}...`}
                   </span>
                 </div>
               )}

@@ -111,7 +111,10 @@ export function GhlHeader({
                     {tab.isSettingsGear ? (
                       <Settings className="w-3.5 h-3.5" />
                     ) : (
-                      <span>{label}</span>
+                      <>
+                        {tab.showSettingsIcon && <Settings className="w-3.5 h-3.5 opacity-80" />}
+                        <span>{label}</span>
+                      </>
                     )}
                     {tab.badge && (
                       <span className="px-1 py-0.5 text-[9px] font-bold uppercase rounded bg-emerald-100 text-emerald-700 leading-none">

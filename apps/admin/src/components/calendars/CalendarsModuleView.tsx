@@ -1346,7 +1346,20 @@ export function CalendarsModuleView({
           {settingsTab === 'meetings' && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-500">{calendars.length} calendars</span>
+                <span className="text-xs text-slate-500">
+                  {calendars.length}{' '}
+                  {locale === 'pt-BR'
+                    ? calendars.length === 1
+                      ? 'calendário'
+                      : 'calendários'
+                    : locale === 'es'
+                      ? calendars.length === 1
+                        ? 'calendario'
+                        : 'calendarios'
+                      : calendars.length === 1
+                        ? 'calendar'
+                        : 'calendars'}
+                </span>
                 <button
                   type="button"
                   onClick={() => setCreateCalOpen(true)}

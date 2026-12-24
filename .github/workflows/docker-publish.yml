@@ -51,3 +51,14 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Disparar Deploy Automatico no Railway (opcional)
+        env:
+          RAILWAY_DEPLOY_HOOK_URL: ${{ secrets.RAILWAY_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "$RAILWAY_DEPLOY_HOOK_URL" ]; then
+            curl -fsS -X POST "$RAILWAY_DEPLOY_HOOK_URL"
+            echo "Railway deploy hook triggered."
+          else
+            echo "RAILWAY_DEPLOY_HOOK_URL not configured; skipping auto-deploy hook."
+          fi
