@@ -50,6 +50,15 @@ const ProfileView = React.lazy(() =>
 const AskAiOnboardingView = React.lazy(() =>
   import('../onboarding/AskAiOnboardingView').then((m) => ({ default: m.AskAiOnboardingView }))
 );
+const GhlDashboardView = React.lazy(() =>
+  import('../dashboard/GhlDashboardView').then((m) => ({ default: m.GhlDashboardView }))
+);
+const ContactsModuleView = React.lazy(() =>
+  import('../contacts/ContactsModuleView').then((m) => ({ default: m.ContactsModuleView }))
+);
+const ContactDetail360View = React.lazy(() =>
+  import('../contacts/ContactDetail360View').then((m) => ({ default: m.ContactDetail360View }))
+);
 
 const SIDEBAR_STORAGE_KEY = 'crm_alto_nivel_sidebar_collapsed';
 
@@ -182,6 +191,10 @@ export function GhlShellLayout({
           return;
         }
         setMode('sub_account');
+        if (sub.startsWith('/contacts/')) {
+          setActiveSubModule('contacts');
+          return;
+        }
         const mMatch = SUB_ACCOUNT_NAV_MODULES.find(
           (m) =>
             m.key !== 'settings' &&
@@ -514,14 +527,51 @@ export function GhlShellLayout({
     }
 
     if (
-      (mode === 'sub_account' &&
-        activeSubModule === 'dashboard' &&
-        activeSubPath === '/dashboard') ||
-      (mode === 'sub_account' &&
-        activeSubModule === 'dashboard' &&
-        activeSubPath === '/dashboard/system')
+      mode === 'sub_account' &&
+      activeSubModule === 'dashboard' &&
+      activeSubPath === '/dashboard' &&
+      activeLocation?.id
+    ) {
+      return (
+        <GhlDashboardView
+          token={token}
+          locationId={activeLocation.id}
+          locale={locale}
+          onNavigateSubPath={handleNavigateSubPath}
+        />
+      );
+    }
+
+    if (
+      mode === 'sub_account' &&
+      activeSubModule === 'dashboard' &&
+      activeSubPath === '/dashboard/system'
     ) {
       return <DashboardView token={token} user={user} locale={locale} />;
+    }
+
+    if (mode === 'sub_account' && activeSubModule === 'contacts' && activeLocation?.id) {
+      if (activeSubPath.startsWith('/contacts/detail/')) {
+        const contactId = activeSubPath.replace('/contacts/detail/', '').split('/')[0];
+        return (
+          <ContactDetail360View
+            token={token}
+            locationId={activeLocation.id}
+            contactId={contactId}
+            locale={locale}
+            onBack={() => handleNavigateSubPath('/contacts/smart_list/All')}
+          />
+        );
+      }
+      return (
+        <ContactsModuleView
+          token={token}
+          locationId={activeLocation.id}
+          locale={locale}
+          activeSubPath={activeSubPath}
+          onNavigateSubPath={handleNavigateSubPath}
+        />
+      );
     }
 
     if (mode === 'sub_account_settings') {

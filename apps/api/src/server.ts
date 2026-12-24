@@ -46,6 +46,7 @@ import {
 } from './routes/crm-foundation';
 import { createCrmShellRouter } from './routes/crm-shell';
 import { createCrmOnboardingRouter } from './routes/crm-onboarding';
+import { createCrmS04Router } from './routes/crm-s04';
 import { queueCacheManager } from './infra/queue-cache';
 import { executeLlmPrompt } from './services/llm-gateway';
 import { mailService } from './services/mail-service';
@@ -3186,6 +3187,7 @@ async function startServer() {
   app.use('/api/v1/webhooks', createTurboStaticWebhookRouter());
   app.use('/api/v1', createCrmShellRouter(requireAuth));
   app.use('/api/v1', createCrmOnboardingRouter(requireAuth));
+  app.use('/api/v1', createCrmS04Router(requireAuth));
   app.use('/api/v1', createCrmFoundationRouter(requireAuth));
 
   app.use('/api', (_req: Request, res: Response) => {
