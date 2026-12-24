@@ -1,0 +1,360 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  CrmMediaAsset,
+  CrmMediaFolder,
+  CrmMediaQuota,
+  Locale,
+  MediaFileKind,
+  getCrmS11Translations,
+} from '@kore-base/shared';
+import {
+  CheckCircle2,
+  Copy,
+  FileText,
+  Folder,
+  FolderPlus,
+  Grid,
+  Image,
+  List,
+  Music,
+  RotateCcw,
+  Trash2,
+  Upload,
+  Video,
+} from 'lucide-react';
+import { apiFetch } from '../../api';
+
+interface MediaStorageModuleViewProps {
+  token: string;
+  locationId: string;
+  locale: Locale;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+export const MediaStorageModuleView: React.FC<MediaStorageModuleViewProps> = ({
+  token,
+  locationId,
+  locale,
+}) => {
+  const t = useMemo(() => getCrmS11Translations(locale), [locale]);
+  const [folders, setFolders] = useState<CrmMediaFolder[]>([]);
+  const [assets, setAssets] = useState<CrmMediaAsset[]>([]);
+  const [quota, setQuota] = useState<CrmMediaQuota>({ usedBytes: 0, limitBytes: 1, fileCount: 0 });
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [showTrash, setShowTrash] = useState(false);
+  const [kindFilter, setKindFilter] = useState<'all' | MediaFileKind>('all');
+  const [search, setSearch] = useState('');
+  const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
+  const [newFolderName, setNewFolderName] = useState('');
+  const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+
+  const apiBase = `/api/v1/locations/${encodeURIComponent(locationId)}/media-storage`;
+  const headers = useMemo(
+    () => ({ Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }),
+    [token]
+  );
+
+  const showToast = useCallback((kind: 'ok' | 'error', text: string) => {
+    setToast({ kind, text });
+    window.setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  const load = useCallback(async () => {
+    const res = await apiFetch(`${apiBase}?trashed=${showTrash ? 'true' : 'false'}`, { headers });
+    if (res.ok) {
+      const d = (await res.json()) as {
+        folders: CrmMediaFolder[];
+        assets: CrmMediaAsset[];
+        quota: CrmMediaQuota;
+      };
+      setFolders(d.folders || []);
+      setAssets(d.assets || []);
+      setQuota(d.quota);
+    }
+  }, [apiBase, headers, showTrash]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const filteredAssets = assets.filter((a) => {
+    if (!showTrash && activeFolderId !== null && a.folderId !== activeFolderId) return false;
+    if (kindFilter !== 'all' && a.kind !== kindFilter) return false;
+    if (search.trim() && !a.name.toLowerCase().includes(search.trim().toLowerCase())) return false;
+    return true;
+  });
+
+  const handleFileChange = async (file: File | null) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const result = String(reader.result || '');
+      const base64 = result.includes(',') ? result.split(',')[1] : '';
+      const res = await apiFetch(`${apiBase}/upload`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          name: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          contentBase64: base64,
+          folderId: activeFolderId,
+        }),
+      });
+      if (res.ok) {
+        showToast('ok', 'File uploaded and verified');
+        void load();
+      } else {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        showToast('error', err.error || 'Upload rejected');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const renderIcon = (kind: MediaFileKind) => {
+    if (kind === 'image') return <Image className="w-5 h-5 text-blue-600" />;
+    if (kind === 'video') return <Video className="w-5 h-5 text-purple-600" />;
+    if (kind === 'audio') return <Music className="w-5 h-5 text-amber-600" />;
+    return <FileText className="w-5 h-5 text-slate-600" />;
+  };
+
+  const quotaPct = Math.min(100, Math.round((quota.usedBytes / Math.max(1, quota.limitBytes)) * 100));
+
+  return (
+    <div className="space-y-4 text-xs">
+      {toast && (
+        <div
+          className={`fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg shadow-lg font-semibold flex items-center gap-2 ${
+            toast.kind === 'ok' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
+          }`}
+        >
+          <CheckCircle2 className="w-4 h-4" />
+          <span>{toast.text}</span>
+        </div>
+      )}
+
+      {/* Toolbar */}
+      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search files..."
+            className="px-3 py-1.5 rounded-lg border border-slate-200 w-44"
+          />
+          <select
+            value={kindFilter}
+            onChange={(e) => setKindFilter(e.target.value as 'all' | MediaFileKind)}
+            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"
+          >
+            <option value="all">All types</option>
+            <option value="image">Images</option>
+            <option value="video">Videos</option>
+            <option value="audio">Audio</option>
+            <option value="document">Documents</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => setShowTrash((p) => !p)}
+            className={`px-3 py-1.5 rounded-lg border font-semibold flex items-center gap-1 cursor-pointer ${
+              showTrash ? 'bg-rose-50 border-rose-200 text-rose-700' : 'border-slate-200 text-slate-600'
+            }`}
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            {t.labels.trash}
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setViewMode(viewMode === 'grid' ? 'list' : 'grid')}
+            className="p-2 rounded-lg border border-slate-200 cursor-pointer"
+            aria-label="Toggle view"
+          >
+            {viewMode === 'grid' ? <List className="w-4 h-4" /> : <Grid className="w-4 h-4" />}
+          </button>
+          <label className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white font-semibold flex items-center gap-1.5 cursor-pointer">
+            <Upload className="w-3.5 h-3.5" />
+            <span>{t.labels.uploadFile}</span>
+            <input
+              type="file"
+              className="hidden"
+              accept="image/png,image/jpeg,image/webp,application/pdf"
+              onChange={(e) => void handleFileChange(e.target.files?.[0] ?? null)}
+            />
+          </label>
+        </div>
+      </div>
+
+      {/* Quota Bar */}
+      <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1.5">
+        <div className="flex justify-between text-[11px]">
+          <span className="font-semibold text-slate-700">
+            Storage Quota ({quota.fileCount} files)
+          </span>
+          <span className="font-mono text-slate-500">
+            {formatBytes(quota.usedBytes)} / {formatBytes(quota.limitBytes)} ({quotaPct}%)
+          </span>
+        </div>
+        <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+          <div className="h-full bg-blue-600 rounded-full" style={{ width: `${quotaPct}%` }} />
+        </div>
+      </div>
+
+      {/* Folders */}
+      {!showTrash && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveFolderId(null)}
+            className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer ${
+              activeFolderId === null ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200'
+            }`}
+          >
+            All Files
+          </button>
+          {folders.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setActiveFolderId(f.id)}
+              className={`px-3 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 cursor-pointer ${
+                activeFolderId === f.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200'
+              }`}
+            >
+              <Folder className="w-3.5 h-3.5" />
+              {f.name}
+            </button>
+          ))}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!newFolderName.trim()) return;
+              const res = await apiFetch(`${apiBase}/folders`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ name: newFolderName.trim() }),
+              });
+              if (res.ok) {
+                setNewFolderName('');
+                showToast('ok', 'Folder created');
+                void load();
+              }
+            }}
+            className="flex gap-1"
+          >
+            <input
+              type="text"
+              value={newFolderName}
+              onChange={(e) => setNewFolderName(e.target.value)}
+              placeholder={t.labels.newFolder}
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 w-32 bg-white"
+            />
+            <button
+              type="submit"
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white cursor-pointer"
+              aria-label={t.labels.newFolder}
+            >
+              <FolderPlus className="w-3.5 h-3.5" />
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Assets */}
+      {filteredAssets.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-slate-500">
+          {showTrash ? 'Trash is empty.' : 'No media assets match your filters.'}
+        </div>
+      ) : viewMode === 'grid' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {filteredAssets.map((a) => (
+            <div key={a.id} className="bg-white border border-slate-200 rounded-xl p-4 space-y-2.5">
+              <div className="h-20 rounded-lg bg-slate-50 flex items-center justify-center">
+                {renderIcon(a.kind)}
+              </div>
+              <div>
+                <div className="font-bold text-slate-900 truncate">{a.name}</div>
+                <div className="text-[11px] text-slate-500">
+                  {formatBytes(a.sizeBytes)} | {a.mimeType}
+                </div>
+              </div>
+              <div className="flex gap-1.5">
+                {!showTrash ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(a.cdnUrl);
+                        showToast('ok', 'CDN link copied');
+                      }}
+                      className="flex-1 py-1 rounded border border-slate-200 font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" />
+                      {t.labels.getLink}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await apiFetch(`${apiBase}/${a.id}/trash`, { method: 'POST', headers });
+                        void load();
+                      }}
+                      className="p-1.5 rounded border border-slate-200 text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await apiFetch(`${apiBase}/${a.id}/restore`, { method: 'POST', headers });
+                      showToast('ok', 'Asset restored');
+                      void load();
+                    }}
+                    className="flex-1 py-1 rounded bg-emerald-600 text-white font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    {t.labels.restore}
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+          {filteredAssets.map((a) => (
+            <div key={a.id} className="px-4 py-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                {renderIcon(a.kind)}
+                <span className="font-semibold text-slate-900 truncate">{a.name}</span>
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                <span className="font-mono text-slate-500">{formatBytes(a.sizeBytes)}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(a.cdnUrl);
+                    showToast('ok', 'CDN link copied');
+                  }}
+                  className="px-2.5 py-1 rounded border border-slate-200 font-semibold cursor-pointer"
+                >
+                  {t.labels.getLink}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};

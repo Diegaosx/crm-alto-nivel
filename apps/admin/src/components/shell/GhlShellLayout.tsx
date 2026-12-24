@@ -100,6 +100,31 @@ const SitesModuleView = React.lazy(() =>
     default: m.SitesModuleView,
   }))
 );
+const MembershipsModuleView = React.lazy(() =>
+  import('../memberships/MembershipsModuleView').then((m) => ({
+    default: m.MembershipsModuleView,
+  }))
+);
+const MediaStorageModuleView = React.lazy(() =>
+  import('../media/MediaStorageModuleView').then((m) => ({
+    default: m.MediaStorageModuleView,
+  }))
+);
+const ReputationModuleView = React.lazy(() =>
+  import('../reputation/ReputationModuleView').then((m) => ({
+    default: m.ReputationModuleView,
+  }))
+);
+const ReportingModuleView = React.lazy(() =>
+  import('../reporting/ReportingModuleView').then((m) => ({
+    default: m.ReportingModuleView,
+  }))
+);
+const MarketplaceModuleView = React.lazy(() =>
+  import('../marketplace/MarketplaceModuleView').then((m) => ({
+    default: m.MarketplaceModuleView,
+  }))
+);
 
 const SIDEBAR_STORAGE_KEY = 'crm_alto_nivel_sidebar_collapsed';
 
@@ -712,6 +737,64 @@ export function GhlShellLayout({
     if (mode === 'sub_account' && activeSubModule === 'sites' && activeLocation?.id) {
       return (
         <SitesModuleView
+          token={token}
+          locationId={activeLocation.id}
+          locale={locale}
+          activeSubPath={activeSubPath}
+          onNavigateSubPath={handleNavigateSubPath}
+        />
+      );
+    }
+
+    if (mode === 'sub_account' && activeSubModule === 'memberships' && activeLocation?.id) {
+      return (
+        <MembershipsModuleView
+          token={token}
+          locationId={activeLocation.id}
+          locale={locale}
+          activeSubPath={activeSubPath}
+          onNavigateSubPath={handleNavigateSubPath}
+        />
+      );
+    }
+
+    if (mode === 'sub_account' && activeSubModule === 'media_storage' && activeLocation?.id) {
+      return (
+        <MediaStorageModuleView
+          token={token}
+          locationId={activeLocation.id}
+          locale={locale}
+        />
+      );
+    }
+
+    if (mode === 'sub_account' && activeSubModule === 'reputation' && activeLocation?.id) {
+      return (
+        <ReputationModuleView
+          token={token}
+          locationId={activeLocation.id}
+          locale={locale}
+          activeSubPath={activeSubPath}
+          onNavigateSubPath={handleNavigateSubPath}
+        />
+      );
+    }
+
+    if (mode === 'sub_account' && activeSubModule === 'reporting' && activeLocation?.id) {
+      return (
+        <ReportingModuleView
+          token={token}
+          locationId={activeLocation.id}
+          locale={locale}
+          activeSubPath={activeSubPath}
+          onNavigateSubPath={handleNavigateSubPath}
+        />
+      );
+    }
+
+    if (mode === 'sub_account' && activeSubModule === 'app_marketplace' && activeLocation?.id) {
+      return (
+        <MarketplaceModuleView
           token={token}
           locationId={activeLocation.id}
           locale={locale}
