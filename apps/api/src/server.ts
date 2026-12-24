@@ -49,6 +49,8 @@ import { createCrmOnboardingRouter } from './routes/crm-onboarding';
 import { createCrmS04Router } from './routes/crm-s04';
 import { createCrmS05Router, createPublicBookingRouter } from './routes/crm-s05';
 import { crmS05Store } from './db/crm-s05-store';
+import { createCrmS06Router, createPublicTriggerLinkRouter } from './routes/crm-s06';
+import { crmS06Store } from './db/crm-s06-store';
 import { queueCacheManager } from './infra/queue-cache';
 import { executeLlmPrompt } from './services/llm-gateway';
 import { mailService } from './services/mail-service';
@@ -3185,15 +3187,17 @@ async function startServer() {
     res.json({ received: true });
   });
 
-  // Public Booking Widget endpoints (S05 Calendars)
+  // Public Booking Widget (S05) & Trigger Link click tracker (S06)
   app.use('/api/public/booking', createPublicBookingRouter());
+  app.use('/api/public/t', createPublicTriggerLinkRouter());
 
-  // CRM Alto Nivel — Sprint 01 Multi-Tenant Foundation, Sprint 02 Shell, Sprint 03 Onboarding, S04/S05 & Turbo-Static Webhook Receiver
+  // CRM Alto Nivel — Sprint 01 Multi-Tenant Foundation, Sprint 02 Shell, Sprint 03 Onboarding, S04/S05/S06 & Turbo-Static Webhook Receiver
   app.use('/api/v1/webhooks', createTurboStaticWebhookRouter());
   app.use('/api/v1', createCrmShellRouter(requireAuth));
   app.use('/api/v1', createCrmOnboardingRouter(requireAuth));
   app.use('/api/v1', createCrmS04Router(requireAuth));
   app.use('/api/v1', createCrmS05Router(requireAuth));
+  app.use('/api/v1', createCrmS06Router(requireAuth));
   app.use('/api/v1', createCrmFoundationRouter(requireAuth));
 
   app.use('/api', (_req: Request, res: Response) => {
@@ -3299,10 +3303,12 @@ async function startServer() {
     dbRepo.flushSync();
     crmStore.flushSync();
     crmS05Store.flushSync();
+    crmS06Store.flushSync();
     server.close(() => {
       dbRepo.flushSync();
       crmStore.flushSync();
       crmS05Store.flushSync();
+      crmS06Store.flushSync();
       void Promise.all([pgDriver.close(), queueCacheManager.shutdown()]).finally(() => {
         process.exit(0);
       });
@@ -3311,6 +3317,7 @@ async function startServer() {
       dbRepo.flushSync();
       crmStore.flushSync();
       crmS05Store.flushSync();
+      crmS06Store.flushSync();
       process.exit(1);
     }, 5000).unref();
   };

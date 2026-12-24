@@ -11,6 +11,7 @@ import {
 } from '@kore-base/shared';
 import { env } from '../config/env';
 import { crmStore } from '../db/crm-store';
+import { crmS06Store } from '../db/crm-s06-store';
 import { dbRepo } from '../db/repository';
 import { queueCacheManager } from '../infra/queue-cache';
 import { ReplayGuard, sanitizeInput } from '../security/crypto-shield';
@@ -183,6 +184,10 @@ export function createTurboStaticWebhookRouter(options: { secret?: string } = {}
       status: 'queued',
       payload: payloadData,
     });
+
+    if (eventTypeRaw === 'chat.thread_message' && locationId) {
+      crmS06Store.ingestLiveChatWebhook(locationId, payloadData);
+    }
 
     const job = queueCacheManager.enqueueJob({
       queueName: 'webhook-delivery',

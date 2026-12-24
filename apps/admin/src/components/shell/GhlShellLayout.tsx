@@ -67,6 +67,11 @@ const OpportunitiesModuleView = React.lazy(() =>
 const CalendarsModuleView = React.lazy(() =>
   import('../calendars/CalendarsModuleView').then((m) => ({ default: m.CalendarsModuleView }))
 );
+const ConversationsModuleView = React.lazy(() =>
+  import('../conversations/ConversationsModuleView').then((m) => ({
+    default: m.ConversationsModuleView,
+  }))
+);
 
 const SIDEBAR_STORAGE_KEY = 'crm_alto_nivel_sidebar_collapsed';
 
@@ -597,6 +602,18 @@ export function GhlShellLayout({
     if (mode === 'sub_account' && activeSubModule === 'calendars' && activeLocation?.id) {
       return (
         <CalendarsModuleView
+          token={token}
+          locationId={activeLocation.id}
+          locale={locale}
+          activeSubPath={activeSubPath}
+          onNavigateSubPath={handleNavigateSubPath}
+        />
+      );
+    }
+
+    if (mode === 'sub_account' && activeSubModule === 'conversations' && activeLocation?.id) {
+      return (
+        <ConversationsModuleView
           token={token}
           locationId={activeLocation.id}
           locale={locale}
