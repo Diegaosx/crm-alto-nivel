@@ -11,7 +11,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | `QA-01` | Shell Global, Abas Unicas, Full-Width, Rotas/Aliases e Botoes | `completed` | `468976a` | `2026-12-24T19:14:13Z` |
 | `QA-02` | i18n 100% (`pt-BR` com acentuacao nativa, `es`, `en`) — Zero Ingles Vazando | `completed` | `4aed58d` | `2026-12-24T19:42:03Z` |
-| `QA-03` | Paridade GoHighLevel: Onboarding Ask AI (`/ask-ai`) + Dashboard (`/dashboard`) | `pending` | — | — |
+| `QA-03` | Paridade GoHighLevel: Onboarding Ask AI (`/ask-ai`) + Dashboard (`/dashboard`) | `completed` | `4b07b97` | `2026-12-24T20:05:49Z` |
 | `QA-04` | QA Profundo: Conversas (3 Colunas), Calendarios, Contatos (Ficha 360) e Oportunidades | `pending` | — | — |
 | `QA-05` | QA Profundo: Pagamentos (11 Abas + 7 Settings), Automacao (Canvas), AI Studio e Agentes IA | `pending` | — | — |
 | `QA-06` | QA Profundo: Marketing (Social Planner GHL), Sites (13 Abas) e Bridge Turbo-Static | `pending` | — | — |
@@ -40,11 +40,11 @@
 - [x] Validar `npm run lint && npm test && npm run build`
 
 ### `QA-03` — Onboarding Ask AI + Dashboard 100% Paridade GHL
-- [ ] Tornar chat do `/ask-ai` contextual a etapa do onboarding + integracao `llm-gateway`
-- [ ] Validar fluxo completo 4 perguntas + Alterar + 63 ativos + Modal + Wallet + 3 Quick Wins
-- [ ] Atualizar widgets do Dashboard com `(Alteracao de status)`, dropdown de pipeline interno, icone de filtro, grafico horizontal com eixo monetario e colunas `Cumulativo` / `Conversao proxima etapa` no Funil
-- [ ] Alinhar toolbar superior do Dashboard ao layout exato do GoHighLevel
-- [ ] Validar `npm run lint && npm test && npm run build`
+- [x] Tornar chat do `/ask-ai` contextual a etapa do onboarding + integracao `llm-gateway`
+- [x] Validar fluxo completo 4 perguntas + Alterar + 63 ativos + Modal + Wallet + 3 Quick Wins
+- [x] Atualizar widgets do Dashboard com `(Alteracao de status)`, dropdown de pipeline interno, icone de filtro, grafico horizontal com eixo monetario e colunas `Cumulativo` / `Conversao proxima etapa` no Funil
+- [x] Alinhar toolbar superior do Dashboard ao layout exato do GoHighLevel
+- [x] Validar `npm run lint && npm test && npm run build`
 
 ### `QA-04` — Conversas, Calendarios, Contatos (360) e Oportunidades (CRUD Completo)
 - [ ] Corrigir layout full-height 3 colunas de Conversas, eliminar scrollbar horizontal do composer e truncamento das pills de filtro

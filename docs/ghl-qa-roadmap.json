@@ -33,9 +33,9 @@
       "id": "QA-03-ONBOARDING-DASHBOARD-PARITY",
       "order": 3,
       "title": "Paridade 100% GoHighLevel em Ask AI Onboarding (Chat Contextual + LLM Gateway + 63 Ativos) e Dashboard (Widgets, Dropdown Pipeline, Barras Horizontais, Funil Cumulativo/Proxima Etapa)",
-      "status": "pending",
-      "commit": null,
-      "completedAt": null
+      "status": "completed",
+      "commit": "4b07b97",
+      "completedAt": "2026-12-24T20:05:49Z"
     },
     {
       "id": "QA-04-CORE-CRM-CONVERSATIONS-CALENDARS-CONTACTS-OPPS",
