@@ -32,11 +32,22 @@
 
 Status: `[ ]` Pendente de auditoria na conta live | `[x]` Auditado e confirmado | `[~]` Em implementação
 
-### Fase 0 — Fundação, Shell e Multi-Tenant (Kore-Base)
+### Fase 0 — Fundação, Shell, Onboarding Inicial e Multi-Tenant (Kore-Base)
 - [ ] Adaptar `apps/admin` para o shell visual do GoHighLevel (Sidebar + Header + Sub-nav + Tema claro/escuro opcional).
 - [ ] Modelar `workspaces` / `locations` (sub-contas) no PostgreSQL com isolamento por `location_id`.
 - [ ] Integrar RBAC do Kore-Base aos papéis de agência/sub-conta (`Agency Admin`, `Location Admin`, `User`, `Client`).
 - [ ] Atualizar `packages/shared/src/i18n.ts` com chaves de menu para `pt-BR`, `es` e `en`.
+- [x] **Onboarding Conversacional (`ask-ai`) auditado** (fluxo para clientes novos):
+  - Pergunta 1: Como pretende usar a plataforma (`SaaS business`, etc.).
+  - Pergunta 2: Nicho / indústria de foco (ex.: `Real estate`) para seleção de templates.
+  - Pergunta 3: Quantos clientes gerencia ou espera gerenciar (ex.: `50+`).
+  - Pergunta 4: Ferramentas usadas hoje (ex.: Calendly, WordPress, ClickFunnels, Mailchimp, ActiveCampaign, Wix, HubSpot, Squarespace, busca de ferramentas ou `Skip`).
+- [x] **Tela de Provisionamento Automático (`Setting up your account`) auditada:**
+  - Card central com ícone de destaque, título, status em tempo real e contador total de ativos adicionados (ex.: `63 assets added`).
+  - Seção `READING YOUR ANSWERS`: confirmação do nicho escolhido.
+  - Seção `INSTALLING YOUR <NICHO> TOOLKIT`: checklist progressivo com contagem de itens instalados (Email templates, Text & email templates, Workflow automations, Funnels & websites, Forms, expansível com `See 12 more`).
+  - Seção `FUNDING YOUR WALLET`: crédito inicial de boas-vindas adicionado à carteira.
+  - Barra de progresso linear inferior em tom roxo até conclusão.
 
 ### Fase 1 — Core CRM & Atendimento
 1. **Launchpad** (`/launchpad`)
