@@ -70,7 +70,14 @@ export function GhlHeader({
           {title}
         </h2>
 
-        {tabs.length > 0 && (
+        {tabs.length > 0 &&
+          !(
+            tabs.length === 1 &&
+            !tabs[0].dropdown?.length &&
+            !tabs[0].isSettingsGear &&
+            (t.subNav[tabs[0].labelKey] || tabs[0].fallbackLabel).trim().toLowerCase() ===
+              title.trim().toLowerCase()
+          ) && (
           <nav
             className="flex items-center gap-1 h-[50px] shrink-0"
             aria-label="Module sub-navigation"

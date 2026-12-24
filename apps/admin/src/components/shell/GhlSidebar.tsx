@@ -192,7 +192,7 @@ export function GhlSidebar({
           {!isCompact && (
             <>
               <div className="flex-1 min-w-0 text-left">
-                <div className="text-xs font-semibold text-white truncate">
+                <div className={`font-semibold text-white ${isAgencyMode ? 'text-[11px] leading-tight line-clamp-2' : 'text-xs truncate'}`}>
                   {isAgencyMode ? t.clickHereToSwitch : activeLocation?.friendlyName || agencyName}
                 </div>
                 <div className="text-[10px] text-slate-400 truncate">

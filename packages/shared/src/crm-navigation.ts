@@ -113,9 +113,7 @@ export const SUB_ACCOUNT_NAV_MODULES: SubAccountModuleNavDef[] = [
     path: '/ask-ai',
     group: 'top',
     iconName: 'sparkles',
-    tabs: [
-      { key: 'assistant', labelKey: 'askAi', fallbackLabel: 'Ask AI', path: '/ask-ai' },
-    ],
+    tabs: [],
   },
   {
     key: 'dashboard',

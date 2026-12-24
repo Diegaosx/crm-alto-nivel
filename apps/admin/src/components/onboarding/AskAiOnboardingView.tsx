@@ -464,7 +464,7 @@ export function AskAiOnboardingView({
   }
 
   return (
-    <div className="flex h-[calc(100dvh-106px)] min-h-[600px] -m-4 sm:-m-6 bg-white border-t border-slate-200 overflow-hidden">
+    <div className="flex h-[calc(100dvh-50px)] min-h-[560px] w-full bg-white overflow-hidden">
       {/* Left Internal Mini-Sidebar (48px collapsed / 220px expanded) */}
       <aside
         className={`hidden md:flex flex-col border-r border-slate-200 bg-slate-50/80 transition-all duration-200 shrink-0 ${

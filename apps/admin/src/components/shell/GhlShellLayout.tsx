@@ -645,6 +645,25 @@ export function GhlShellLayout({
 
   // Render active main content, preserving all existing Kore-Base views!
   const renderMainContent = () => {
+    if (
+      (mode === 'sub_account' || mode === 'sub_account_settings') &&
+      !activeLocation?.id &&
+      locations.length === 0
+    ) {
+      return (
+        <div className="py-20 flex flex-col items-center justify-center gap-2 text-slate-500 text-xs">
+          <div className="w-5 h-5 rounded-full border-2 border-slate-300 border-t-blue-600 animate-spin" />
+          <span>
+            {locale === 'es'
+              ? 'Cargando espacio de trabajo...'
+              : locale === 'en'
+                ? 'Loading workspace...'
+                : 'Carregando espaço de trabalho...'}
+          </span>
+        </div>
+      );
+    }
+
     if (mode === 'sub_account' && activeSubModule === 'launchpad' && activeLocation?.id) {
       return (
         <AskAiOnboardingView

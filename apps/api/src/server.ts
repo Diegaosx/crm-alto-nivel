@@ -1588,7 +1588,9 @@ async function startServer() {
     );
 
     setSessionCookie(res, token);
-    setRefreshCookie(res, outcome.newRawRefreshToken);
+    if (outcome.status === 'rotated') {
+      setRefreshCookie(res, outcome.newRawRefreshToken);
+    }
     res.json({ token, user: publicUser });
   });
 

@@ -69,6 +69,7 @@ export interface StoredDeviceSession {
   userId: string;
   refreshTokenHash: string;
   previousRefreshHash: string | null;
+  previousRotatedAt?: string | null;
   deviceLabel: string;
   userAgent: string;
   ipAddress: string;
@@ -912,6 +913,7 @@ class PostgresRepository {
     ipAddress: string
   ):
     | { status: 'rotated'; session: StoredDeviceSession; newRawRefreshToken: string }
+    | { status: 'grace_reuse'; session: StoredDeviceSession }
     | { status: 'reuse_detected'; session: StoredDeviceSession }
     | { status: 'invalid' } {
     if (!rawRefreshToken) return { status: 'invalid' };
@@ -921,6 +923,16 @@ class PostgresRepository {
 
     const reused = this.state.userSessions.find((s) => s.previousRefreshHash === digest);
     if (reused) {
+      const rotatedMs = reused.previousRotatedAt ? new Date(reused.previousRotatedAt).getTime() : 0;
+      const withinGraceWindow =
+        reused.revokedAt === null &&
+        rotatedMs > 0 &&
+        now - rotatedMs <= 10_000 &&
+        reused.ipAddress === ipAddress &&
+        new Date(reused.expiresAt).getTime() > now;
+      if (withinGraceWindow) {
+        return { status: 'grace_reuse', session: reused };
+      }
       reused.revokedAt = nowIso;
       this.persist();
       return { status: 'reuse_detected', session: reused };
@@ -936,6 +948,7 @@ class PostgresRepository {
 
     const { rawToken: newRawRefreshToken, tokenHash: nextHash } = generatePrefixedToken('rt');
     active.previousRefreshHash = active.refreshTokenHash;
+    active.previousRotatedAt = nowIso;
     active.refreshTokenHash = nextHash;
     active.lastActiveAt = nowIso;
     active.ipAddress = ipAddress;

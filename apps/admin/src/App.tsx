@@ -42,13 +42,20 @@ function restoreSessionOnce(): Promise<RestoredSession> {
       return null;
     }
     try {
-      const res = await apiFetch('/api/auth/refresh', { method: 'POST' });
-      if (!res.ok) return null;
-      const data = (await res.json()) as { token?: string; user?: User };
-      if (data?.token && data?.user) {
-        return { token: data.token, user: data.user };
+      const doRefresh = async (): Promise<RestoredSession> => {
+        const res = await apiFetch('/api/auth/refresh', { method: 'POST' });
+        if (!res.ok) return null;
+        const data = (await res.json()) as { token?: string; user?: User };
+        if (data?.token && data?.user) {
+          return { token: data.token, user: data.user };
+        }
+        return null;
+      };
+      const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: { request: <T>(name: string, cb: () => Promise<T>) => Promise<T> } }).locks : undefined;
+      if (locks?.request) {
+        return await locks.request('kore-auth-refresh', doRefresh);
       }
-      return null;
+      return await doRefresh();
     } catch {
       return null;
     }
