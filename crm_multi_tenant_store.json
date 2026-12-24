@@ -24,14 +24,14 @@
       },
       "desktopAppConfig": {},
       "mobileAppConfig": {},
-      "createdAt": "2026-12-24T21:40:34.643Z",
-      "updatedAt": "2026-12-24T21:40:34.643Z"
+      "createdAt": "2026-12-24T22:10:23.587Z",
+      "updatedAt": "2026-12-24T22:10:23.587Z"
     },
     {
-      "id": "agn_83cd482c871300d4",
-      "name": "S12 Agency A",
-      "slug": "s12-agency-a",
-      "ownerUserId": "usr-s12-a",
+      "id": "agn_123f37f2804e954b",
+      "name": "QA07 S12 Agency",
+      "slug": "qa07-s12-agency",
+      "ownerUserId": "usr-qa07-owner",
       "logoUrl": null,
       "whiteLabelDomain": null,
       "apiDomain": null,
@@ -46,30 +46,8 @@
       },
       "desktopAppConfig": {},
       "mobileAppConfig": {},
-      "createdAt": "2026-12-24T21:40:34.659Z",
-      "updatedAt": "2026-12-24T21:40:34.659Z"
-    },
-    {
-      "id": "agn_fc63a64406d01829",
-      "name": "S12 Agency B",
-      "slug": "s12-agency-b",
-      "ownerUserId": "usr-s12-b",
-      "logoUrl": null,
-      "whiteLabelDomain": null,
-      "apiDomain": null,
-      "customCss": "",
-      "customJs": "",
-      "planTier": "saas_pro_497",
-      "stripeConnectEncrypted": null,
-      "resellingConfig": {},
-      "complianceFlags": {
-        "gdprConsentEnabled": true,
-        "lgpdConsentEnabled": true
-      },
-      "desktopAppConfig": {},
-      "mobileAppConfig": {},
-      "createdAt": "2026-12-24T21:40:34.661Z",
-      "updatedAt": "2026-12-24T21:40:34.661Z"
+      "createdAt": "2026-12-24T22:10:23.591Z",
+      "updatedAt": "2026-12-24T22:10:23.591Z"
     }
   ],
   "agencyMembers": [
@@ -78,32 +56,24 @@
       "agencyId": "agn_default_01",
       "userId": "usr_admin_01",
       "role": "agency_owner",
-      "createdAt": "2026-12-24T21:40:34.643Z",
-      "updatedAt": "2026-12-24T21:40:34.643Z"
+      "createdAt": "2026-12-24T22:10:23.587Z",
+      "updatedAt": "2026-12-24T22:10:23.587Z"
     },
     {
       "id": "agm_default_02",
       "agencyId": "agn_default_01",
       "userId": "usr_admin_02",
       "role": "agency_admin",
-      "createdAt": "2026-12-24T21:40:34.643Z",
-      "updatedAt": "2026-12-24T21:40:34.643Z"
+      "createdAt": "2026-12-24T22:10:23.587Z",
+      "updatedAt": "2026-12-24T22:10:23.587Z"
     },
     {
-      "id": "agm_5b530cd2b090dce0",
-      "agencyId": "agn_83cd482c871300d4",
-      "userId": "usr-s12-a",
+      "id": "agm_3e34da7cdbc871d3",
+      "agencyId": "agn_123f37f2804e954b",
+      "userId": "usr-qa07-owner",
       "role": "agency_owner",
-      "createdAt": "2026-12-24T21:40:34.659Z",
-      "updatedAt": "2026-12-24T21:40:34.659Z"
-    },
-    {
-      "id": "agm_f6bd1db3deb1ef1a",
-      "agencyId": "agn_fc63a64406d01829",
-      "userId": "usr-s12-b",
-      "role": "agency_owner",
-      "createdAt": "2026-12-24T21:40:34.661Z",
-      "updatedAt": "2026-12-24T21:40:34.661Z"
+      "createdAt": "2026-12-24T22:10:23.591Z",
+      "updatedAt": "2026-12-24T22:10:23.591Z"
     }
   ],
   "locations": [
@@ -144,14 +114,14 @@
       },
       "turboStaticSiteId": null,
       "status": "active",
-      "createdAt": "2026-12-24T21:40:34.643Z",
-      "updatedAt": "2026-12-24T21:40:34.643Z"
+      "createdAt": "2026-12-24T22:10:23.587Z",
+      "updatedAt": "2026-12-24T22:10:23.587Z"
     },
     {
-      "id": "loc_92b1e4d41ed5e403",
-      "agencyId": "agn_83cd482c871300d4",
-      "friendlyName": "S12 Location A",
-      "legalName": "S12 Location A",
+      "id": "loc_5213f5e0e9d97a9c",
+      "agencyId": "agn_123f37f2804e954b",
+      "friendlyName": "QA07 S12 Loc",
+      "legalName": "QA07 S12 Loc",
       "email": "",
       "phone": "",
       "website": "",
@@ -178,14 +148,14 @@
       },
       "turboStaticSiteId": null,
       "status": "active",
-      "createdAt": "2026-12-24T21:40:34.660Z",
-      "updatedAt": "2026-12-24T21:40:34.660Z"
+      "createdAt": "2026-12-24T22:10:23.591Z",
+      "updatedAt": "2026-12-24T22:10:23.591Z"
     },
     {
-      "id": "loc_b6ea9ebc33a67f5c",
-      "agencyId": "agn_fc63a64406d01829",
-      "friendlyName": "S12 Location B",
-      "legalName": "S12 Location B",
+      "id": "loc_a12666615937f583",
+      "agencyId": "agn_123f37f2804e954b",
+      "friendlyName": "Client A Renamed",
+      "legalName": "Client A",
       "email": "",
       "phone": "",
       "website": "",
@@ -211,9 +181,9 @@
         "message": ""
       },
       "turboStaticSiteId": null,
-      "status": "active",
-      "createdAt": "2026-12-24T21:40:34.661Z",
-      "updatedAt": "2026-12-24T21:40:34.661Z"
+      "status": "deleted",
+      "createdAt": "2026-12-24T22:10:23.753Z",
+      "updatedAt": "2026-12-24T22:10:23.761Z"
     }
   ],
   "locationMembers": [
@@ -320,8 +290,8 @@
       "emailSignature": "",
       "isDefaultLocation": true,
       "isPinned": true,
-      "createdAt": "2026-12-24T21:40:34.643Z",
-      "updatedAt": "2026-12-24T21:40:34.643Z"
+      "createdAt": "2026-12-24T22:10:23.587Z",
+      "updatedAt": "2026-12-24T22:10:23.587Z"
     },
     {
       "id": "lcm_default_02",
@@ -426,13 +396,13 @@
       "emailSignature": "",
       "isDefaultLocation": true,
       "isPinned": false,
-      "createdAt": "2026-12-24T21:40:34.643Z",
-      "updatedAt": "2026-12-24T21:40:34.643Z"
+      "createdAt": "2026-12-24T22:10:23.587Z",
+      "updatedAt": "2026-12-24T22:10:23.587Z"
     },
     {
-      "id": "lcm_842f5ed349970497",
-      "locationId": "loc_92b1e4d41ed5e403",
-      "userId": "usr-s12-a",
+      "id": "lcm_026af2f77032f78b",
+      "locationId": "loc_5213f5e0e9d97a9c",
+      "userId": "usr-qa07-owner",
       "role": "ACCOUNT_ADMIN",
       "permissions": {
         "launchpad": {
@@ -532,13 +502,13 @@
       "emailSignature": "",
       "isDefaultLocation": false,
       "isPinned": false,
-      "createdAt": "2026-12-24T21:40:34.660Z",
-      "updatedAt": "2026-12-24T21:40:34.660Z"
+      "createdAt": "2026-12-24T22:10:23.591Z",
+      "updatedAt": "2026-12-24T22:10:23.591Z"
     },
     {
-      "id": "lcm_679cbde873c5be22",
-      "locationId": "loc_b6ea9ebc33a67f5c",
-      "userId": "usr-s12-b",
+      "id": "lcm_76c0bc16d1c923e7",
+      "locationId": "loc_a12666615937f583",
+      "userId": "usr-qa07-owner",
       "role": "ACCOUNT_ADMIN",
       "permissions": {
         "launchpad": {
@@ -638,8 +608,8 @@
       "emailSignature": "",
       "isDefaultLocation": false,
       "isPinned": false,
-      "createdAt": "2026-12-24T21:40:34.661Z",
-      "updatedAt": "2026-12-24T21:40:34.661Z"
+      "createdAt": "2026-12-24T22:10:23.753Z",
+      "updatedAt": "2026-12-24T22:10:23.753Z"
     }
   ],
   "wallets": [
@@ -655,12 +625,12 @@
       "aiSpendingLimitCents": 15000,
       "aiSpentMonthCents": 0,
       "aiPlan": "pay_per_use",
-      "createdAt": "2026-12-24T21:40:34.643Z",
-      "updatedAt": "2026-12-24T21:40:34.643Z"
+      "createdAt": "2026-12-24T22:10:23.587Z",
+      "updatedAt": "2026-12-24T22:10:23.587Z"
     },
     {
-      "id": "wal_687229ce0acbe874",
-      "agencyId": "agn_83cd482c871300d4",
+      "id": "wal_f88c3fd93eff0944",
+      "agencyId": "agn_123f37f2804e954b",
       "locationId": null,
       "balanceCents": 0,
       "currency": "USD",
@@ -670,13 +640,13 @@
       "aiSpendingLimitCents": 15000,
       "aiSpentMonthCents": 0,
       "aiPlan": "pay_per_use",
-      "createdAt": "2026-12-24T21:40:34.659Z",
-      "updatedAt": "2026-12-24T21:40:34.659Z"
+      "createdAt": "2026-12-24T22:10:23.591Z",
+      "updatedAt": "2026-12-24T22:10:23.591Z"
     },
     {
-      "id": "wal_3cf99dbfdb806cd0",
-      "agencyId": "agn_83cd482c871300d4",
-      "locationId": "loc_92b1e4d41ed5e403",
+      "id": "wal_30855890d4026d47",
+      "agencyId": "agn_123f37f2804e954b",
+      "locationId": "loc_5213f5e0e9d97a9c",
       "balanceCents": 200,
       "currency": "USD",
       "autoRechargeEnabled": false,
@@ -685,28 +655,13 @@
       "aiSpendingLimitCents": 15000,
       "aiSpentMonthCents": 0,
       "aiPlan": "pay_per_use",
-      "createdAt": "2026-12-24T21:40:34.660Z",
-      "updatedAt": "2026-12-24T21:40:34.660Z"
+      "createdAt": "2026-12-24T22:10:23.591Z",
+      "updatedAt": "2026-12-24T22:10:23.591Z"
     },
     {
-      "id": "wal_41a3865fe2e8b20d",
-      "agencyId": "agn_fc63a64406d01829",
-      "locationId": null,
-      "balanceCents": 0,
-      "currency": "USD",
-      "autoRechargeEnabled": false,
-      "autoRechargeThresholdCents": 1000,
-      "autoRechargeAmountCents": 2500,
-      "aiSpendingLimitCents": 15000,
-      "aiSpentMonthCents": 0,
-      "aiPlan": "pay_per_use",
-      "createdAt": "2026-12-24T21:40:34.661Z",
-      "updatedAt": "2026-12-24T21:40:34.661Z"
-    },
-    {
-      "id": "wal_3d73de6835b89162",
-      "agencyId": "agn_fc63a64406d01829",
-      "locationId": "loc_b6ea9ebc33a67f5c",
+      "id": "wal_a22c1b93171c2a37",
+      "agencyId": "agn_123f37f2804e954b",
+      "locationId": "loc_a12666615937f583",
       "balanceCents": 200,
       "currency": "USD",
       "autoRechargeEnabled": false,
@@ -715,16 +670,16 @@
       "aiSpendingLimitCents": 15000,
       "aiSpentMonthCents": 0,
       "aiPlan": "pay_per_use",
-      "createdAt": "2026-12-24T21:40:34.661Z",
-      "updatedAt": "2026-12-24T21:40:34.661Z"
+      "createdAt": "2026-12-24T22:10:23.753Z",
+      "updatedAt": "2026-12-24T22:10:23.753Z"
     }
   ],
   "walletTransactions": [
     {
-      "id": "wtx_3e35b8cbc4d0f2d1",
-      "walletId": "wal_3d73de6835b89162",
-      "agencyId": "agn_fc63a64406d01829",
-      "locationId": "loc_b6ea9ebc33a67f5c",
+      "id": "wtx_988ab4210e6e35e7",
+      "walletId": "wal_a22c1b93171c2a37",
+      "agencyId": "agn_123f37f2804e954b",
+      "locationId": "loc_a12666615937f583",
       "type": "welcome_credit",
       "amountCents": 200,
       "markupCents": 0,
@@ -732,13 +687,13 @@
       "metadata": {
         "source": "location_create"
       },
-      "createdAt": "2026-12-24T21:40:34.661Z"
+      "createdAt": "2026-12-24T22:10:23.753Z"
     },
     {
-      "id": "wtx_17f394115dbb5f68",
-      "walletId": "wal_3cf99dbfdb806cd0",
-      "agencyId": "agn_83cd482c871300d4",
-      "locationId": "loc_92b1e4d41ed5e403",
+      "id": "wtx_cfcd2ae91b225321",
+      "walletId": "wal_30855890d4026d47",
+      "agencyId": "agn_123f37f2804e954b",
+      "locationId": "loc_5213f5e0e9d97a9c",
       "type": "welcome_credit",
       "amountCents": 200,
       "markupCents": 0,
@@ -746,7 +701,7 @@
       "metadata": {
         "source": "location_create"
       },
-      "createdAt": "2026-12-24T21:40:34.660Z"
+      "createdAt": "2026-12-24T22:10:23.591Z"
     },
     {
       "id": "wtx_default_01",
@@ -760,7 +715,7 @@
       "metadata": {
         "source": "onboarding_seed"
       },
-      "createdAt": "2026-12-24T21:40:34.643Z"
+      "createdAt": "2026-12-24T22:10:23.587Z"
     }
   ],
   "onboardingStates": [
@@ -777,10 +732,10 @@
         ]
       },
       "completedAt": null,
-      "updatedAt": "2026-12-24T21:40:34.643Z"
+      "updatedAt": "2026-12-24T22:10:23.587Z"
     },
     {
-      "locationId": "loc_92b1e4d41ed5e403",
+      "locationId": "loc_5213f5e0e9d97a9c",
       "answers": {},
       "provisionedAssets": {},
       "quickWins": {
@@ -792,10 +747,10 @@
         ]
       },
       "completedAt": null,
-      "updatedAt": "2026-12-24T21:40:34.660Z"
+      "updatedAt": "2026-12-24T22:10:23.591Z"
     },
     {
-      "locationId": "loc_b6ea9ebc33a67f5c",
+      "locationId": "loc_a12666615937f583",
       "answers": {},
       "provisionedAssets": {},
       "quickWins": {
@@ -807,7 +762,7 @@
         ]
       },
       "completedAt": null,
-      "updatedAt": "2026-12-24T21:40:34.661Z"
+      "updatedAt": "2026-12-24T22:10:23.753Z"
     }
   ],
   "snapshots": [],
