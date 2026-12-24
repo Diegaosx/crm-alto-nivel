@@ -21,6 +21,11 @@ import {
   OrganizationInvite,
   ApiKeyScope,
   ApiKeyView,
+  LLMProviderId,
+  AiProviderProtocol,
+  AiKeySource,
+  SafePlatformAiSettings,
+  PublicAiEngineSummary,
 } from '@kore-base/shared';
 import {
   hashPassword,
@@ -31,6 +36,8 @@ import {
   generatePrefixedToken,
   generateScopedApiKey,
   parseDeviceLabel,
+  encryptSecretAtRest,
+  decryptSecretAtRest,
 } from '../security/crypto-shield';
 import { env } from '../config/env';
 import { pgDriver } from './pg-driver';
@@ -89,6 +96,82 @@ export interface StoredApiKey extends ApiKeyView {
   keyHash: string;
 }
 
+export interface StoredPlatformAiSettings {
+  activeProvider: LLMProviderId;
+  fallbackProvider: LLMProviderId | 'none';
+  allowUserProviderOverride: boolean;
+  hubagy: {
+    enabled: boolean;
+    baseUrl: string;
+    protocol: AiProviderProtocol;
+    model: string;
+    temperature: number;
+    maxTokens: number;
+    apiKeyEnc: string | null;
+    apiKeyLast4: string | null;
+  };
+  openrouter: {
+    enabled: boolean;
+    baseUrl: string;
+    model: string;
+    siteTitle: string;
+    temperature: number;
+    maxTokens: number;
+    apiKeyEnc: string | null;
+    apiKeyLast4: string | null;
+  };
+  gemini: {
+    enabled: boolean;
+    model: string;
+    apiKeyEnc: string | null;
+    apiKeyLast4: string | null;
+  };
+  llama: {
+    enabled: boolean;
+    baseUrl: string;
+    model: string;
+    apiKeyEnc: string | null;
+    apiKeyLast4: string | null;
+  };
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export interface PlatformAiSettingsPatch {
+  activeProvider?: LLMProviderId;
+  fallbackProvider?: LLMProviderId | 'none';
+  allowUserProviderOverride?: boolean;
+  hubagy?: {
+    enabled?: boolean;
+    baseUrl?: string;
+    protocol?: AiProviderProtocol;
+    model?: string;
+    temperature?: number;
+    maxTokens?: number;
+    apiKey?: string | null;
+  };
+  openrouter?: {
+    enabled?: boolean;
+    baseUrl?: string;
+    model?: string;
+    siteTitle?: string;
+    temperature?: number;
+    maxTokens?: number;
+    apiKey?: string | null;
+  };
+  gemini?: {
+    enabled?: boolean;
+    model?: string;
+    apiKey?: string | null;
+  };
+  llama?: {
+    enabled?: boolean;
+    baseUrl?: string;
+    model?: string;
+    apiKey?: string | null;
+  };
+}
+
 interface DatabaseSchemaState {
   users: StoredUser[];
   passwordResets: PasswordResetRecord[];
@@ -96,6 +179,7 @@ interface DatabaseSchemaState {
   metricsDaily: DailyMetricPoint[];
   storedFiles: StoredFileRecord[];
   siteSettings: DynamicSiteSettings;
+  platformAiSettings?: StoredPlatformAiSettings;
   userSessions: StoredDeviceSession[];
   organizations: StoredOrganization[];
   organizationMembers: OrganizationMember[];
@@ -140,6 +224,121 @@ function createDefaultSiteSettings(nowIso = new Date().toISOString()): DynamicSi
     supportEmail: 'support@kore.dev',
     updatedAt: nowIso,
     updatedBy: 'system',
+  };
+}
+
+function createDefaultPlatformAiSettings(nowIso = new Date().toISOString()): StoredPlatformAiSettings {
+  return {
+    activeProvider: 'hubagy',
+    fallbackProvider: 'openrouter',
+    allowUserProviderOverride: true,
+    hubagy: {
+      enabled: true,
+      baseUrl: env.HUBAGY_BASE_URL || 'https://ctrl.hubagy.com/v1',
+      protocol: env.HUBAGY_PROTOCOL === 'openai' ? 'openai' : 'anthropic',
+      model: env.HUBAGY_DEFAULT_MODEL || 'gemini-helium-low',
+      temperature: 0.4,
+      maxTokens: 1024,
+      apiKeyEnc: null,
+      apiKeyLast4: null,
+    },
+    openrouter: {
+      enabled: true,
+      baseUrl: env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1',
+      model: env.OPENROUTER_DEFAULT_MODEL || 'meta-llama/llama-3.3-70b-instruct',
+      siteTitle: 'CRM Alto Nível',
+      temperature: 0.5,
+      maxTokens: 1024,
+      apiKeyEnc: null,
+      apiKeyLast4: null,
+    },
+    gemini: {
+      enabled: true,
+      model: env.GEMINI_DEFAULT_MODEL || 'gemini-3.8-flash',
+      apiKeyEnc: null,
+      apiKeyLast4: null,
+    },
+    llama: {
+      enabled: false,
+      baseUrl: env.LLAMA_API_BASE_URL || 'https://api.groq.com/openai/v1',
+      model: env.LLAMA_DEFAULT_MODEL || 'llama-3.3-70b-versatile',
+      apiKeyEnc: null,
+      apiKeyLast4: null,
+    },
+    updatedAt: nowIso,
+    updatedBy: 'system',
+  };
+}
+
+function normalizePlatformAiSettings(
+  raw?: Partial<StoredPlatformAiSettings> | null
+): StoredPlatformAiSettings {
+  const def = createDefaultPlatformAiSettings();
+  if (!raw || typeof raw !== 'object') return def;
+  const validProviders: LLMProviderId[] = ['hubagy', 'openrouter', 'gemini', 'llama'];
+  const activeProvider: LLMProviderId = validProviders.includes(raw.activeProvider as LLMProviderId)
+    ? (raw.activeProvider as LLMProviderId)
+    : def.activeProvider;
+  const fallbackProvider: LLMProviderId | 'none' =
+    raw.fallbackProvider === 'none'
+      ? 'none'
+      : validProviders.includes(raw.fallbackProvider as LLMProviderId)
+        ? (raw.fallbackProvider as LLMProviderId)
+        : def.fallbackProvider;
+
+  return {
+    activeProvider,
+    fallbackProvider,
+    allowUserProviderOverride:
+      typeof raw.allowUserProviderOverride === 'boolean'
+        ? raw.allowUserProviderOverride
+        : def.allowUserProviderOverride,
+    hubagy: {
+      enabled: typeof raw.hubagy?.enabled === 'boolean' ? raw.hubagy.enabled : def.hubagy.enabled,
+      baseUrl: (raw.hubagy?.baseUrl || def.hubagy.baseUrl).trim().replace(/\/+$/, ''),
+      protocol: raw.hubagy?.protocol === 'openai' ? 'openai' : 'anthropic',
+      model: (raw.hubagy?.model || def.hubagy.model).trim() || 'gemini-helium-low',
+      temperature: Number.isFinite(Number(raw.hubagy?.temperature))
+        ? Math.min(1.5, Math.max(0, Number(raw.hubagy?.temperature)))
+        : def.hubagy.temperature,
+      maxTokens: Number.isFinite(Number(raw.hubagy?.maxTokens))
+        ? Math.min(8192, Math.max(128, Math.round(Number(raw.hubagy?.maxTokens))))
+        : def.hubagy.maxTokens,
+      apiKeyEnc: raw.hubagy?.apiKeyEnc ? String(raw.hubagy.apiKeyEnc) : null,
+      apiKeyLast4: raw.hubagy?.apiKeyLast4 ? String(raw.hubagy.apiKeyLast4) : null,
+    },
+    openrouter: {
+      enabled:
+        typeof raw.openrouter?.enabled === 'boolean'
+          ? raw.openrouter.enabled
+          : def.openrouter.enabled,
+      baseUrl: (raw.openrouter?.baseUrl || def.openrouter.baseUrl).trim().replace(/\/+$/, ''),
+      model: (raw.openrouter?.model || def.openrouter.model).trim() || def.openrouter.model,
+      siteTitle: (raw.openrouter?.siteTitle || def.openrouter.siteTitle).trim() || def.openrouter.siteTitle,
+      temperature: Number.isFinite(Number(raw.openrouter?.temperature))
+        ? Math.min(1.5, Math.max(0, Number(raw.openrouter?.temperature)))
+        : def.openrouter.temperature,
+      maxTokens: Number.isFinite(Number(raw.openrouter?.maxTokens))
+        ? Math.min(8192, Math.max(128, Math.round(Number(raw.openrouter?.maxTokens))))
+        : def.openrouter.maxTokens,
+      apiKeyEnc: raw.openrouter?.apiKeyEnc ? String(raw.openrouter.apiKeyEnc) : null,
+      apiKeyLast4: raw.openrouter?.apiKeyLast4 ? String(raw.openrouter.apiKeyLast4) : null,
+    },
+    gemini: {
+      enabled: typeof raw.gemini?.enabled === 'boolean' ? raw.gemini.enabled : def.gemini.enabled,
+      model: (raw.gemini?.model || def.gemini.model).trim() || def.gemini.model,
+      apiKeyEnc: raw.gemini?.apiKeyEnc ? String(raw.gemini.apiKeyEnc) : null,
+      apiKeyLast4: raw.gemini?.apiKeyLast4 ? String(raw.gemini.apiKeyLast4) : null,
+    },
+    llama: {
+      enabled: typeof raw.llama?.enabled === 'boolean' ? raw.llama.enabled : def.llama.enabled,
+      baseUrl: (raw.llama?.baseUrl || def.llama.baseUrl).trim().replace(/\/+$/, ''),
+      model: (raw.llama?.model || def.llama.model).trim() || def.llama.model,
+      apiKeyEnc: raw.llama?.apiKeyEnc ? String(raw.llama.apiKeyEnc) : null,
+      apiKeyLast4: raw.llama?.apiKeyLast4 ? String(raw.llama.apiKeyLast4) : null,
+    },
+    updatedAt: raw.updatedAt || def.updatedAt,
+    updatedBy: raw.updatedBy || def.updatedBy,
   };
 }
 
@@ -334,6 +533,7 @@ function createDemoSeed(): DatabaseSchemaState {
     metricsDaily: buildMetricsSeries(now, initialUsers.length, true),
     storedFiles: [],
     siteSettings: createDefaultSiteSettings(nowIso),
+    platformAiSettings: createDefaultPlatformAiSettings(nowIso),
     userSessions: [],
     organizations: [defaultOrg],
     organizationMembers: defaultMembers,
@@ -375,6 +575,7 @@ function createBootstrapSeed(): DatabaseSchemaState {
     metricsDaily: buildMetricsSeries(now, 1, false),
     storedFiles: [],
     siteSettings: createDefaultSiteSettings(nowIso),
+    platformAiSettings: createDefaultPlatformAiSettings(nowIso),
     userSessions: [],
     organizations: [
       {
@@ -422,6 +623,7 @@ function normalizeLoadedState(parsed: Partial<DatabaseSchemaState>): DatabaseSch
         ...(parsed.siteSettings?.flags || {}),
       },
     },
+    platformAiSettings: normalizePlatformAiSettings(parsed.platformAiSettings),
     userSessions: parsed.userSessions ?? [],
     organizations: parsed.organizations ?? [],
     organizationMembers: parsed.organizationMembers ?? [],
@@ -1471,6 +1673,310 @@ class PostgresRepository {
     current.updatedBy = actorEmail;
     this.persist();
     return this.getSiteSettings();
+  }
+
+  // ==========================================================================
+  // PLATFORM AI ENGINE SETTINGS (ADMIN-MANAGED, AES-256-GCM AT REST)
+  // ==========================================================================
+  public getStoredPlatformAiSettings(): StoredPlatformAiSettings {
+    if (!this.state.platformAiSettings) {
+      this.state.platformAiSettings = createDefaultPlatformAiSettings();
+    }
+    return normalizePlatformAiSettings(this.state.platformAiSettings);
+  }
+
+  public getSafePlatformAiSettings(): SafePlatformAiSettings {
+    const cfg = this.getStoredPlatformAiSettings();
+    const resolveSource = (
+      hasAdmin: boolean,
+      hasEnv: boolean
+    ): AiKeySource => (hasAdmin ? 'admin' : hasEnv ? 'env' : 'none');
+
+    const hubagyHasAdmin = Boolean(cfg.hubagy.apiKeyEnc && cfg.hubagy.apiKeyLast4);
+    const hubagyHasEnv = Boolean(env.HUBAGY_API_KEY);
+    const orHasAdmin = Boolean(cfg.openrouter.apiKeyEnc && cfg.openrouter.apiKeyLast4);
+    const orHasEnv = Boolean(env.OPENROUTER_API_KEY);
+    const gemHasAdmin = Boolean(cfg.gemini.apiKeyEnc && cfg.gemini.apiKeyLast4);
+    const gemHasEnv = Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY');
+    const llamaHasAdmin = Boolean(cfg.llama.apiKeyEnc && cfg.llama.apiKeyLast4);
+    const llamaHasEnv = Boolean(env.LLAMA_API_KEY);
+
+    return {
+      activeProvider: cfg.activeProvider,
+      fallbackProvider: cfg.fallbackProvider,
+      allowUserProviderOverride: cfg.allowUserProviderOverride,
+      hubagy: {
+        enabled: cfg.hubagy.enabled,
+        baseUrl: cfg.hubagy.baseUrl,
+        protocol: cfg.hubagy.protocol,
+        model: cfg.hubagy.model,
+        temperature: cfg.hubagy.temperature,
+        maxTokens: cfg.hubagy.maxTokens,
+        hasApiKey: hubagyHasAdmin,
+        apiKeyLast4: cfg.hubagy.apiKeyLast4,
+        hasEnvFallback: hubagyHasEnv,
+        effectiveKeySource: resolveSource(hubagyHasAdmin, hubagyHasEnv),
+      },
+      openrouter: {
+        enabled: cfg.openrouter.enabled,
+        baseUrl: cfg.openrouter.baseUrl,
+        model: cfg.openrouter.model,
+        siteTitle: cfg.openrouter.siteTitle,
+        temperature: cfg.openrouter.temperature,
+        maxTokens: cfg.openrouter.maxTokens,
+        hasApiKey: orHasAdmin,
+        apiKeyLast4: cfg.openrouter.apiKeyLast4,
+        hasEnvFallback: orHasEnv,
+        effectiveKeySource: resolveSource(orHasAdmin, orHasEnv),
+      },
+      gemini: {
+        enabled: cfg.gemini.enabled,
+        model: cfg.gemini.model,
+        hasApiKey: gemHasAdmin,
+        apiKeyLast4: cfg.gemini.apiKeyLast4,
+        hasEnvFallback: gemHasEnv,
+        effectiveKeySource: resolveSource(gemHasAdmin, gemHasEnv),
+      },
+      llama: {
+        enabled: cfg.llama.enabled,
+        baseUrl: cfg.llama.baseUrl,
+        model: cfg.llama.model,
+        hasApiKey: llamaHasAdmin,
+        apiKeyLast4: cfg.llama.apiKeyLast4,
+        hasEnvFallback: llamaHasEnv,
+        effectiveKeySource: resolveSource(llamaHasAdmin, llamaHasEnv),
+      },
+      updatedAt: cfg.updatedAt,
+      updatedBy: cfg.updatedBy,
+    };
+  }
+
+  public getPublicAiEngineSummary(): PublicAiEngineSummary {
+    const safe = this.getSafePlatformAiSettings();
+    return {
+      activeProvider: safe.activeProvider,
+      fallbackProvider: safe.fallbackProvider,
+      allowUserProviderOverride: safe.allowUserProviderOverride,
+      providers: [
+        {
+          id: 'hubagy',
+          label: 'HubAgy',
+          enabled: safe.hubagy.enabled,
+          configured: safe.hubagy.effectiveKeySource !== 'none',
+          model: safe.hubagy.model,
+          protocol: safe.hubagy.protocol,
+        },
+        {
+          id: 'openrouter',
+          label: 'OpenRouter',
+          enabled: safe.openrouter.enabled,
+          configured: safe.openrouter.effectiveKeySource !== 'none',
+          model: safe.openrouter.model,
+        },
+        {
+          id: 'gemini',
+          label: 'Google Gemini',
+          enabled: safe.gemini.enabled,
+          configured: safe.gemini.effectiveKeySource !== 'none',
+          model: safe.gemini.model,
+        },
+        {
+          id: 'llama',
+          label: 'Meta Llama',
+          enabled: safe.llama.enabled,
+          configured: safe.llama.effectiveKeySource !== 'none',
+          model: safe.llama.model,
+        },
+      ],
+    };
+  }
+
+  public decryptPlatformAiKey(provider: LLMProviderId): string | null {
+    const cfg = this.getStoredPlatformAiSettings();
+    if (provider === 'hubagy') {
+      const dec = cfg.hubagy.apiKeyEnc
+        ? decryptSecretAtRest(cfg.hubagy.apiKeyEnc, env.JWT_SECRET)
+        : null;
+      return dec || env.HUBAGY_API_KEY || null;
+    }
+    if (provider === 'openrouter') {
+      const dec = cfg.openrouter.apiKeyEnc
+        ? decryptSecretAtRest(cfg.openrouter.apiKeyEnc, env.JWT_SECRET)
+        : null;
+      return dec || env.OPENROUTER_API_KEY || null;
+    }
+    if (provider === 'gemini') {
+      const dec = cfg.gemini.apiKeyEnc
+        ? decryptSecretAtRest(cfg.gemini.apiKeyEnc, env.JWT_SECRET)
+        : null;
+      const envKey = env.GEMINI_API_KEY && env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY' ? env.GEMINI_API_KEY : '';
+      return dec || envKey || null;
+    }
+    const dec = cfg.llama.apiKeyEnc
+      ? decryptSecretAtRest(cfg.llama.apiKeyEnc, env.JWT_SECRET)
+      : null;
+    return dec || env.LLAMA_API_KEY || null;
+  }
+
+  public updatePlatformAiSettings(
+    patch: PlatformAiSettingsPatch,
+    actorEmail: string
+  ): SafePlatformAiSettings {
+    const current = this.getStoredPlatformAiSettings();
+    const validProviders: LLMProviderId[] = ['hubagy', 'openrouter', 'gemini', 'llama'];
+
+    const applyKeyPatch = (
+      existingEnc: string | null,
+      existingLast4: string | null,
+      keyPatch: string | null | undefined
+    ): { apiKeyEnc: string | null; apiKeyLast4: string | null } => {
+      if (keyPatch === undefined) {
+        return { apiKeyEnc: existingEnc, apiKeyLast4: existingLast4 };
+      }
+      if (keyPatch === null || keyPatch.trim() === '') {
+        return { apiKeyEnc: null, apiKeyLast4: null };
+      }
+      const clean = keyPatch.trim();
+      return {
+        apiKeyEnc: encryptSecretAtRest(clean, env.JWT_SECRET),
+        apiKeyLast4: clean.slice(-4),
+      };
+    };
+
+    if (patch.activeProvider && validProviders.includes(patch.activeProvider)) {
+      current.activeProvider = patch.activeProvider;
+    }
+    if (
+      patch.fallbackProvider === 'none' ||
+      (patch.fallbackProvider && validProviders.includes(patch.fallbackProvider))
+    ) {
+      current.fallbackProvider = patch.fallbackProvider;
+    }
+    if (typeof patch.allowUserProviderOverride === 'boolean') {
+      current.allowUserProviderOverride = patch.allowUserProviderOverride;
+    }
+
+    if (patch.hubagy) {
+      const k = applyKeyPatch(
+        current.hubagy.apiKeyEnc,
+        current.hubagy.apiKeyLast4,
+        patch.hubagy.apiKey
+      );
+      current.hubagy = {
+        enabled:
+          typeof patch.hubagy.enabled === 'boolean'
+            ? patch.hubagy.enabled
+            : current.hubagy.enabled,
+        baseUrl:
+          patch.hubagy.baseUrl !== undefined
+            ? patch.hubagy.baseUrl.trim().replace(/\/+$/, '') || 'https://ctrl.hubagy.com/v1'
+            : current.hubagy.baseUrl,
+        protocol:
+          patch.hubagy.protocol === 'openai'
+            ? 'openai'
+            : patch.hubagy.protocol === 'anthropic'
+              ? 'anthropic'
+              : current.hubagy.protocol,
+        model:
+          patch.hubagy.model !== undefined
+            ? patch.hubagy.model.trim() || 'gemini-helium-low'
+            : current.hubagy.model,
+        temperature:
+          patch.hubagy.temperature !== undefined
+            ? Math.min(1.5, Math.max(0, Number(patch.hubagy.temperature) || 0))
+            : current.hubagy.temperature,
+        maxTokens:
+          patch.hubagy.maxTokens !== undefined
+            ? Math.min(8192, Math.max(128, Math.round(Number(patch.hubagy.maxTokens) || 1024)))
+            : current.hubagy.maxTokens,
+        apiKeyEnc: k.apiKeyEnc,
+        apiKeyLast4: k.apiKeyLast4,
+      };
+    }
+
+    if (patch.openrouter) {
+      const k = applyKeyPatch(
+        current.openrouter.apiKeyEnc,
+        current.openrouter.apiKeyLast4,
+        patch.openrouter.apiKey
+      );
+      current.openrouter = {
+        enabled:
+          typeof patch.openrouter.enabled === 'boolean'
+            ? patch.openrouter.enabled
+            : current.openrouter.enabled,
+        baseUrl:
+          patch.openrouter.baseUrl !== undefined
+            ? patch.openrouter.baseUrl.trim().replace(/\/+$/, '') || 'https://openrouter.ai/api/v1'
+            : current.openrouter.baseUrl,
+        model:
+          patch.openrouter.model !== undefined
+            ? patch.openrouter.model.trim() || 'meta-llama/llama-3.3-70b-instruct'
+            : current.openrouter.model,
+        siteTitle:
+          patch.openrouter.siteTitle !== undefined
+            ? patch.openrouter.siteTitle.trim().slice(0, 80) || 'CRM Alto Nível'
+            : current.openrouter.siteTitle,
+        temperature:
+          patch.openrouter.temperature !== undefined
+            ? Math.min(1.5, Math.max(0, Number(patch.openrouter.temperature) || 0))
+            : current.openrouter.temperature,
+        maxTokens:
+          patch.openrouter.maxTokens !== undefined
+            ? Math.min(8192, Math.max(128, Math.round(Number(patch.openrouter.maxTokens) || 1024)))
+            : current.openrouter.maxTokens,
+        apiKeyEnc: k.apiKeyEnc,
+        apiKeyLast4: k.apiKeyLast4,
+      };
+    }
+
+    if (patch.gemini) {
+      const k = applyKeyPatch(
+        current.gemini.apiKeyEnc,
+        current.gemini.apiKeyLast4,
+        patch.gemini.apiKey
+      );
+      current.gemini = {
+        enabled:
+          typeof patch.gemini.enabled === 'boolean'
+            ? patch.gemini.enabled
+            : current.gemini.enabled,
+        model:
+          patch.gemini.model !== undefined
+            ? patch.gemini.model.trim() || 'gemini-3.8-flash'
+            : current.gemini.model,
+        apiKeyEnc: k.apiKeyEnc,
+        apiKeyLast4: k.apiKeyLast4,
+      };
+    }
+
+    if (patch.llama) {
+      const k = applyKeyPatch(
+        current.llama.apiKeyEnc,
+        current.llama.apiKeyLast4,
+        patch.llama.apiKey
+      );
+      current.llama = {
+        enabled:
+          typeof patch.llama.enabled === 'boolean' ? patch.llama.enabled : current.llama.enabled,
+        baseUrl:
+          patch.llama.baseUrl !== undefined
+            ? patch.llama.baseUrl.trim().replace(/\/+$/, '') || 'https://api.groq.com/openai/v1'
+            : current.llama.baseUrl,
+        model:
+          patch.llama.model !== undefined
+            ? patch.llama.model.trim() || 'llama-3.3-70b-versatile'
+            : current.llama.model,
+        apiKeyEnc: k.apiKeyEnc,
+        apiKeyLast4: k.apiKeyLast4,
+      };
+    }
+
+    current.updatedAt = new Date().toISOString();
+    current.updatedBy = actorEmail;
+    this.state.platformAiSettings = current;
+    this.persist();
+    return this.getSafePlatformAiSettings();
   }
 
   // ==========================================================================

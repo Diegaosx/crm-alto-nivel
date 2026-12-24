@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CrmOnboardingState,
   CrmWallet,
+  LLMProviderId,
   Locale,
   ONBOARDING_CLIENT_VOLUMES,
   ONBOARDING_INDUSTRIES,
@@ -16,9 +17,11 @@ import {
   OnboardingQuickWinRecords,
   OnboardingUsageModelKey,
   OnboardingWalletChecklistItem,
+  PublicAiEngineSummary,
   getCrmOnboardingTranslations,
 } from '@kore-base/shared';
 import {
+  Bot,
   Calendar,
   Check,
   CheckCircle2,
@@ -35,6 +38,7 @@ import {
   PlayCircle,
   Search,
   Send,
+  Settings,
   Sparkles,
   UserPlus,
   Wallet,
@@ -48,6 +52,7 @@ interface AskAiOnboardingViewProps {
   locationId: string;
   locale: Locale;
   userInitials: string;
+  isSystemAdmin?: boolean;
   onWalletUpdated: (wallet: CrmWallet) => void;
   onOnboardingUpdated: (onboarding: CrmOnboardingState) => void;
   onNavigateSubPath: (subPath: string) => void;
@@ -76,6 +81,7 @@ export function AskAiOnboardingView({
   locationId,
   locale,
   userInitials,
+  isSystemAdmin = false,
   onWalletUpdated,
   onOnboardingUpdated,
   onNavigateSubPath,
@@ -129,9 +135,11 @@ export function AskAiOnboardingView({
   const [walletActionLoading, setWalletActionLoading] = useState<string | null>(null);
   const [walletNotice, setWalletNotice] = useState<string | null>(null);
 
-  // Chat composer
+  // Chat composer & AI Engine (HubAgy / OpenRouter)
   const [chatInput, setChatInput] = useState('');
   const [chatSending, setChatSending] = useState(false);
+  const [aiEngine, setAiEngine] = useState<PublicAiEngineSummary | null>(null);
+  const [selectedProvider, setSelectedProvider] = useState<'auto' | LLMProviderId>('auto');
 
   const loadBlueprint = useCallback(async () => {
     if (!locationId) return;
@@ -165,6 +173,23 @@ export function AskAiOnboardingView({
   useEffect(() => {
     void loadBlueprint();
   }, [loadBlueprint]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void apiFetch('/api/v1/ai-engine/summary', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { engine?: PublicAiEngineSummary } | null) => {
+        if (!cancelled && data?.engine) {
+          setAiEngine(data.engine);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
   useEffect(() => {
     setCalendarName(t.quickWins.win2DefaultName);
@@ -353,7 +378,11 @@ export function AskAiOnboardingView({
             Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ message: text, locale }),
+          body: JSON.stringify({
+          message: text,
+          locale,
+          provider: selectedProvider,
+        }),
         }
       );
       if (res.ok) {
@@ -1343,7 +1372,35 @@ export function AskAiOnboardingView({
                           : 'bg-slate-100 text-slate-800 rounded-tl-sm border border-slate-200'
                       }`}
                     >
-                      {msg.text}
+                      <div className="whitespace-pre-wrap">{msg.text}</div>
+                      {msg.role === 'assistant' && msg.provider && (
+                        <div className="mt-1.5 pt-1 border-t border-slate-200/70 flex items-center gap-1.5 text-[10px] text-slate-500 font-mono">
+                          <Bot className="w-3 h-3 text-violet-600 shrink-0" />
+                          <span>
+                            {msg.provider === 'hubagy'
+                              ? 'HubAgy'
+                              : msg.provider === 'openrouter'
+                                ? 'OpenRouter'
+                                : msg.provider.toUpperCase()}
+                            {msg.model ? ` · ${msg.model}` : ''}
+                          </span>
+                          <span
+                            className={`ml-auto px-1.5 py-0.2 rounded text-[9px] font-semibold ${
+                              msg.liveApiUsed
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : 'bg-amber-100 text-amber-700'
+                            }`}
+                          >
+                            {msg.liveApiUsed
+                              ? 'LIVE'
+                              : locale === 'pt-BR'
+                                ? 'GUIA LOCAL'
+                                : locale === 'es'
+                                  ? 'GUÍA LOCAL'
+                                  : 'LOCAL GUIDE'}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -1357,8 +1414,71 @@ export function AskAiOnboardingView({
         {/* Bottom Ask Anything Composer */}
         <form
           onSubmit={(e) => void handleSendChat(e)}
-          className="border-t border-slate-200 bg-white px-4 sm:px-8 py-3 shrink-0"
+          className="border-t border-slate-200 bg-white px-4 sm:px-8 py-3 shrink-0 space-y-2"
         >
+          {/* AI Provider Selector Strip (HubAgy / OpenRouter) */}
+          <div className="max-w-2xl mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 text-slate-500 font-medium">
+                <Bot className="w-3.5 h-3.5 text-violet-600" />
+                {locale === 'pt-BR' ? 'Motor IA:' : locale === 'es' ? 'Motor IA:' : 'AI Engine:'}
+              </span>
+              {aiEngine?.allowUserProviderOverride !== false ? (
+                <select
+                  aria-label="AI Provider"
+                  value={selectedProvider}
+                  onChange={(e) =>
+                    setSelectedProvider(e.target.value as 'auto' | LLMProviderId)
+                  }
+                  className="px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-medium focus:outline-none focus:border-violet-500 cursor-pointer"
+                >
+                  <option value="auto">
+                    {locale === 'pt-BR'
+                      ? `Padrão (${aiEngine?.activeProvider === 'hubagy' ? 'HubAgy' : aiEngine?.activeProvider === 'openrouter' ? 'OpenRouter' : (aiEngine?.activeProvider || 'HubAgy').toUpperCase()})`
+                      : locale === 'es'
+                        ? `Predeterminado (${aiEngine?.activeProvider === 'hubagy' ? 'HubAgy' : aiEngine?.activeProvider === 'openrouter' ? 'OpenRouter' : (aiEngine?.activeProvider || 'HubAgy').toUpperCase()})`
+                        : `Default (${aiEngine?.activeProvider === 'hubagy' ? 'HubAgy' : aiEngine?.activeProvider === 'openrouter' ? 'OpenRouter' : (aiEngine?.activeProvider || 'HubAgy').toUpperCase()})`}
+                  </option>
+                  {(aiEngine?.providers || [
+                    { id: 'hubagy' as const, label: 'HubAgy', enabled: true, configured: false, model: 'gemini-helium-low' },
+                    { id: 'openrouter' as const, label: 'OpenRouter', enabled: true, configured: false, model: 'meta-llama/llama-3.3-70b-instruct' },
+                  ])
+                    .filter((p) => p.enabled)
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label} · {p.model} {p.configured ? '●' : '○'}
+                      </option>
+                    ))}
+                </select>
+              ) : (
+                <span className="px-2 py-0.5 rounded-md bg-violet-50 text-violet-700 font-semibold">
+                  {aiEngine?.activeProvider === 'hubagy'
+                    ? 'HubAgy'
+                    : aiEngine?.activeProvider === 'openrouter'
+                      ? 'OpenRouter'
+                      : aiEngine?.activeProvider.toUpperCase()}
+                </span>
+              )}
+            </div>
+
+            {isSystemAdmin && (
+              <button
+                type="button"
+                onClick={() => onNavigateSubPath('/settings/ai-engine')}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-violet-700 hover:text-violet-900 hover:underline cursor-pointer"
+              >
+                <Settings className="w-3 h-3" />
+                <span>
+                  {locale === 'pt-BR'
+                    ? 'Gerenciar HubAgy / OpenRouter'
+                    : locale === 'es'
+                      ? 'Gestionar HubAgy / OpenRouter'
+                      : 'Manage HubAgy / OpenRouter'}
+                </span>
+              </button>
+            )}
+          </div>
+
           <div className="max-w-2xl mx-auto flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 focus-within:ring-2 focus-within:ring-violet-500 focus-within:bg-white">
             <Sparkles className="w-4 h-4 text-violet-600 shrink-0" />
             <input

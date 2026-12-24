@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { RequestHandler, Response, Router } from 'express';
 import {
   DEFAULT_PIPELINE_STAGES_BY_LOCALE,
+  LLMProviderId,
   Locale,
   ONBOARDING_CALL_BONUS_CENTS,
   ONBOARDING_CLIENT_VOLUMES,
@@ -27,6 +28,7 @@ import { crmStore } from '../db/crm-store';
 import { dbRepo } from '../db/repository';
 import { sanitizeInput } from '../security/crypto-shield';
 import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
+import { executeLlmPrompt } from '../services/llm-gateway';
 import { turboStaticBridge } from '../services/turbo-static-bridge';
 
 const USAGE_MODEL_SET = new Set<string>(ONBOARDING_USAGE_MODELS);
@@ -55,7 +57,7 @@ function auditOnboarding(
   start: number,
   entry: {
     action: string;
-    category: 'crm' | 'wallet' | 'turbo_static';
+    category: 'crm' | 'wallet' | 'turbo_static' | 'llm';
     resource: string;
     status: 'success' | 'warning' | 'error';
     metadata?: Record<string, string | number | boolean | null>;
@@ -627,16 +629,17 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
   );
 
   // --------------------------------------------------------------------------
-  // POST /api/v1/locations/:locationId/onboarding/chat
+  // POST /api/v1/locations/:locationId/onboarding/chat (HubAgy / OpenRouter / Multi-LLM)
   // --------------------------------------------------------------------------
   router.post(
     '/locations/:locationId/onboarding/chat',
     requireLocationAccess(),
-    (req: CrmAuthenticatedRequest, res: Response) => {
+    async (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
       const loc = req.crmLocation!;
       const locale = getReqLocale(req);
       const t = getCrmOnboardingTranslations(locale);
-      const message = sanitizeInput(req.body?.message, 1000);
+      const message = sanitizeInput(req.body?.message, 1500);
       if (!message) {
         res.status(400).json({ error: 'message is required' });
         return;
@@ -646,20 +649,75 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
       const history = readChatHistory(existing.provisionedAssets);
       const manifest = readManifest(existing.provisionedAssets);
       const answers = existing.answers as OnboardingAnswers;
-      const lower = message.toLowerCase();
 
-      let reply = t.chatResponses.genericReply;
-      if (lower.includes('contact') || lower.includes('contato') || lower.includes('lead') || lower.includes('import')) {
-        reply = t.chatResponses.contactHint;
-      } else if (lower.includes('calendar') || lower.includes('agenda') || lower.includes('book') || lower.includes('calendario')) {
-        reply = t.chatResponses.calendarHint;
-      } else if (lower.includes('pipeline') || lower.includes('funil') || lower.includes('sales') || lower.includes('oportunidade')) {
-        reply = t.chatResponses.pipelineHint;
-      } else if (lower.includes('asset') || lower.includes('ativo') || lower.includes('template') || lower.includes('63')) {
-        const indKey = answers.industry || 'other';
-        reply = t.chatResponses.assetsHintTemplate
-          .replace('{count}', String(manifest?.totalCount ?? 63))
-          .replace('{industry}', t.questions.q2Options[indKey]);
+      const engineCfg = dbRepo.getSafePlatformAiSettings();
+      const requestedProvider = String(req.body?.provider || 'auto');
+      const allowedProviders: LLMProviderId[] = ['hubagy', 'openrouter', 'gemini', 'llama'];
+      const selectedProvider: LLMProviderId | 'auto' =
+        engineCfg.allowUserProviderOverride &&
+        allowedProviders.includes(requestedProvider as LLMProviderId)
+          ? (requestedProvider as LLMProviderId)
+          : 'auto';
+
+      const questionsCompleted = Boolean(
+        answers.usageModel &&
+          answers.industry &&
+          answers.clientVolume &&
+          (answers.toolsSkipped || (answers.currentTools && answers.currentTools.length > 0))
+      );
+      const provisioned = Boolean(manifest);
+      const langName =
+        locale === 'pt-BR'
+          ? 'Português do Brasil (com acentuação correta)'
+          : locale === 'es'
+            ? 'Español natural'
+            : 'English';
+
+      const systemInstruction = [
+        `You are Ask AI, the onboarding & CRM copilot inside CRM Alto Nível (GoHighLevel v2 compatible).`,
+        `Always respond in ${langName}, concisely and practically.`,
+        `Sub-Account: "${loc.friendlyName}" (niche: ${answers.industry || loc.niche || 'not set yet'}).`,
+        `Onboarding progress: usageModel=${answers.usageModel || 'pending'}, industry=${answers.industry || 'pending'}, clientVolume=${answers.clientVolume || 'pending'}, tools=${answers.currentTools?.join(', ') || (answers.toolsSkipped ? 'skipped' : 'pending')}, assetsProvisioned=${provisioned ? `${manifest?.totalCount ?? 63} assets ready` : 'not provisioned yet'}.`,
+        `Quick wins done: contact=${existing.quickWins.contactDone}, calendar=${existing.quickWins.calendarDone}, pipeline=${existing.quickWins.pipelineDone}.`,
+        !provisioned
+          ? 'Guide the user to finish answering the onboarding questions above so we can provision their 63 starter assets, while directly answering their question.'
+          : 'Help the user complete their quick wins (add contact, create calendar, create pipeline) or operate any CRM module.',
+      ].join(' ');
+
+      const llmRes = await executeLlmPrompt({
+        provider: selectedProvider,
+        prompt: message,
+        systemInstruction,
+        messages: history.slice(-10).map((m) => ({
+          role: m.role,
+          content: m.text,
+        })),
+      });
+
+      let reply = llmRes.output;
+      if (!llmRes.liveApiUsed) {
+        const lower = message.toLowerCase();
+        if (lower.includes('contact') || lower.includes('contato') || lower.includes('lead') || lower.includes('import')) {
+          reply = t.chatResponses.contactHint;
+        } else if (lower.includes('calendar') || lower.includes('agenda') || lower.includes('book') || lower.includes('calendario')) {
+          reply = t.chatResponses.calendarHint;
+        } else if (lower.includes('pipeline') || lower.includes('funil') || lower.includes('sales') || lower.includes('oportunidade')) {
+          reply = t.chatResponses.pipelineHint;
+        } else if (lower.includes('asset') || lower.includes('ativo') || lower.includes('template') || lower.includes('63')) {
+          const indKey = answers.industry || 'other';
+          reply = t.chatResponses.assetsHintTemplate
+            .replace('{count}', String(manifest?.totalCount ?? 63))
+            .replace('{industry}', t.questions.q2Options[indKey]);
+        } else if (!questionsCompleted || !provisioned) {
+          reply =
+            locale === 'pt-BR'
+              ? `Entendi sua mensagem ("${message}"). Primeiro, conclua as perguntas de configuração acima para que eu personalize sua sub-conta e gere os 63 ativos iniciais. Dica: o administrador pode ativar respostas de IA ao vivo via HubAgy (padrão gemini-helium-low) ou OpenRouter em Configurações → Motor de IA (Sistema).`
+              : locale === 'es'
+                ? `Entendí tu mensaje ("${message}"). Primero completa las preguntas de configuración arriba para personalizar tu subcuenta y generar los 63 activos iniciales. Consejo: el administrador puede activar IA en vivo con HubAgy (modelo gemini-helium-low) u OpenRouter en Configuración → Motor de IA (Sistema).`
+                : `Got your message ("${message}"). Finish the setup questions above so I can tailor your sub-account and generate your 63 starter assets. Tip: the system admin can enable live AI via HubAgy (default gemini-helium-low) or OpenRouter in Settings → AI Engine (System).`;
+        } else {
+          reply = t.chatResponses.genericReply;
+        }
       }
 
       const now = new Date().toISOString();
@@ -674,6 +732,9 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
         role: 'assistant',
         text: reply,
         createdAt: new Date(Date.now() + 10).toISOString(),
+        provider: llmRes.provider,
+        model: llmRes.model,
+        liveApiUsed: llmRes.liveApiUsed,
       };
 
       const updatedHistory = [...history, userMsg, assistantMsg].slice(-40);
@@ -684,7 +745,29 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
         },
       });
 
-      res.json({ reply: assistantMsg, chatHistory: updatedHistory });
+      auditOnboarding(req, start, {
+        action: 'ONBOARDING_ASK_AI_CHAT',
+        category: 'llm',
+        resource: `/api/v1/locations/${loc.id}/onboarding/chat`,
+        status: 'success',
+        metadata: {
+          locationId: loc.id,
+          provider: llmRes.provider,
+          model: llmRes.model,
+          liveApiUsed: llmRes.liveApiUsed,
+        },
+      });
+
+      res.json({
+        reply: assistantMsg,
+        chatHistory: updatedHistory,
+        aiMeta: {
+          provider: llmRes.provider,
+          model: llmRes.model,
+          liveApiUsed: llmRes.liveApiUsed,
+          latencyMs: llmRes.latencyMs,
+        },
+      });
     }
   );
 

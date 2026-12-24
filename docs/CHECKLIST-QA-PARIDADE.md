@@ -46,31 +46,31 @@
 - [ ] Alinhar toolbar superior do Dashboard ao layout exato do GoHighLevel
 - [ ] Validar `npm run lint && npm test && npm run build`
 
-### `QA-04` — Conversas, Calendarios, Contatos (360) e Oportunidades
+### `QA-04` — Conversas, Calendarios, Contatos (360) e Oportunidades (CRUD Completo)
 - [ ] Corrigir layout full-height 3 colunas de Conversas, eliminar scrollbar horizontal do composer e truncamento das pills de filtro
-- [ ] Aprimorar grade horaria Dia/Semana e drawer de detalhes em Calendarios + Booking Widget
-- [ ] Validar Smart Lists, 14 acoes em massa, Empresas (14 colunas), Import/Export CSV e Ficha 360 em Contatos
-- [ ] Validar Kanban full-width com drag-and-drop, acoes rapidas no card, Lista, Previsao e Pipelines em Oportunidades
+- [ ] Garantir CRUD completo (API + UI + confirmacao) em Conversas (Threads, Manual Actions `DELETE`, Snippets, Trigger Links)
+- [ ] Aprimorar grade horaria Dia/Semana e drawer de detalhes em Calendarios + Booking Widget + CRUD completo em `calendar-groups`, `calendar-services`, `calendar-rentals`, `calendar-connections`, Calendarios e Agendamentos
+- [ ] Validar Smart Lists (`PATCH`/`DELETE`), 14 acoes em massa, Empresas (14 colunas), Import/Export CSV, Notas (`PATCH`/`DELETE`), Tarefas e Ficha 360 em Contatos
+- [ ] Validar Kanban full-width com drag-and-drop, acoes rapidas no card, Lista, Previsao e CRUD completo de Pipelines/Etapas e Oportunidades
 - [ ] Validar `npm run lint && npm test && npm run build`
 
-### `QA-05` — Pagamentos, Automacao, AI Studio e Agentes de IA
-- [ ] Validar 11 abas + 7 Settings de Pagamentos (incluindo SHA-256 em Contratos e sync Produtos Turbo-Static)
-- [ ] Enriquecer e testar o Visual Workflow Canvas Builder (4 abas, Triggers Turbo-Static, If/Else, Wait, Split, Goal, Testar, Publicar, Receitas, JSON)
-- [ ] Integrar AI Studio (`/vibe`) ao `llm-gateway` e publicacao direta em Sites/Turbo-Static
-- [ ] Validar todas as 8 abas de Agentes de IA (Managed 9 casos de uso, Voice AI, Conversation AI, KB + Gaps, Templates, Content AI, Logs, Uso)
+### `QA-05` — Pagamentos, Automacao, AI Studio e Agentes de IA (CRUD Completo)
+- [ ] Validar 11 abas + 7 Settings de Pagamentos + CRUD completo (API + UI) em Faturas/Orcamentos, Documentos (`PATCH`/`DELETE`), Pedidos (`DELETE`), Assinaturas (`PATCH`/`DELETE`), Links, Produtos (`PATCH`), Colecoes (`PATCH`/`DELETE`), Cupons (`PATCH`) e Vale-Presentes (`PATCH`/`DELETE`)
+- [ ] Enriquecer e testar o Visual Workflow Canvas Builder (4 abas, Triggers Turbo-Static, If/Else, Wait, Split, Goal, Testar, Publicar, Receitas, JSON) + CRUD completo de Pastas (`PATCH`/`DELETE`) e Workflows
+- [ ] Integrar AI Studio (`/vibe`) e Agentes de IA ao `llm-gateway` (HubAgy/OpenRouter) + CRUD completo em Projetos AI Studio (`PATCH`/`DELETE`) e todas 8 abas de Agentes de IA (`managed`, `managed/folders`, `voice`, `conversation`, `knowledge-bases`, `sources`, `faqs`, `content`)
 - [ ] Validar `npm run lint && npm test && npm run build`
 
-### `QA-06` — Marketing (Social Planner GHL), Sites (13 Abas) e Turbo-Static Bridge
+### `QA-06` — Marketing (Social Planner GHL), Sites (13 Abas) e Turbo-Static Bridge (CRUD Completo)
 - [ ] Evoluir Marketing > Social Planner para nivel GHL (conectores multi-rede, Calendario/Lista/Fila/Aprovacoes, CSV em massa, composer com preview)
-- [ ] Validar todas 9 abas de Marketing (incluindo Brand Boards sync Turbo-Static e Affiliate Manager)
-- [ ] Adicionar fluxo "Criar a partir de Template" (Biblioteca Turbo-Static) nas abas de Sites
+- [ ] Implementar CRUD 100% completo (`PATCH` + `DELETE` em API + UI + `audit_logs`) em TODAS 9 abas de Marketing (`social`, `emails/campaigns`, `emails/templates`, `snippets`, `timers`, `trigger-links`, `affiliates/campaigns`, `ads`, `prospecting`) + sync Brand Boards Turbo-Static
+- [ ] Adicionar fluxo "Criar a partir de Template" (Biblioteca Turbo-Static) nas abas de Sites + CRUD 100% completo em `sites/list`, `steps`, `blogs`, `captures` (Formularios/Pesquisas/Quizzes), `qr-codes`, `domains` e `redirects`
 - [ ] Validar SSO JWT `?embed=crm`, CSP `frame-src`, status da ponte e webhooks HMAC-SHA256 com Turbo-Static
 - [ ] Validar `npm run lint && npm test && npm run build`
 
-### `QA-07` — Membros, Midia, Reputacao, Relatorios, Marketplace, Settings (22) e Agencia (20+21)
-- [ ] Validar Membros (5 grupos), Armazenamento de Midia (upload real + magic bytes + pastas + lixeira)
-- [ ] Validar Reputacao (8 abas + 9 settings), Relatorios (7 abas com graficos e export CSV) e App Marketplace (7 abas + filtros + OAuth PKCE)
-- [ ] Validar todas 22 telas de Configuracoes de Sub-Conta e toda Visao da Agencia (20 modulos + 21 Configuracoes de Agencia)
+### `QA-07` — Membros, Midia, Reputacao, Relatorios, Marketplace, Settings (23) e Agencia (20+22) (CRUD Completo)
+- [ ] Validar Membros (5 grupos) com CRUD 100% completo em `courses`, `communities` e `credentials` + Midia com CRUD em `folders` (`PATCH`/`DELETE`) e `assets` (`PATCH` renomear/mover, lixeira, restaurar, excluir)
+- [ ] Implementar CRUD 100% completo em Reputacao (`requests`, `reviews/reply`, `video-testimonials`, `widgets`), Relatorios (`custom-reports`) e App Marketplace (`tickets`, instalar/desinstalar OAuth PKCE)
+- [ ] Implementar CRUD 100% completo em Configuracoes Sub-Conta (`objects`, `custom-fields`, `custom-values`, `scoring/rules`, `tags`, `integrations` desconectar, `private-tokens`) e Visao/Configuracoes da Agencia (`sub-accounts`, `custom-menu-links`, `announcements`, `private-tokens`, `snapshots`, `templates`, `ideas`)
 - [ ] Validar `npm run lint && npm test && npm run build`
 
 ### `QA-08` — Persistencia PostgreSQL Unificada (S04–S12), Seguranca e Verificacao E2E Producao

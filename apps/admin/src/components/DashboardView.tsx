@@ -35,7 +35,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ token, user, local
   const [recentJobs, setRecentJobs] = useState<QueueJobRecord[]>([]);
 
   // Interactive LLM & Queue testing state (Admin)
-  const [selectedProvider, setSelectedProvider] = useState<LLMProviderId>('gemini');
+  const [selectedProvider, setSelectedProvider] = useState<LLMProviderId>('hubagy');
   const [llmPrompt, setLlmPrompt] = useState<string>(
     'Summarize system security posture in one sentence.'
   );
@@ -527,7 +527,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ token, user, local
                   {t.dashboard.infraLlmTitle}
                 </h3>
                 <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-md self-start">
-                  {(['gemini', 'openrouter', 'llama'] as LLMProviderId[]).map((prov) => (
+                  {(['hubagy', 'openrouter', 'gemini', 'llama'] as LLMProviderId[]).map((prov) => (
                     <button
                       key={prov}
                       type="button"
@@ -538,8 +538,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ token, user, local
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      {prov === 'gemini' && 'Gemini'}
+                      {prov === 'hubagy' && 'HubAgy'}
                       {prov === 'openrouter' && 'OpenRouter'}
+                      {prov === 'gemini' && 'Gemini'}
                       {prov === 'llama' && 'Llama'}
                     </button>
                   ))}

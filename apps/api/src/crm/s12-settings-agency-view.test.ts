@@ -69,9 +69,9 @@ describe('S12-SETTINGS-AGENCY-VIEW — Sub-Account Settings (22), Agency View (2
   });
 
   it('enforces exact S12 contract counts and 100% i18n parity across pt-BR, es and en', () => {
-    assert.equal(SUB_ACCOUNT_SETTINGS_NAV.length, 22);
+    assert.equal(SUB_ACCOUNT_SETTINGS_NAV.length, 23);
     assert.equal(AGENCY_NAV_MODULES.length, 20);
-    assert.equal(AGENCY_SETTINGS_NAV.length, 21);
+    assert.equal(AGENCY_SETTINGS_NAV.length, 22);
 
     assert.equal(PHONE_SYSTEM_SUB_TABS.length, 6);
     assert.equal(CUSTOM_FIELD_SCOPES.length, 4);

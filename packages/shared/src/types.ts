@@ -94,7 +94,93 @@ export interface QueueJobRecord {
   processedAt?: string;
 }
 
-export type LLMProviderId = 'gemini' | 'openrouter' | 'llama';
+export type LLMProviderId = 'hubagy' | 'openrouter' | 'gemini' | 'llama';
+
+export type AiProviderProtocol = 'anthropic' | 'openai';
+
+export type AiKeySource = 'admin' | 'env' | 'none';
+
+export interface SafeHubagyProviderConfig {
+  enabled: boolean;
+  baseUrl: string;
+  protocol: AiProviderProtocol;
+  model: string;
+  temperature: number;
+  maxTokens: number;
+  hasApiKey: boolean;
+  apiKeyLast4: string | null;
+  hasEnvFallback: boolean;
+  effectiveKeySource: AiKeySource;
+}
+
+export interface SafeOpenRouterProviderConfig {
+  enabled: boolean;
+  baseUrl: string;
+  model: string;
+  siteTitle: string;
+  temperature: number;
+  maxTokens: number;
+  hasApiKey: boolean;
+  apiKeyLast4: string | null;
+  hasEnvFallback: boolean;
+  effectiveKeySource: AiKeySource;
+}
+
+export interface SafeGeminiProviderConfig {
+  enabled: boolean;
+  model: string;
+  hasApiKey: boolean;
+  apiKeyLast4: string | null;
+  hasEnvFallback: boolean;
+  effectiveKeySource: AiKeySource;
+}
+
+export interface SafeLlamaProviderConfig {
+  enabled: boolean;
+  baseUrl: string;
+  model: string;
+  hasApiKey: boolean;
+  apiKeyLast4: string | null;
+  hasEnvFallback: boolean;
+  effectiveKeySource: AiKeySource;
+}
+
+export interface SafePlatformAiSettings {
+  activeProvider: LLMProviderId;
+  fallbackProvider: LLMProviderId | 'none';
+  allowUserProviderOverride: boolean;
+  hubagy: SafeHubagyProviderConfig;
+  openrouter: SafeOpenRouterProviderConfig;
+  gemini: SafeGeminiProviderConfig;
+  llama: SafeLlamaProviderConfig;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export interface PublicAiProviderSummary {
+  id: LLMProviderId;
+  label: string;
+  enabled: boolean;
+  configured: boolean;
+  model: string;
+  protocol?: AiProviderProtocol;
+}
+
+export interface PublicAiEngineSummary {
+  activeProvider: LLMProviderId;
+  fallbackProvider: LLMProviderId | 'none';
+  allowUserProviderOverride: boolean;
+  providers: PublicAiProviderSummary[];
+}
+
+export interface AiConnectionTestResult {
+  ok: boolean;
+  provider: LLMProviderId;
+  model: string;
+  latencyMs: number;
+  models: string[];
+  message: string;
+}
 
 export type StorageDriverId = 'local' | 's3';
 

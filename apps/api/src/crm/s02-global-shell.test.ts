@@ -60,9 +60,9 @@ describe('S02-GLOBAL-SHELL — Navigation Registry, i18n, SPA Routing & Shell AP
 
   it('defines exact GoHighLevel v2 module and settings counts', () => {
     assert.equal(SUB_ACCOUNT_NAV_MODULES.length, 18);
-    assert.equal(SUB_ACCOUNT_SETTINGS_NAV.length, 22);
+    assert.equal(SUB_ACCOUNT_SETTINGS_NAV.length, 23);
     assert.equal(AGENCY_NAV_MODULES.length, 20);
-    assert.equal(AGENCY_SETTINGS_NAV.length, 21);
+    assert.equal(AGENCY_SETTINGS_NAV.length, 22);
     assert.equal(QUICK_ACTION_KEYS.length, 6);
 
     const uniqueSub = new Set(SUB_ACCOUNT_NAV_MODULES.map((m) => m.key));
@@ -70,9 +70,9 @@ describe('S02-GLOBAL-SHELL — Navigation Registry, i18n, SPA Routing & Shell AP
     const uniqueAgency = new Set(AGENCY_NAV_MODULES.map((m) => m.key));
     const uniqueAgencySettings = new Set(AGENCY_SETTINGS_NAV.map((s) => s.key));
     assert.equal(uniqueSub.size, 18);
-    assert.equal(uniqueSubSettings.size, 22);
+    assert.equal(uniqueSubSettings.size, 23);
     assert.equal(uniqueAgency.size, 20);
-    assert.equal(uniqueAgencySettings.size, 21);
+    assert.equal(uniqueAgencySettings.size, 22);
   });
 
   it('maintains 100% pt-BR / es / en parity for shell dictionary', () => {
@@ -88,8 +88,8 @@ describe('S02-GLOBAL-SHELL — Navigation Registry, i18n, SPA Routing & Shell AP
       const dict = CRM_SHELL_TRANSLATIONS[loc];
       assert.equal(Object.keys(dict.subAccountModules).length, 18);
       assert.equal(Object.keys(dict.agencyModules).length, 20);
-      assert.equal(Object.keys(dict.subAccountSettings).length, 22);
-      assert.equal(Object.keys(dict.agencySettings).length, 21);
+      assert.equal(Object.keys(dict.subAccountSettings).length, 23);
+      assert.equal(Object.keys(dict.agencySettings).length, 22);
       assert.equal(Object.keys(dict.quickActionCards).length, 6);
       for (const k of Object.keys(pt.subNav)) {
         assert.equal(typeof dict.subNav[k], 'string');

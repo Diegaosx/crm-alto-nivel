@@ -130,6 +130,11 @@ const SubAccountSettingsModuleView = React.lazy(() =>
     default: m.SubAccountSettingsModuleView,
   }))
 );
+const AiEngineSettingsView = React.lazy(() =>
+  import('../settings/AiEngineSettingsView').then((m) => ({
+    default: m.AiEngineSettingsView,
+  }))
+);
 const AgencyViewModule = React.lazy(() =>
   import('../agency/AgencyViewModule').then((m) => ({
     default: m.AgencyViewModule,
@@ -647,6 +652,7 @@ export function GhlShellLayout({
           locationId={activeLocation.id}
           locale={locale}
           userInitials={userInitials}
+          isSystemAdmin={isSystemAdmin}
           onWalletUpdated={setWallet}
           onOnboardingUpdated={setOnboarding}
           onNavigateSubPath={handleNavigateSubPath}
@@ -926,6 +932,30 @@ export function GhlShellLayout({
       if (item?.koreView === 'settings' && isSystemAdmin) {
         return <SettingsView token={token} locale={locale} />;
       }
+      if (item?.koreView === 'ai_engine') {
+        if (isSystemAdmin) {
+          return <AiEngineSettingsView token={token} locale={locale} />;
+        }
+        return (
+          <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-2 max-w-lg mx-auto mt-10">
+            <ShieldAlert className="w-8 h-8 text-amber-500 mx-auto" />
+            <h2 className="text-base font-bold text-slate-900">
+              {locale === 'es'
+                ? 'Acceso restringido al Administrador del Sistema'
+                : locale === 'en'
+                  ? 'System Administrator Access Required'
+                  : 'Acesso restrito ao Administrador do Sistema'}
+            </h2>
+            <p className="text-xs text-slate-500">
+              {locale === 'es'
+                ? 'Solo los administradores de la plataforma pueden gestionar el Motor de IA (HubAgy y OpenRouter).'
+                : locale === 'en'
+                  ? 'Only platform administrators can manage the System AI Engine (HubAgy & OpenRouter).'
+                  : 'Apenas administradores da plataforma podem gerenciar o Motor de IA (HubAgy e OpenRouter).'}
+            </p>
+          </div>
+        );
+      }
       return (
         <SubAccountSettingsModuleView
           token={token}
@@ -972,6 +1002,30 @@ export function GhlShellLayout({
       }
       if (item?.koreView === 'settings' && isSystemAdmin) {
         return <SettingsView token={token} locale={locale} />;
+      }
+      if (item?.koreView === 'ai_engine') {
+        if (isSystemAdmin) {
+          return <AiEngineSettingsView token={token} locale={locale} />;
+        }
+        return (
+          <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-2 max-w-lg mx-auto mt-10">
+            <ShieldAlert className="w-8 h-8 text-amber-500 mx-auto" />
+            <h2 className="text-base font-bold text-slate-900">
+              {locale === 'es'
+                ? 'Acceso restringido al Administrador del Sistema'
+                : locale === 'en'
+                  ? 'System Administrator Access Required'
+                  : 'Acesso restrito ao Administrador do Sistema'}
+            </h2>
+            <p className="text-xs text-slate-500">
+              {locale === 'es'
+                ? 'Solo los administradores de la plataforma pueden gestionar el Motor de IA (HubAgy y OpenRouter).'
+                : locale === 'en'
+                  ? 'Only platform administrators can manage the System AI Engine (HubAgy & OpenRouter).'
+                  : 'Apenas administradores da plataforma podem gerenciar o Motor de IA (HubAgy e OpenRouter).'}
+            </p>
+          </div>
+        );
       }
       if (activeAgency?.id) {
         return (
@@ -1036,6 +1090,7 @@ export function GhlShellLayout({
         pinnedLocationIds={pinnedLocationIds}
         defaultLocationId={defaultLocationId}
         canAccessAgency={canAccessAgency}
+        isSystemAdmin={isSystemAdmin}
         onboardingIncomplete={onboardingIncomplete}
         activeSubModule={activeSubModule}
         activeSubSetting={activeSubSetting}

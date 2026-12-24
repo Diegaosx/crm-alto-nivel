@@ -229,15 +229,20 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
 
       {moduleKey === 'ask_ai_agency' && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-          <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
-            <Sparkles className="w-4 h-4 text-blue-600" />
-            Ask AI — Agency Copilot
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
+              <Sparkles className="w-4 h-4 text-blue-600" />
+              Ask AI — Agency Copilot (HubAgy / OpenRouter)
+            </div>
+            <span className="text-[11px] text-slate-500">
+              {overview?.locations.length || 0} sub-accounts
+            </span>
           </div>
-          <div className="space-y-2 max-h-64 overflow-y-auto">
+          <div className="space-y-2 max-h-72 overflow-y-auto">
             {askMessages.map((m, i) => (
               <div
                 key={i}
-                className={`p-3 rounded-lg ${m.role === 'user' ? 'bg-blue-50 text-blue-900 ml-8' : 'bg-slate-50 text-slate-800 mr-8'}`}
+                className={`p-3 rounded-lg whitespace-pre-wrap ${m.role === 'user' ? 'bg-blue-50 text-blue-900 ml-8' : 'bg-slate-50 text-slate-800 mr-8 border border-slate-200'}`}
               >
                 {m.text}
               </div>
@@ -249,17 +254,59 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
               placeholder={t.labels.askPlaceholder}
               value={askPrompt}
               onChange={(e) => setAskPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  const btn = e.currentTarget.nextElementSibling as HTMLButtonElement | null;
+                  btn?.click();
+                }
+              }}
               className="flex-1 px-3 py-2 rounded-lg border border-slate-200"
             />
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 if (!askPrompt.trim()) return;
-                const q = askPrompt;
+                const q = askPrompt.trim();
                 setAskPrompt('');
+                setAskMessages((prev) => [...prev, { role: 'user', text: q }]);
+                try {
+                  const res = await apiFetch('/api/v1/ask-ai/chat', {
+                    method: 'POST',
+                    headers: {
+                      Authorization: `Bearer ${token}`,
+                      'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                      message: q,
+                      locale,
+                      scope: 'agency',
+                      askBeforeChanges,
+                      history: askMessages.slice(-8).map((m) => ({
+                        role: m.role === 'user' ? 'user' : 'assistant',
+                        content: m.text,
+                      })),
+                    }),
+                  });
+                  if (res.ok) {
+                    const data = (await res.json()) as {
+                      reply: string;
+                      aiMeta?: { provider: string; model: string };
+                    };
+                    const suffix = data.aiMeta
+                      ? `\n\n[${data.aiMeta.provider.toUpperCase()} · ${data.aiMeta.model}]`
+                      : '';
+                    setAskMessages((prev) => [
+                      ...prev,
+                      { role: 'ai', text: `${data.reply}${suffix}` },
+                    ]);
+                    return;
+                  }
+                } catch {
+                  // fallback below
+                }
                 setAskMessages((prev) => [
                   ...prev,
-                  { role: 'user', text: q },
                   {
                     role: 'ai',
                     text: askBeforeChanges
@@ -268,7 +315,7 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
                   },
                 ]);
               }}
-              className="px-4 py-2 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold cursor-pointer"
             >
               Send
             </button>

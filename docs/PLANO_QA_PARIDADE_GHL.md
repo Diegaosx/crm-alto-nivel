@@ -21,6 +21,7 @@ Apos publicar o CRM via imagem Docker no Railway e inspecionar todos os modulos 
 4. **Quebra de Rota por Prefixo (`CrmModulePlaceholder`):** Rotas de entrada ou aliases comuns (`/ai-studio`, `/ai-agents/get-started`, `/memberships/client-portal`, `/memberships/client-portal/dashboard`) caem no card generico `SHELL GLOBAL PRONTO` em vez de abrir o modulo real.
 5. **Botoes com Sinal `+` Duplicado:** `+ + Novo Contato`, `+ + Nova`, `+ + Criar Workflow`, `+ + Novo Funil`.
 6. **Largura Restrita de Container (`max-w-*`):** Os modulos ficam estreitos no centro da tela em monitores 1920px, deixando grandes margens brancas vazias. No GoHighLevel, Kanban, Contatos, Calendario, Conversas (3 colunas) e Workflow Builder ocupam largura total (`w-full`).
+7. **CRUD Incompleto em Multiplos Modulos (Auditoria de Rotas S04–S12):** Muitas entidades permitem criar (`POST`) e listar (`GET`), mas nao possuem **CRUD completo** (`GET` detalhe, `PATCH`/`PUT` edicao completa e `DELETE` com confirmacao + `audit_logs` + UI de editar/excluir). Exemplos reais auditados nas rotas: `crm-s10.ts` (47 rotas, apenas 1 `PATCH` e 1 `DELETE`), `crm-s11.ts` (51 rotas, apenas 1 `PATCH` e 2 `DELETE`) e `crm-s12.ts` (49 rotas, 0 `PATCH` e 1 `DELETE`), alem de lacunas pontuais em `crm-s04.ts`, `crm-s05.ts`, `crm-s06.ts`, `crm-s07.ts`, `crm-s08.ts` e `crm-s09.ts`. **Diretriz inegociavel:** toda entidade criavel em qualquer modulo DEVE suportar ciclo completo **Create + Read/Detail + Update/Edit + Delete (com confirmacao segura)** tanto na API quanto na interface visual (`pt-BR`, `es`, `en`).
 
 ### Achados de Paridade Visual e Profundidade Funcional (P1)
 7. **Shell Lateral e Cabecalho:** No GoHighLevel, o botao verde de recolher sidebar fica na **borda inferior direita** (ao lado de Configuracoes), o Location Switcher exibe `Nome + Cidade, UF` (nao o ID bruto `loc_3ee86b993ed3cb...`), e o header superior tem espacamento e badges limpos.
@@ -70,45 +71,53 @@ Cada etapa abaixo e atomica, independente, verificavel por `npm run lint && npm 
     - Toolbar superior identica ao GHL (`Dashboard v`, `+ Novo`, `Filtros rapidos` abaixo; direita: Atualizar, Nota adesiva, `Ultimos 30 dias v`, `Resumo do painel`, `Editar painel`, Enviar, menu `...`).
   - Validar modo de edicao, catalogo de widgets, notas adesivas, multiplos dashboards, temas e resumo IA com testes unitarios e de API.
 
-### `QA-04` — QA e Paridade Profunda: Conversas, Calendarios, Contatos (Ficha 360) e Oportunidades
+### `QA-04` — QA, Paridade Profunda e CRUD Completo: Conversas, Calendarios, Contatos (Ficha 360) e Oportunidades
 - **Conversations:**
   - Layout full-height edge-to-edge de 3 colunas sem scrollbar horizontal no composer (canais `SMS`, `WhatsApp`, `E-mail`, `Live Chat`, `Instagram DM`, `Messenger`, `Comentario Interno` organizados de forma limpa e responsiva).
   - Corrigir pills de filtro na coluna esquerda para nunca truncarem com `...`.
   - Validar e enriquecer acoes de thread (atribuir responsavel, estrelar, marcar lida/nao lida, arquivar, excluir, DND, tags, workflows ativos, abrir Ficha 360), Manual Actions (Power Dialer), Snippets, Trigger Links, Analytics e SLA Settings.
+  - **CRUD Completo (API + UI):** adicionar `DELETE /manual-actions/:id` e garantir botoes/modais completos de Editar e Excluir (com confirmacao) em Threads, Manual Actions, Snippets e Trigger Links.
 - **Calendars:**
   - Grade horaria (08h–20h) nas visoes Dia e Semana + drawer de detalhes/edicao ao clicar em um agendamento + filtros laterais funcionais (Calendarios, Usuarios, Grupos, Servicos, Locacoes) + Widget Publico de Booking + todas sub-abas de Calendar Settings.
+  - **CRUD Completo (API + UI):** adicionar `PATCH`/`DELETE` em `calendar-groups/:id`, `PATCH` em `calendar-services/:id`, `PATCH` em `calendar-rentals/:id`, `PATCH`/`DELETE` em `calendar-connections/:id`, e garantir edicao/exclusao completa em UI para Calendarios, Grupos, Servicos, Locacoes, Conexoes e Agendamentos.
 - **Contacts:**
-  - Validar Smart Lists (criar/salvar filtro, colunas dinamicas, paginacao real), todas as 14 acoes em massa, modal de criacao/edicao completa, Import/Export CSV real, Empresas (14 colunas), Tarefas, Restaurar excluidos e Ficha 360 (3 colunas: Perfil/Campos Customizados, Conversa/Atividade/Notas/Tarefas/Agendamentos/Oportunidades/Pagamentos, Acoes Rapidas).
+  - Validar Smart Lists (criar/editar/salvar/excluir filtro, colunas dinamicas, paginacao real), todas as 14 acoes em massa, modal de criacao/edicao completa, Import/Export CSV real, Empresas (14 colunas), Tarefas, Restaurar excluidos e Ficha 360 (3 colunas: Perfil/Campos Customizados, Conversa/Atividade/Notas/Tarefas/Agendamentos/Oportunidades/Pagamentos, Acoes Rapidas).
+  - **CRUD Completo (API + UI):** adicionar `PATCH /smart-lists/:listId` e `PATCH`/`DELETE /contacts/:contactId/notes/:noteId`; garantir Editar e Excluir em UI para Contatos, Notas, Tarefas, Empresas e Smart Lists.
 - **Opportunities:**
-  - Kanban full-width com drag-and-drop suave entre etapas, atualizacao imediata de totais/percentuais por coluna, acoes rapidas no card (ligar, mensagem, tag, tarefa, nota, editar), visao Lista, Previsao (Forecast), editor completo de Pipelines/Etapas e Acoes em Massa.
+  - Kanban full-width com drag-and-drop suave entre etapas, atualizacao imediata de totais/percentuais por coluna, acoes rapidas no card (ligar, mensagem, tag, tarefa, nota, editar, excluir), visao Lista, Previsao (Forecast), editor completo de Pipelines/Etapas (criar, editar, reordenar, clonar, excluir) e Acoes em Massa.
 
-### `QA-05` — QA e Paridade Profunda: Pagamentos, Automacao (Workflow Builder), AI Studio e Agentes de IA
+### `QA-05` — QA, Paridade Profunda e CRUD Completo: Pagamentos, Automacao (Workflow Builder), AI Studio e Agentes de IA
 - **Payments:**
-  - Validar todas as 11 abas + 7 sub-telas de configuracoes com fluxos completos (criar Fatura/Orcamento, enviar, registrar pagamento, converter Orcamento em Fatura, assinar Documento/Contrato com hash SHA-256, Pedidos/Checkouts Abandonados, Assinaturas, Links de Pagamento com URL copiavel, Transacoes, Produtos com sync Turbo-Static, Cupons, Vale-Presentes e Integracoes de Gateway).
+  - Validar todas as 11 abas + 7 sub-telas de configuracoes com fluxos completos (criar/editar/excluir Fatura/Orcamento, enviar, registrar pagamento, converter Orcamento em Fatura, assinar Documento/Contrato com hash SHA-256, Pedidos/Checkouts Abandonados, Assinaturas, Links de Pagamento com URL copiavel, Transacoes, Produtos com sync Turbo-Static, Cupons, Vale-Presentes e Integracoes de Gateway).
+  - **CRUD Completo (API + UI):** adicionar `PATCH`/`DELETE` em `documents/:id`, `DELETE` em `orders/:id`, `PATCH`/`DELETE` em `subscriptions/:id`, `PATCH` completo em `products/:id` (nome, descricao, preco, variacoes), `PATCH`/`DELETE` em `collections/:id`, `PATCH` em `coupons/:id`, `PATCH`/`DELETE` em `gift-cards/:id` — com modais de Edicao e Exclusao na UI.
 - **Automation:**
-  - Aprimorar e testar de ponta a ponta o **Workflow Visual Canvas Builder** (4 abas: Construtor, Configuracoes, Historico de Inscricoes, Logs de Execucao): adicionar/reordenar/configurar nos de Gatilho (incluindo eventos Turbo-Static), Acoes, Condicao If/Else com ramificacoes visuais, Espera (Wait), Divisao A/B (Split), Meta (Goal), Testar Workflow, Publicar/Rascunho, Pastas, Receitas prontas e Import/Export JSON.
+  - Aprimorar e testar de ponta a ponta o **Workflow Visual Canvas Builder** (4 abas: Construtor, Configuracoes, Historico de Inscricoes, Logs de Execucao): adicionar/editar/reordenar/excluir nos de Gatilho (incluindo eventos Turbo-Static), Acoes, Condicao If/Else com ramificacoes visuais, Espera (Wait), Divisao A/B (Split), Meta (Goal), Testar Workflow, Publicar/Rascunho, Pastas, Receitas prontas e Import/Export JSON.
+  - **CRUD Completo (API + UI):** adicionar `PATCH /automation/folders/:id` (renomear pasta) e garantir acoes de Editar, Clonar e Excluir (com confirmacao) em Pastas, Workflows e Nos do Canvas.
 - **AI Studio (`/vibe`) & AI Agents (`/ai-agents/*`):**
-  - Garantir integracao do AI Studio com `llm-gateway` (quando configurado) e publicacao direta para `Sites` / `Turbo-Static`.
+  - Garantir integracao do AI Studio e Agentes de IA com `llm-gateway` (HubAgy `gemini-helium-low` / OpenRouter configurados no Motor de IA do Sistema) e publicacao direta para `Sites` / `Turbo-Static`.
   - Validar todas as 8 abas de Agentes de IA (Agentes Gerenciados com 9 casos de uso + execucao, Voice AI + Test Call, Conversation AI, Base de Conhecimento + KB Gaps, Templates de Agente, Content AI, Logs de Agente e Uso de IA).
+  - **CRUD Completo (API + UI):** adicionar `PATCH` em `managed/:id`, `PATCH`/`DELETE` em `managed/folders/:id`, `PATCH` em `voice/:id`, `PATCH` completo em `conversation/:id`, `PATCH`/`DELETE` em `knowledge-bases/:id`, `PATCH`/`DELETE` em KB `sources/:sourceId` e `faqs/:faqId`, `PATCH`/`DELETE` em `content/:id` e `PATCH`/`DELETE` em `ai-studio/projects/:id` — todos com UI completa de Editar/Excluir.
 
-### `QA-06` — QA Profundo: Marketing (Social Planner GHL), Sites (13 Abas) e Integracao Turbo-Static Real
-- **Marketing (9 abas):**
+### `QA-06` — QA Profundo e CRUD Completo: Marketing (Social Planner GHL), Sites (13 Abas) e Integracao Turbo-Static Real
+- **Marketing (9 abas) — CRUD 100% Completo (`crm-s10.ts`):**
   - Evoluir `Social Planner` para paridade GHL: conectores de contas (Google Business, Facebook, Instagram, LinkedIn, TikTok, YouTube, Pinterest), visao Calendario/Lista/Rascunhos/Fila de Aprovacao, upload CSV em massa e composer completo com preview por rede.
-  - Revisar e testar E-mails (Campanhas, Templates, Estatisticas), Snippets, Contadores Regressivos, Links de Gatilho, Gestor de Afiliados (todas sub-abas), Brand Boards (sync real com Turbo-Static), Gestor de Anuncios e Prospeccao.
-- **Sites (13 abas + Settings) & Bridge Turbo-Static:**
+  - Adicionar `PATCH` e `DELETE` completos (API + UI com modal de edicao e confirmacao de exclusao + `audit_logs`) em **TODAS** as entidades de Marketing: `marketing/social/:id` (posts e contas conectadas), `marketing/emails/campaigns/:id`, `marketing/emails/templates/:id`, `marketing/snippets/:id`, `marketing/timers/:id`, `marketing/trigger-links/:id`, `marketing/affiliates/campaigns/:id` (e afiliados/comissoes), `marketing/ads/:id` e `marketing/prospecting/:id`.
+  - Revisar e testar Brand Boards (sync real com Turbo-Static).
+- **Sites (13 abas + Settings) & Bridge Turbo-Static — CRUD 100% Completo (`crm-s10.ts`):**
   - Adicionar botao **"Usar Template" (Biblioteca Turbo-Static)** em Funis, Websites, Lojas, Webinars, Formularios, Pesquisas e Quizzes.
+  - Adicionar CRUD completo (API + UI) em **TODAS** as entidades de Sites: `DELETE /sites/list/:siteId`, `PATCH`/`DELETE /sites/list/:siteId/steps/:stepId`, `PATCH`/`DELETE /sites/blogs/:id`, `PATCH`/`DELETE /sites/captures/:kind/:id` (Formularios, Pesquisas, Quizzes), `PATCH`/`DELETE /sites/qr-codes/:id`, `PATCH`/`DELETE /sites/settings/domains/:domainId` e `PATCH /sites/settings/redirects/:redirectId`.
   - Garantir renderizacao perfeita do editor embutido (`?embed=crm` com SSO JWT curto e CSP `frame-src https://turbo-static.hubagy.com`), status visual claro da conexao com o Turbo-Static, e testes completos de integracao HMAC-SHA256 (webhooks de formulario/pesquisa/quiz/checkout/chat gerando Contato + Oportunidade + Workflow no CRM).
 
-### `QA-07` — QA Profundo: Membros, Armazenamento de Midia, Reputacao, Relatorios, Marketplace, Configuracoes (22) e Visao da Agencia (20 + 21)
-- **Memberships:** Validar todos os 5 grupos (`Portal do Cliente`, `Cursos`, `Comunidades`, `Credenciais`, `Gokollab`) e todas sub-rotas sem cair em placeholder.
-- **Media Storage:** Upload real com validacao de magic bytes, criacao/navegacao de pastas, alternancia Grade/Lista, busca/filtro por tipo, lixeira/restauracao e copia de URL.
-- **Reputation & Reporting & App Marketplace:**
-  - Enriquecer graficos, filtros de periodo e exportacao CSV/PDF em `Relatorios` (7 abas).
-  - Validar todas 8 abas + 9 sub-abas de configuracoes em `Reputacao` (incluindo Depoimentos em Video, Widgets, Diretorios e GBP).
-  - Validar filtros laterais, detalhes do app e fluxo OAuth 2.0 PKCE de instalacao/desinstalacao em `Marketplace de Apps`.
-- **Sub-Account Settings (22 telas) & Agency View (20 modulos + 21 Agency Settings):**
-  - Percorrer e validar cada tela de configuracao de Sub-Conta (incluindo Custom Objects, Custom Fields, Custom Values sync Turbo-Static, Scoring, Domains sync Turbo-Static, Private Integrations, Labs, Audit Logs).
-  - Percorrer e validar toda Agency View (`Sub-Accounts` CRUD + Switch + Impersonate, `Snapshots`, `SaaS/Reselling`, `Template Library` via Turbo-Static, `Prospecting`, `Agency Settings`).
+### `QA-07` — QA Profundo e CRUD Completo: Membros, Midia, Reputacao, Relatorios, Marketplace, Configuracoes (23) e Visao da Agencia (20 + 22)
+- **Memberships — CRUD 100% Completo (`crm-s11.ts`):** Validar todos os 5 grupos (`Portal do Cliente`, `Cursos`, `Comunidades`, `Credenciais`, `Gokollab`) sem cair em placeholder; adicionar `PATCH`/`DELETE` (API + UI) em `courses/:id` (e modulos/aulas), `communities/:id` e `credentials/:id`.
+- **Media Storage — CRUD 100% Completo (`crm-s11.ts`):** Upload real com validacao de magic bytes, criacao/navegacao/renomeacao/exclusao de pastas (`PATCH`/`DELETE /media-storage/folders/:id`), renomeacao/mover arquivo (`PATCH /media-storage/:assetId`), alternancia Grade/Lista, busca/filtro por tipo, lixeira/restauracao e copia de URL.
+- **Reputation & Reporting & App Marketplace — CRUD 100% Completo (`crm-s11.ts`):**
+  - Adicionar `PATCH`/`DELETE` (API + UI) em `reputation/requests/:id`, `reputation/reviews/:reviewId/reply`, `DELETE /reputation/video-testimonials/:id`, `PATCH`/`DELETE /reputation/widgets/:id`, `PATCH`/`DELETE /reporting/custom-reports/:id` e `PATCH`/`DELETE /marketplace/tickets/:id`.
+  - Enriquecer graficos, filtros de periodo e exportacao CSV/PDF em `Relatorios` (7 abas); validar todas 8 abas + 9 sub-abas de configuracoes em `Reputacao` e fluxo OAuth 2.0 PKCE em `Marketplace de Apps`.
+- **Sub-Account Settings (23 telas, incl. Motor de IA Admin) & Agency View (20 modulos + 22 Agency Settings) — CRUD 100% Completo (`crm-s12.ts`):**
+  - Adicionar `PATCH`/`DELETE` (API + UI) em `settings-v2/objects/:id`, `settings-v2/custom-fields/:id`, `settings-v2/custom-values/:id`, `settings-v2/scoring/rules/:id`, `settings-v2/tags/:id`, e desconectar (`DELETE`) em `settings-v2/integrations/:id`.
+  - Adicionar `PATCH`/`DELETE` (API + UI) em `agencies/:agencyId/sub-accounts/:locationId`, `settings/custom-menu-links/:id`, `settings/announcements/:id`, `settings/private-tokens/:id` (revogar/excluir), `snapshots/:id`, `templates/:id` e `ideas/:id`.
+  - Validar todas as telas de Sub-Account Settings (incluindo `/settings/ai-engine` restrito a Admin do Sistema com HubAgy padrao `gemini-helium-low` editavel + OpenRouter) e Agency View (Switch + Impersonate, Snapshots, SaaS/Reselling, Template Library via Turbo-Static, Prospecting).
 
 ### `QA-08` — Persistencia PostgreSQL Unificada (S04–S12), Seguranca Final e Verificacao E2E em Producao
 - Migrar a camada de persistencia dos stores `crm-s04-store.ts` ate `crm-s12-store.ts` para usar **PostgreSQL** (`pgDriver` com tabela `crm_module_state` indexada + migracao automatica transparente dos arquivos `env.DATA_DIR/*.json` existentes, mantendo fallback JSON apenas quando `POSTGRES_ENABLED=false` em testes/dev).

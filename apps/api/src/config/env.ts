@@ -234,14 +234,26 @@ export const env = {
   BULLMQ_CONCURRENCY: parseNumber(process.env.BULLMQ_CONCURRENCY, 5),
 
   // Multi-LLM Providers
-  LLM_TIMEOUT_MS: parseNumber(process.env.LLM_TIMEOUT_MS, 20000),
+  LLM_TIMEOUT_MS: parseNumber(process.env.LLM_TIMEOUT_MS, 25000),
+  HUBAGY_BASE_URL: (process.env.HUBAGY_BASE_URL || 'https://ctrl.hubagy.com/v1')
+    .trim()
+    .replace(/\/+$/, ''),
+  HUBAGY_API_KEY: (process.env.HUBAGY_API_KEY || '').trim(),
+  HUBAGY_PROTOCOL: (process.env.HUBAGY_PROTOCOL === 'openai' ? 'openai' : 'anthropic') as
+    | 'anthropic'
+    | 'openai',
+  HUBAGY_DEFAULT_MODEL: (process.env.HUBAGY_DEFAULT_MODEL || 'gemini-helium-low').trim(),
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
   GEMINI_DEFAULT_MODEL: process.env.GEMINI_DEFAULT_MODEL || 'gemini-3.8-flash',
   OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY || '',
-  OPENROUTER_BASE_URL: process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1',
+  OPENROUTER_BASE_URL: (process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1')
+    .trim()
+    .replace(/\/+$/, ''),
   OPENROUTER_DEFAULT_MODEL:
     process.env.OPENROUTER_DEFAULT_MODEL || 'meta-llama/llama-3.3-70b-instruct',
-  LLAMA_API_BASE_URL: process.env.LLAMA_API_BASE_URL || 'https://api.groq.com/openai/v1',
+  LLAMA_API_BASE_URL: (process.env.LLAMA_API_BASE_URL || 'https://api.groq.com/openai/v1')
+    .trim()
+    .replace(/\/+$/, ''),
   LLAMA_API_KEY: process.env.LLAMA_API_KEY || '',
   LLAMA_DEFAULT_MODEL: process.env.LLAMA_DEFAULT_MODEL || 'llama-3.3-70b-versatile',
 

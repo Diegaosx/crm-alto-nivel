@@ -118,6 +118,9 @@ export interface OnboardingChatMessage {
   role: 'assistant' | 'user';
   text: string;
   createdAt: string;
+  provider?: string;
+  model?: string;
+  liveApiUsed?: boolean;
 }
 
 export interface OnboardingWalletChecklistItem {

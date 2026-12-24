@@ -21,7 +21,9 @@ import {
 } from 'lucide-react';
 import {
   CrmWallet,
+  LLMProviderId,
   Locale,
+  PublicAiEngineSummary,
   User,
   getCrmShellTranslations,
 } from '@kore-base/shared';
@@ -125,7 +127,12 @@ export function ShellDrawers({
   // Ask AI state
   const [aiInput, setAiInput] = useState('');
   const [askBeforeChanges, setAskBeforeChanges] = useState(true);
-  const [aiMessages, setAiMessages] = useState<Array<{ role: 'user' | 'assistant'; text: string }>>([]);
+  const [aiSending, setAiSending] = useState(false);
+  const [aiEngine, setAiEngine] = useState<PublicAiEngineSummary | null>(null);
+  const [aiProvider, setAiProvider] = useState<'auto' | LLMProviderId>('auto');
+  const [aiMessages, setAiMessages] = useState<
+    Array<{ role: 'user' | 'assistant'; text: string; meta?: string }>
+  >([]);
 
   // Notifications tab state
   const [notifTab, setNotifTab] = useState<'system' | 'alert'>('system');
@@ -190,15 +197,66 @@ export function ShellDrawers({
     };
   }, [loginAsOpen, locationId, token]);
 
-  const handleSendAi = (textOverride?: string) => {
+  useEffect(() => {
+    if (activeOverlay !== 'ask_ai') return;
+    let cancelled = false;
+    void apiFetch('/api/v1/ai-engine/summary', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { engine?: PublicAiEngineSummary } | null) => {
+        if (!cancelled && data?.engine) setAiEngine(data.engine);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [activeOverlay, token]);
+
+  const handleSendAi = async (textOverride?: string) => {
     const text = (textOverride ?? aiInput).trim();
-    if (!text) return;
-    setAiMessages((prev) => [
-      ...prev,
-      { role: 'user', text },
-      { role: 'assistant', text: t.askAiDrawer.cannedReply },
-    ]);
+    if (!text || aiSending) return;
+    setAiSending(true);
     setAiInput('');
+    const historySnapshot = aiMessages.map((m) => ({
+      role: m.role,
+      content: m.text,
+    }));
+    setAiMessages((prev) => [...prev, { role: 'user', text }]);
+    try {
+      const res = await apiFetch('/api/v1/ask-ai/chat', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          message: text,
+          locale,
+          scope: 'sub_account',
+          locationId,
+          askBeforeChanges,
+          provider: aiProvider,
+          history: historySnapshot,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          reply: string;
+          aiMeta?: { provider: string; model: string; liveApiUsed: boolean };
+        };
+        const metaLabel = data.aiMeta
+          ? `${data.aiMeta.provider === 'hubagy' ? 'HubAgy' : data.aiMeta.provider === 'openrouter' ? 'OpenRouter' : data.aiMeta.provider.toUpperCase()} · ${data.aiMeta.model}`
+          : undefined;
+        setAiMessages((prev) => [...prev, { role: 'assistant', text: data.reply, meta: metaLabel }]);
+      } else {
+        setAiMessages((prev) => [...prev, { role: 'assistant', text: t.askAiDrawer.cannedReply }]);
+      }
+    } catch {
+      setAiMessages((prev) => [...prev, { role: 'assistant', text: t.askAiDrawer.cannedReply }]);
+    } finally {
+      setAiSending(false);
+    }
   };
 
   const handleImpersonate = async (targetUserId: string) => {
@@ -496,12 +554,37 @@ export function ShellDrawers({
                     : 'bg-purple-50 text-slate-800 border border-purple-100 mr-6'
                 }`}
               >
-                {msg.text}
+                <div className="whitespace-pre-wrap">{msg.text}</div>
+                {msg.meta && (
+                  <div className="mt-1.5 pt-1 border-t border-purple-200/70 text-[10px] font-mono text-purple-700">
+                    {msg.meta}
+                  </div>
+                )}
               </div>
             ))}
           </div>
 
           <div className="p-4 border-t border-slate-200 space-y-2.5">
+            {aiEngine?.allowUserProviderOverride !== false && (
+              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                <span>Motor IA:</span>
+                <select
+                  aria-label="Ask AI Drawer Provider"
+                  value={aiProvider}
+                  onChange={(e) => setAiProvider(e.target.value as 'auto' | LLMProviderId)}
+                  className="px-2 py-1 rounded border border-slate-200 bg-slate-50 text-[11px] text-slate-700"
+                >
+                  <option value="auto">Auto ({aiEngine?.activeProvider || 'hubagy'})</option>
+                  {(aiEngine?.providers || [])
+                    .filter((p) => p.enabled)
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label} ({p.model})
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
             <label className="flex items-center justify-between text-[11px] text-slate-600 cursor-pointer">
               <span>{t.askAiDrawer.askBeforeChanges}</span>
               <input
@@ -515,18 +598,20 @@ export function ShellDrawers({
               <input
                 type="text"
                 value={aiInput}
+                disabled={aiSending}
                 onChange={(e) => setAiInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleSendAi();
+                  if (e.key === 'Enter') void handleSendAi();
                 }}
                 placeholder={t.askAiDrawer.placeholder}
                 className="flex-1 px-3 py-2 text-xs border border-slate-300 rounded-lg outline-none focus:border-[#4c1d95]"
               />
               <button
                 type="button"
-                onClick={() => handleSendAi()}
+                disabled={aiSending || !aiInput.trim()}
+                onClick={() => void handleSendAi()}
                 aria-label={t.askAiDrawer.send}
-                className="w-8 h-8 rounded-lg bg-[#4c1d95] hover:bg-purple-800 text-white flex items-center justify-center cursor-pointer shrink-0"
+                className="w-8 h-8 rounded-lg bg-[#4c1d95] hover:bg-purple-800 disabled:opacity-50 text-white flex items-center justify-center cursor-pointer shrink-0"
               >
                 <Send className="w-3.5 h-3.5" />
               </button>

@@ -39,6 +39,7 @@ interface GhlSidebarProps {
   pinnedLocationIds: string[];
   defaultLocationId: string | null;
   canAccessAgency: boolean;
+  isSystemAdmin: boolean;
   onboardingIncomplete: boolean;
   activeSubModule: CrmModuleKey;
   activeSubSetting: SubAccountSettingsKey;
@@ -71,6 +72,7 @@ export function GhlSidebar({
   pinnedLocationIds,
   defaultLocationId,
   canAccessAgency,
+  isSystemAdmin,
   onboardingIncomplete,
   activeSubModule,
   activeSubSetting,
@@ -128,11 +130,17 @@ export function GhlSidebar({
   );
 
   const subSettingsGrouped = useMemo(() => {
-    const myBusiness = SUB_ACCOUNT_SETTINGS_NAV.filter((s) => s.group === 'my_business');
-    const businessServices = SUB_ACCOUNT_SETTINGS_NAV.filter((s) => s.group === 'business_services');
-    const otherSettings = SUB_ACCOUNT_SETTINGS_NAV.filter((s) => s.group === 'other_settings');
+    const visible = SUB_ACCOUNT_SETTINGS_NAV.filter((s) => !s.adminOnly || isSystemAdmin);
+    const myBusiness = visible.filter((s) => s.group === 'my_business');
+    const businessServices = visible.filter((s) => s.group === 'business_services');
+    const otherSettings = visible.filter((s) => s.group === 'other_settings');
     return { myBusiness, businessServices, otherSettings };
-  }, []);
+  }, [isSystemAdmin]);
+
+  const visibleAgencySettings = useMemo(
+    () => AGENCY_SETTINGS_NAV.filter((s) => !s.adminOnly || isSystemAdmin),
+    [isSystemAdmin]
+  );
 
   const locationInitial = (activeLocation?.friendlyName || agencyName || 'C')
     .charAt(0)
@@ -527,7 +535,7 @@ export function GhlSidebar({
                 {t.settingsGroups.agency_core}
               </div>
             )}
-            {AGENCY_SETTINGS_NAV.map((item) => {
+            {visibleAgencySettings.map((item) => {
               const active = activeAgencySetting === item.key;
               const label = t.agencySettings[item.key];
               return (
@@ -546,6 +554,11 @@ export function GhlSidebar({
                 >
                   <ShellIcon name={item.iconName} className="w-4 h-4 shrink-0" />
                   {!isCompact && <span className="flex-1 text-left truncate">{label}</span>}
+                  {!isCompact && item.badge === 'new' && (
+                    <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase rounded bg-emerald-400/20 text-emerald-300 border border-emerald-400/30 shrink-0">
+                      {t.badges.new}
+                    </span>
+                  )}
                 </button>
               );
             })}

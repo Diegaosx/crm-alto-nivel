@@ -28,7 +28,8 @@ export type SubAccountSettingsKey =
   | 'tags'
   | 'labs'
   | 'audit_logs'
-  | 'brand_boards';
+  | 'brand_boards'
+  | 'ai_engine';
 
 export type AgencySettingsKey =
   | 'my_profile'
@@ -51,7 +52,8 @@ export type AgencySettingsKey =
   | 'labs'
   | 'media_storage_usage'
   | 'workflow_settings'
-  | 'reviews_in_conversation';
+  | 'reviews_in_conversation'
+  | 'ai_engine';
 
 export type QuickActionKey =
   | 'add_contact'
@@ -101,7 +103,8 @@ export interface SettingsNavItemDef<K extends string> {
   path: string;
   iconName: string;
   badge?: 'new';
-  koreView?: 'dashboard' | 'workspace' | 'users' | 'settings' | 'profile';
+  adminOnly?: boolean;
+  koreView?: 'dashboard' | 'workspace' | 'users' | 'settings' | 'profile' | 'ai_engine';
 }
 
 export const SUB_ACCOUNT_NAV_MODULES: SubAccountModuleNavDef[] = [
@@ -437,6 +440,7 @@ export const SUB_ACCOUNT_SETTINGS_NAV: SettingsNavItemDef<SubAccountSettingsKey>
   { key: 'labs', group: 'other_settings', path: '/settings/labs', iconName: 'flask-conical', badge: 'new' },
   { key: 'audit_logs', group: 'other_settings', path: '/settings/audit/logs', iconName: 'shield-check', koreView: 'settings' },
   { key: 'brand_boards', group: 'other_settings', path: '/marketing/brand-boards', iconName: 'palette' },
+  { key: 'ai_engine', group: 'other_settings', path: '/settings/ai-engine', iconName: 'bot', badge: 'new', adminOnly: true, koreView: 'ai_engine' },
 ];
 
 export const AGENCY_NAV_MODULES: AgencyModuleNavDef[] = [
@@ -536,6 +540,7 @@ export const AGENCY_SETTINGS_NAV: SettingsNavItemDef<AgencySettingsKey>[] = [
   { key: 'media_storage_usage', group: 'agency_core', path: '/settings/media-storage-usage', iconName: 'hard-drive' },
   { key: 'workflow_settings', group: 'agency_core', path: '/settings/workflow-settings', iconName: 'workflow' },
   { key: 'reviews_in_conversation', group: 'agency_core', path: '/settings/reviews-in-conversation', iconName: 'star' },
+  { key: 'ai_engine', group: 'agency_core', path: '/settings/ai-engine', iconName: 'bot', badge: 'new', adminOnly: true, koreView: 'ai_engine' },
 ];
 
 export const QUICK_ACTION_KEYS: QuickActionKey[] = [
@@ -784,6 +789,7 @@ export const CRM_SHELL_TRANSLATIONS: Record<Locale, CrmShellTranslations> = {
       labs: 'Labs',
       audit_logs: 'Logs de Auditoria',
       brand_boards: 'Brand Boards',
+      ai_engine: 'Motor de IA (Sistema)',
     },
     agencySettings: {
       my_profile: 'Meu Perfil',
@@ -807,6 +813,7 @@ export const CRM_SHELL_TRANSLATIONS: Record<Locale, CrmShellTranslations> = {
       media_storage_usage: 'Uso de Armazenamento',
       workflow_settings: 'Configuracoes de Workflow',
       reviews_in_conversation: 'Avaliacoes em Conversas',
+      ai_engine: 'Motor de IA (Sistema)',
     },
     subNav: {
       askAi: 'Ask AI',
@@ -1143,6 +1150,7 @@ export const CRM_SHELL_TRANSLATIONS: Record<Locale, CrmShellTranslations> = {
       labs: 'Labs',
       audit_logs: 'Registros de Auditoria',
       brand_boards: 'Brand Boards',
+      ai_engine: 'Motor de IA (Sistema)',
     },
     agencySettings: {
       my_profile: 'Mi Perfil',
@@ -1166,6 +1174,7 @@ export const CRM_SHELL_TRANSLATIONS: Record<Locale, CrmShellTranslations> = {
       media_storage_usage: 'Uso de Almacenamiento',
       workflow_settings: 'Ajustes de Flujo',
       reviews_in_conversation: 'Resenas en Conversaciones',
+      ai_engine: 'Motor de IA (Sistema)',
     },
     subNav: {
       askAi: 'Ask AI',
@@ -1502,6 +1511,7 @@ export const CRM_SHELL_TRANSLATIONS: Record<Locale, CrmShellTranslations> = {
       labs: 'Labs',
       audit_logs: 'Audit Logs',
       brand_boards: 'Brand Boards',
+      ai_engine: 'AI Engine (System)',
     },
     agencySettings: {
       my_profile: 'My Profile',
@@ -1525,6 +1535,7 @@ export const CRM_SHELL_TRANSLATIONS: Record<Locale, CrmShellTranslations> = {
       media_storage_usage: 'Media Storage Usage',
       workflow_settings: 'Workflow Settings',
       reviews_in_conversation: 'Reviews in Conversation',
+      ai_engine: 'AI Engine (System)',
     },
     subNav: {
       askAi: 'Ask AI',

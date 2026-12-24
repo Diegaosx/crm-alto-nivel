@@ -64,7 +64,12 @@ import { crmS11Store } from './db/crm-s11-store';
 import { createCrmS12Router } from './routes/crm-s12';
 import { crmS12Store } from './db/crm-s12-store';
 import { queueCacheManager } from './infra/queue-cache';
-import { executeLlmPrompt } from './services/llm-gateway';
+import {
+  RECOMMENDED_AI_MODELS,
+  assertSafeAiProviderBaseUrl,
+  executeLlmPrompt,
+  testAiProviderConnection,
+} from './services/llm-gateway';
 import { mailService } from './services/mail-service';
 import { storageService } from './services/storage-service';
 import {
@@ -3034,9 +3039,9 @@ async function startServer() {
     requireScope('llm:execute'),
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const provider = (
-        ['gemini', 'openrouter', 'llama'].includes(req.body?.provider)
+        ['hubagy', 'gemini', 'openrouter', 'llama'].includes(req.body?.provider)
           ? req.body.provider
-          : 'gemini'
+          : 'hubagy'
       ) as LLMProviderId;
       const prompt = sanitizeInput(req.body?.prompt, 1000);
       if (!prompt) {
@@ -3064,6 +3069,301 @@ async function startServer() {
       });
 
       res.json({ result });
+    })
+  );
+
+  // ==========================================================================
+  // PLATFORM AI ENGINE SETTINGS (ADMIN-ONLY) & ASK AI UNIFIED CHAT
+  // ==========================================================================
+  app.get(
+    '/api/admin/ai-engine',
+    requireAuth,
+    requireAdmin,
+    (_req: AuthenticatedRequest, res: Response) => {
+      res.json({
+        config: dbRepo.getSafePlatformAiSettings(),
+        recommendedModels: RECOMMENDED_AI_MODELS,
+      });
+    }
+  );
+
+  app.put(
+    '/api/admin/ai-engine',
+    requireAuth,
+    requireAdmin,
+    (req: AuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const body = (req.body || {}) as Record<string, unknown>;
+      const validProviders: LLMProviderId[] = ['hubagy', 'openrouter', 'gemini', 'llama'];
+
+      const patch: Parameters<typeof dbRepo.updatePlatformAiSettings>[0] = {};
+      if (typeof body.activeProvider === 'string' && validProviders.includes(body.activeProvider as LLMProviderId)) {
+        patch.activeProvider = body.activeProvider as LLMProviderId;
+      }
+      if (
+        body.fallbackProvider === 'none' ||
+        (typeof body.fallbackProvider === 'string' &&
+          validProviders.includes(body.fallbackProvider as LLMProviderId))
+      ) {
+        patch.fallbackProvider = body.fallbackProvider as LLMProviderId | 'none';
+      }
+      if (typeof body.allowUserProviderOverride === 'boolean') {
+        patch.allowUserProviderOverride = body.allowUserProviderOverride;
+      }
+
+      try {
+        if (body.hubagy && typeof body.hubagy === 'object') {
+          const h = body.hubagy as Record<string, unknown>;
+          const baseUrl =
+            typeof h.baseUrl === 'string' && h.baseUrl.trim()
+              ? assertSafeAiProviderBaseUrl(h.baseUrl)
+              : undefined;
+          patch.hubagy = {
+            ...(typeof h.enabled === 'boolean' ? { enabled: h.enabled } : {}),
+            ...(baseUrl ? { baseUrl } : {}),
+            ...(h.protocol === 'openai' || h.protocol === 'anthropic'
+              ? { protocol: h.protocol }
+              : {}),
+            ...(typeof h.model === 'string' ? { model: sanitizeInput(h.model, 120) } : {}),
+            ...(h.temperature !== undefined ? { temperature: Number(h.temperature) } : {}),
+            ...(h.maxTokens !== undefined ? { maxTokens: Number(h.maxTokens) } : {}),
+            ...(h.apiKey === null
+              ? { apiKey: null }
+              : typeof h.apiKey === 'string' && h.apiKey.trim()
+                ? { apiKey: h.apiKey.trim() }
+                : {}),
+          };
+        }
+
+        if (body.openrouter && typeof body.openrouter === 'object') {
+          const o = body.openrouter as Record<string, unknown>;
+          const baseUrl =
+            typeof o.baseUrl === 'string' && o.baseUrl.trim()
+              ? assertSafeAiProviderBaseUrl(o.baseUrl)
+              : undefined;
+          patch.openrouter = {
+            ...(typeof o.enabled === 'boolean' ? { enabled: o.enabled } : {}),
+            ...(baseUrl ? { baseUrl } : {}),
+            ...(typeof o.model === 'string' ? { model: sanitizeInput(o.model, 160) } : {}),
+            ...(typeof o.siteTitle === 'string'
+              ? { siteTitle: sanitizeInput(o.siteTitle, 80) }
+              : {}),
+            ...(o.temperature !== undefined ? { temperature: Number(o.temperature) } : {}),
+            ...(o.maxTokens !== undefined ? { maxTokens: Number(o.maxTokens) } : {}),
+            ...(o.apiKey === null
+              ? { apiKey: null }
+              : typeof o.apiKey === 'string' && o.apiKey.trim()
+                ? { apiKey: o.apiKey.trim() }
+                : {}),
+          };
+        }
+
+        if (body.gemini && typeof body.gemini === 'object') {
+          const g = body.gemini as Record<string, unknown>;
+          patch.gemini = {
+            ...(typeof g.enabled === 'boolean' ? { enabled: g.enabled } : {}),
+            ...(typeof g.model === 'string' ? { model: sanitizeInput(g.model, 120) } : {}),
+            ...(g.apiKey === null
+              ? { apiKey: null }
+              : typeof g.apiKey === 'string' && g.apiKey.trim()
+                ? { apiKey: g.apiKey.trim() }
+                : {}),
+          };
+        }
+
+        if (body.llama && typeof body.llama === 'object') {
+          const l = body.llama as Record<string, unknown>;
+          const baseUrl =
+            typeof l.baseUrl === 'string' && l.baseUrl.trim()
+              ? assertSafeAiProviderBaseUrl(l.baseUrl)
+              : undefined;
+          patch.llama = {
+            ...(typeof l.enabled === 'boolean' ? { enabled: l.enabled } : {}),
+            ...(baseUrl ? { baseUrl } : {}),
+            ...(typeof l.model === 'string' ? { model: sanitizeInput(l.model, 140) } : {}),
+            ...(l.apiKey === null
+              ? { apiKey: null }
+              : typeof l.apiKey === 'string' && l.apiKey.trim()
+                ? { apiKey: l.apiKey.trim() }
+                : {}),
+          };
+        }
+      } catch (err: unknown) {
+        res.status(400).json({
+          error: err instanceof Error ? err.message : 'Invalid AI provider URL configuration',
+        });
+        return;
+      }
+
+      const updated = dbRepo.updatePlatformAiSettings(patch, req.auth!.email);
+
+      dbRepo.appendAuditLog({
+        actorId: req.auth!.sub,
+        actorEmail: req.auth!.email,
+        actorRole: req.auth!.role,
+        action: 'PLATFORM_AI_ENGINE_UPDATED',
+        category: 'llm',
+        resource: '/api/admin/ai-engine',
+        status: 'success',
+        ipAddress: getClientIp(req),
+        latencyMs: Date.now() - start,
+        metadata: {
+          activeProvider: updated.activeProvider,
+          fallbackProvider: updated.fallbackProvider,
+          hubagyModel: updated.hubagy.model,
+          openrouterModel: updated.openrouter.model,
+        },
+      });
+
+      res.json({ config: updated, recommendedModels: RECOMMENDED_AI_MODELS });
+    }
+  );
+
+  app.post(
+    '/api/admin/ai-engine/test',
+    requireAuth,
+    requireAdmin,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const body = (req.body || {}) as Record<string, unknown>;
+      const provider = (
+        ['hubagy', 'openrouter', 'gemini', 'llama'].includes(String(body.provider || ''))
+          ? String(body.provider)
+          : 'hubagy'
+      ) as LLMProviderId;
+
+      const result = await testAiProviderConnection({
+        provider,
+        baseUrl: typeof body.baseUrl === 'string' ? body.baseUrl : undefined,
+        protocol:
+          body.protocol === 'openai' || body.protocol === 'anthropic' ? body.protocol : undefined,
+        model: typeof body.model === 'string' ? body.model : undefined,
+        apiKey: typeof body.apiKey === 'string' ? body.apiKey : undefined,
+        siteTitle: typeof body.siteTitle === 'string' ? body.siteTitle : undefined,
+      });
+
+      dbRepo.appendAuditLog({
+        actorId: req.auth!.sub,
+        actorEmail: req.auth!.email,
+        actorRole: req.auth!.role,
+        action: 'PLATFORM_AI_ENGINE_TESTED',
+        category: 'llm',
+        resource: '/api/admin/ai-engine/test',
+        status: result.ok ? 'success' : 'warning',
+        ipAddress: getClientIp(req),
+        latencyMs: Date.now() - start,
+        metadata: {
+          provider: result.provider,
+          model: result.model,
+          ok: result.ok,
+        },
+      });
+
+      res.json(result);
+    })
+  );
+
+  app.get('/api/v1/ai-engine/summary', requireAuth, (_req: AuthenticatedRequest, res: Response) => {
+    res.json({ engine: dbRepo.getPublicAiEngineSummary() });
+  });
+
+  app.post(
+    '/api/v1/ask-ai/chat',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const body = (req.body || {}) as Record<string, unknown>;
+      const message = sanitizeInput(body.message, 2000);
+      if (!message) {
+        res.status(400).json({ error: 'message is required' });
+        return;
+      }
+
+      const locale = (['pt-BR', 'es', 'en'].includes(String(body.locale))
+        ? String(body.locale)
+        : 'pt-BR') as Locale;
+      const scope = body.scope === 'agency' ? 'agency' : 'sub_account';
+      const askBeforeChanges = body.askBeforeChanges !== false;
+
+      const engineCfg = dbRepo.getSafePlatformAiSettings();
+      const requestedProvider = String(body.provider || 'auto');
+      const allowedProviders = ['hubagy', 'openrouter', 'gemini', 'llama'];
+      const effectiveProvider: LLMProviderId | 'auto' =
+        engineCfg.allowUserProviderOverride && allowedProviders.includes(requestedProvider)
+          ? (requestedProvider as LLMProviderId)
+          : 'auto';
+
+      const history = Array.isArray(body.history)
+        ? body.history
+            .slice(-12)
+            .filter(
+              (m): m is { role: 'user' | 'assistant'; content: string } =>
+                Boolean(m) &&
+                typeof m === 'object' &&
+                ((m as { role?: unknown }).role === 'user' ||
+                  (m as { role?: unknown }).role === 'assistant') &&
+                typeof (m as { content?: unknown }).content === 'string'
+            )
+        : [];
+
+      const langName =
+        locale === 'pt-BR'
+          ? 'Português do Brasil'
+          : locale === 'es'
+            ? 'Español'
+            : 'English';
+
+      const systemInstruction = [
+        `You are Ask AI, the embedded CRM copilot for CRM Alto Nível (GoHighLevel v2 compatible).`,
+        `Always reply concisely, helpfully and accurately in ${langName}.`,
+        `Current workspace scope: ${scope === 'agency' ? 'Agency View (multi sub-account management)' : 'Sub-Account CRM workspace'}.`,
+        askBeforeChanges
+          ? 'Safety rule: Ask for explicit confirmation before proposing destructive or bulk CRM changes.'
+          : 'Action mode: Provide direct, step-by-step actionable guidance.',
+      ].join(' ');
+
+      const llmRes = await executeLlmPrompt({
+        provider: effectiveProvider,
+        prompt: message,
+        systemInstruction,
+        messages: history,
+      });
+
+      const replyText = llmRes.liveApiUsed
+        ? llmRes.output
+        : locale === 'pt-BR'
+          ? `Recebi sua solicitação: "${message}". Para respostas completas geradas por IA ao vivo, o administrador do sistema deve configurar a chave de API do HubAgy (modelo padrão: gemini-helium-low) ou OpenRouter em Configurações → Motor de IA (Sistema).`
+          : locale === 'es'
+            ? `Recibí tu solicitud: "${message}". Para respuestas de IA en vivo, el administrador del sistema debe configurar la clave API de HubAgy (modelo predeterminado: gemini-helium-low) u OpenRouter en Configuración → Motor de IA (Sistema).`
+            : `I received your request: "${message}". For live AI responses, the system administrator should configure the HubAgy (default model: gemini-helium-low) or OpenRouter API key in Settings → AI Engine (System).`;
+
+      dbRepo.appendAuditLog({
+        actorId: req.auth!.sub,
+        actorEmail: req.auth!.email,
+        actorRole: req.auth!.role,
+        action: 'ASK_AI_CHAT_EXECUTED',
+        category: 'llm',
+        resource: '/api/v1/ask-ai/chat',
+        status: 'success',
+        ipAddress: getClientIp(req),
+        latencyMs: Date.now() - start,
+        metadata: {
+          scope,
+          provider: llmRes.provider,
+          model: llmRes.model,
+          liveApiUsed: llmRes.liveApiUsed,
+        },
+      });
+
+      res.json({
+        reply: replyText,
+        aiMeta: {
+          provider: llmRes.provider,
+          model: llmRes.model,
+          liveApiUsed: llmRes.liveApiUsed,
+          latencyMs: llmRes.latencyMs,
+        },
+      });
     })
   );
 
