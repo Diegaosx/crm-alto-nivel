@@ -20,6 +20,7 @@ import {
 } from '@kore-base/shared';
 import { ShieldAlert } from 'lucide-react';
 import { apiFetch } from '../../api';
+import { isChunkLoadError, tryRecoverFromChunkError } from '../../chunkRecovery';
 import { CommandPaletteModal } from './CommandPaletteModal';
 import { CrmModulePlaceholder } from './CrmModulePlaceholder';
 import { GhlHeader } from './GhlHeader';
@@ -175,43 +176,88 @@ function formatWalletPill(wallet: CrmWallet | null): string {
 
 interface ModuleErrorBoundaryProps {
   resetKey: string;
+  locale: Locale;
   children: React.ReactNode;
 }
 
 interface ModuleErrorBoundaryState {
   errorMessage: string | null;
+  isChunkError: boolean;
 }
 
 class ModuleErrorBoundary extends React.Component<
   ModuleErrorBoundaryProps,
   ModuleErrorBoundaryState
 > {
-  state: ModuleErrorBoundaryState = { errorMessage: null };
+  state: ModuleErrorBoundaryState = { errorMessage: null, isChunkError: false };
 
   static getDerivedStateFromError(error: Error): ModuleErrorBoundaryState {
-    return { errorMessage: error?.message || 'Unexpected module render error' };
+    return {
+      errorMessage: error?.message || 'Unexpected module render error',
+      isChunkError: isChunkLoadError(error),
+    };
+  }
+
+  componentDidCatch(error: Error): void {
+    if (isChunkLoadError(error)) {
+      tryRecoverFromChunkError();
+    }
   }
 
   componentDidUpdate(prevProps: ModuleErrorBoundaryProps): void {
     if (prevProps.resetKey !== this.props.resetKey && this.state.errorMessage) {
-      this.setState({ errorMessage: null });
+      this.setState({ errorMessage: null, isChunkError: false });
     }
   }
 
   render(): React.ReactNode {
     if (this.state.errorMessage) {
+      const { locale } = this.props;
+      const title = this.state.isChunkError
+        ? locale === 'es'
+          ? 'Nueva versión disponible'
+          : locale === 'en'
+            ? 'A new version is available'
+            : 'Nova versão disponível'
+        : locale === 'es'
+          ? 'No se pudo cargar esta vista'
+          : locale === 'en'
+            ? 'Unable to load this workspace view'
+            : 'Não foi possível carregar esta página';
+      const detail = this.state.isChunkError
+        ? locale === 'es'
+          ? 'El sistema fue actualizado. Recarga la página para abrir este módulo.'
+          : locale === 'en'
+            ? 'The app was updated. Reload the page to open this module.'
+            : 'O sistema foi atualizado. Recarregue a página para abrir este módulo.'
+        : this.state.errorMessage;
+      const actionLabel = this.state.isChunkError
+        ? locale === 'es'
+          ? 'Recargar página'
+          : locale === 'en'
+            ? 'Reload page'
+            : 'Recarregar página'
+        : locale === 'es'
+          ? 'Reintentar módulo'
+          : locale === 'en'
+            ? 'Retry module'
+            : 'Tentar novamente';
       return (
         <div className="bg-white border border-rose-200 rounded-xl p-6 max-w-xl mx-auto my-8 space-y-3 text-xs">
-          <div className="font-bold text-rose-700 text-sm">
-            Unable to load this workspace view
-          </div>
-          <p className="text-slate-600 font-mono break-all">{this.state.errorMessage}</p>
+          <div className="font-bold text-rose-700 text-sm">{title}</div>
+          <p className="text-slate-600 font-mono break-all">{detail}</p>
           <button
             type="button"
-            onClick={() => this.setState({ errorMessage: null })}
+            onClick={() => {
+              if (this.state.isChunkError) {
+                window.location.reload();
+              } else {
+                this.setState({ errorMessage: null, isChunkError: false });
+              }
+            }}
             className="px-3.5 py-2 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer hover:bg-slate-800"
           >
-            Retry module
+            {actionLabel}
           </button>
         </div>
       );
@@ -1192,7 +1238,7 @@ export function GhlShellLayout({
               !activeSubPath.startsWith('/calendars/appointments') &&
               !activeSubPath.startsWith('/settings/calendars'))
               ? 'flex-1 overflow-y-auto bg-white'
-              : 'flex-1 overflow-y-auto p-4 sm:p-6'
+              : 'flex-1 overflow-y-auto px-3 sm:px-4 py-4 sm:py-5'
           }
         >
           <div
@@ -1205,10 +1251,11 @@ export function GhlShellLayout({
                 !activeSubPath.startsWith('/calendars/appointments') &&
                 !activeSubPath.startsWith('/settings/calendars'))
                 ? 'w-full min-h-full'
-                : 'max-w-7xl w-full mx-auto'
+                : 'w-full'
             }
           >
             <ModuleErrorBoundary
+              locale={locale}
               resetKey={`${mode}:${activeLocation?.id || ''}:${activeSubModule}:${activeSubSetting}:${activeAgencyModule}:${activeAgencySetting}:${activeSubPath}`}
             >
               <Suspense

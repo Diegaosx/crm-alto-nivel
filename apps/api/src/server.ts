@@ -3568,8 +3568,12 @@ async function startServer() {
       express.static(path.join(env.ADMIN_DIST_DIR, 'assets'), {
         immutable: true,
         maxAge: '1y',
-        fallthrough: false,
-      })
+        fallthrough: true,
+      }),
+      (_req: Request, res: Response) => {
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(404).type('text/plain').send('Asset not found');
+      }
     );
     app.use(
       express.static(env.ADMIN_DIST_DIR, {

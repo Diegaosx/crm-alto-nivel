@@ -200,7 +200,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ token, locale }) => 
   ];
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-6 w-full">
       <h1 className="text-xl font-bold tracking-tight text-slate-900">{t.settings.title}</h1>
 
       {errorMsg && (

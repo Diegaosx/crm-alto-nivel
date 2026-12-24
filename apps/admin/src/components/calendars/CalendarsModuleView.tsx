@@ -591,7 +591,7 @@ export function CalendarsModuleView({
             : 'Week view';
 
   return (
-    <div className={activeTab === 'view' ? 'h-full min-h-[calc(100dvh-50px)] flex flex-col bg-white overflow-hidden' : 'p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-4'}>
+    <div className={activeTab === 'view' ? 'h-full min-h-[calc(100dvh-50px)] flex flex-col bg-white overflow-hidden' : 'w-full space-y-4'}>
       {/* TAB 1: CALENDAR VIEW — Exact GHL v2 Single Toolbar + 24h Hourly Grid + Manage View Sidebar */}
       {activeTab === 'view' && (
         <div className="flex-1 flex min-h-0 overflow-hidden">

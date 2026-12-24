@@ -386,7 +386,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     .toUpperCase();
 
   return (
-    <div className="space-y-6 max-w-5xl">
+    <div className="space-y-6 w-full">
       <h1 className="text-xl font-bold tracking-tight text-slate-900">{t.profile.title}</h1>
 
       {requireAdminMfaSetup && !user.twoFactorEnabled && (

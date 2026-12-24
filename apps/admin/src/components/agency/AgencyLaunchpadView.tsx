@@ -788,8 +788,8 @@ export const AgencyLaunchpadView: React.FC<AgencyLaunchpadViewProps> = ({
       </aside>
 
       {/* Right Main Setup Task List */}
-      <section className="flex-1 min-w-0 px-6 lg:px-10 xl:px-14 py-8 bg-white">
-        <div className="max-w-5xl space-y-5">
+      <section className="flex-1 min-w-0 px-5 lg:px-8 py-6 bg-white">
+        <div className="w-full space-y-5">
           {/* Greeting */}
           <h1 className="text-[15.5px] font-semibold text-slate-900">
             {locale === 'pt-BR'
