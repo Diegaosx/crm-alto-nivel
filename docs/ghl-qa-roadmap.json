@@ -1,0 +1,81 @@
+{
+  "project": "CRM Alto Nivel — QA ao Vivo, Paridade 100% GoHighLevel v2 e Refinamento de Producao",
+  "repository": "Diegaosx/crm-alto-nivel",
+  "productionUrls": [
+    "https://crm.hubagy.com",
+    "https://crm-alto-nivel-production.up.railway.app"
+  ],
+  "dockerImage": "ghcr.io/diegaosx/crm-alto-nivel:latest",
+  "turboStaticUrl": "https://turbo-static.hubagy.com",
+  "referenceAccount": "https://app.gohighlevel.com/ (Sub-Account Diegao + Agency View)",
+  "supportedLocales": ["pt-BR", "es", "en"],
+  "excludedFeatures": ["GoHighLevel Official Support Chat"],
+  "planDoc": "docs/PLANO_QA_PARIDADE_GHL.md",
+  "checklistDoc": "docs/CHECKLIST-QA-PARIDADE.md",
+  "sprints": [
+    {
+      "id": "QA-01-SHELL-NAV-ROUTES",
+      "order": 1,
+      "title": "Shell Global, Abas Unicas sem Duplicacao, Full-Width, Posicao Collapse/Switcher GHL, Rotas/Aliases e Botoes sem Duplo +",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    },
+    {
+      "id": "QA-02-I18N-DIACRITICS-CLEANUP",
+      "order": 2,
+      "title": "Padronizacao 100% i18n (pt-BR com Acentuacao Nativa, es e en) + Eliminacao Total de Ingles Vazando + Teste de Regressao i18n",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    },
+    {
+      "id": "QA-03-ONBOARDING-DASHBOARD-PARITY",
+      "order": 3,
+      "title": "Paridade 100% GoHighLevel em Ask AI Onboarding (Chat Contextual + LLM Gateway + 63 Ativos) e Dashboard (Widgets, Dropdown Pipeline, Barras Horizontais, Funil Cumulativo/Proxima Etapa)",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    },
+    {
+      "id": "QA-04-CORE-CRM-CONVERSATIONS-CALENDARS-CONTACTS-OPPS",
+      "order": 4,
+      "title": "QA Profundo e Paridade: Conversas 3 Colunas Edge-to-Edge sem Overflow, Calendarios Grade Horaria/Drawer, Contatos Smart Lists/14 Acoes/Ficha 360 e Oportunidades Kanban Full-Width",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    },
+    {
+      "id": "QA-05-PAYMENTS-AUTOMATION-AI",
+      "order": 5,
+      "title": "QA Profundo: Pagamentos (11 Abas + 7 Settings + SHA-256), Automacao (Workflow Visual Canvas Builder Completo), AI Studio (LLM + Publish) e Agentes de IA (8 Abas)",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    },
+    {
+      "id": "QA-06-MARKETING-SITES-TURBOSTATIC",
+      "order": 6,
+      "title": "QA Profundo: Marketing (Social Planner GHL Multi-Rede/Calendario/CSV + 9 Abas), Sites (13 Abas + Templates Library) e Ponte Real SSO/HMAC com Turbo-Static",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    },
+    {
+      "id": "QA-07-MEMBERSHIPS-MEDIA-REP-REPORTING-MKT-SETTINGS-AGENCY",
+      "order": 7,
+      "title": "QA Profundo: Membros, Midia (Upload Real/Magic Bytes), Reputacao, Relatorios, App Marketplace, 22 Configuracoes de Sub-Conta e Visao da Agencia (20 Modulos + 21 Settings)",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    },
+    {
+      "id": "QA-08-POSTGRES-UNIFICATION-SECURITY-E2E",
+      "order": 8,
+      "title": "Migracao Unificada dos Stores S04-S12 para PostgreSQL (com migracao automatica de DATA_DIR), Auditoria de Seguranca/CSP crm.hubagy.com e Suite Smoke E2E Producao",
+      "status": "pending",
+      "commit": null,
+      "completedAt": null
+    }
+  ]
+}
