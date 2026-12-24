@@ -1,5 +1,6 @@
 import { RequestHandler, Response, Router } from 'express';
 import {
+  LLMProviderId,
   SNAPSHOT_ASSET_GROUPS,
   SnapshotAssetGroupKey,
 } from '@kore-base/shared';
@@ -11,6 +12,7 @@ import {
   requireAgencyAccess,
   requireLocationAccess,
 } from '../security/crm-rbac';
+import { executeLlmPrompt } from '../services/llm-gateway';
 import { turboStaticBridge } from '../services/turbo-static-bridge';
 
 function auditS12(
@@ -692,6 +694,257 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
     requireAgencyAccess({ requireAdmin: true }),
     (req: CrmAuthenticatedRequest, res: Response) => {
       res.json({ mobileApp: crmS12Store.updateMobileApp(req.crmAgency!.id, req.body || {}) });
+    }
+  );
+
+  // ==========================================================================
+  // 3. AGENCY LAUNCHPAD & ASK AI COPILOT THREADS (CRUD + HUBAGY/OPENROUTER)
+  // ==========================================================================
+  router.get(
+    '/agencies/:agencyId/launchpad',
+    requireAgencyAccess({ requireAdmin: false }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const agencyId = req.crmAgency!.id;
+      const launchpad = crmS12Store.getAgencyLaunchpad(agencyId);
+      const settings = crmS12Store.getAgencySettings(agencyId);
+      const locations = crmStore.listLocationsByAgency(agencyId);
+      const snapshots = crmS12Store.listSnapshots(agencyId);
+      const autoCompleted = new Set<string>(launchpad.completedTaskKeys);
+      if (settings.stripeConnected) autoCompleted.add('connect_stripe_saas');
+      if (settings.whiteLabelDomain) autoCompleted.add('setup_whitelabel_domain');
+      if (settings.apiDomain) autoCompleted.add('setup_api_domain');
+      if (settings.phoneConfigured) autoCompleted.add('setup_phone_services');
+      if (locations.length > 0) autoCompleted.add('create_subaccount');
+      if (snapshots.length > 0) autoCompleted.add('create_load_snapshot');
+      res.json({
+        launchpad: {
+          ...launchpad,
+          completedTaskKeys: Array.from(autoCompleted),
+        },
+        stats: {
+          locationsCount: locations.length,
+          snapshotsCount: snapshots.length,
+          stripeConnected: settings.stripeConnected,
+        },
+      });
+    }
+  );
+
+  router.put(
+    '/agencies/:agencyId/launchpad/tasks/:taskKey',
+    requireAgencyAccess({ requireAdmin: false }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const taskKey = String(req.params.taskKey || '').replace(/[^a-z0-9_]/gi, '').slice(0, 64);
+      if (!taskKey) {
+        res.status(400).json({ error: 'Invalid taskKey' });
+        return;
+      }
+      const completed = Boolean(req.body?.completed);
+      const launchpad = crmS12Store.setAgencyLaunchpadTask(req.crmAgency!.id, taskKey, completed);
+      res.json({ launchpad });
+    }
+  );
+
+  router.post(
+    '/agencies/:agencyId/launchpad/book-call',
+    requireAgencyAccess({ requireAdmin: false }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const launchpad = crmS12Store.setAgencyLaunchpadCallBooked(req.crmAgency!.id, true);
+      res.json({ launchpad });
+    }
+  );
+
+  router.get(
+    '/agencies/:agencyId/ask-ai/threads',
+    requireAgencyAccess({ requireAdmin: false }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const threads = crmS12Store.listAgencyAskAiThreads(req.crmAgency!.id);
+      res.json({ threads });
+    }
+  );
+
+  router.post(
+    '/agencies/:agencyId/ask-ai/threads',
+    requireAgencyAccess({ requireAdmin: false }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const title = typeof req.body?.title === 'string' ? req.body.title : 'New chat';
+      const thread = crmS12Store.createAgencyAskAiThread(req.crmAgency!.id, title);
+      res.status(201).json({ thread });
+    }
+  );
+
+  router.patch(
+    '/agencies/:agencyId/ask-ai/threads/:threadId',
+    requireAgencyAccess({ requireAdmin: false }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const title = String(req.body?.title || '').trim();
+      if (!title) {
+        res.status(400).json({ error: 'title is required' });
+        return;
+      }
+      const thread = crmS12Store.renameAgencyAskAiThread(req.crmAgency!.id, req.params.threadId, title);
+      if (!thread) {
+        res.status(404).json({ error: 'Thread not found' });
+        return;
+      }
+      res.json({ thread });
+    }
+  );
+
+  router.delete(
+    '/agencies/:agencyId/ask-ai/threads/:threadId',
+    requireAgencyAccess({ requireAdmin: false }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const deleted = crmS12Store.deleteAgencyAskAiThread(req.crmAgency!.id, req.params.threadId);
+      if (!deleted) {
+        res.status(404).json({ error: 'Thread not found' });
+        return;
+      }
+      res.json({ deleted: true });
+    }
+  );
+
+  router.post(
+    '/agencies/:agencyId/ask-ai/threads/:threadId/messages',
+    requireAgencyAccess({ requireAdmin: false }),
+    async (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const agencyId = req.crmAgency!.id;
+      const threadId = req.params.threadId;
+      const message = String(req.body?.message || '').trim().slice(0, 2000);
+      if (!message) {
+        res.status(400).json({ error: 'message is required' });
+        return;
+      }
+      let existing = crmS12Store.getAgencyAskAiThread(agencyId, threadId);
+      if (!existing) {
+        res.status(404).json({ error: 'Thread not found' });
+        return;
+      }
+
+      const askBeforeChanges = Boolean(req.body?.askBeforeChanges ?? true);
+      const locale = String(req.body?.locale || 'en');
+      const mentionedLocationIds = Array.isArray(req.body?.mentionedLocationIds)
+        ? req.body.mentionedLocationIds.map(String).slice(0, 10)
+        : [];
+      const locations = crmStore.listLocationsByAgency(agencyId);
+      const mentionedNames = locations
+        .filter((l) => mentionedLocationIds.includes(l.id))
+        .map((l) => `${l.friendlyName} (${l.id})`);
+
+      const engineCfg = dbRepo.getSafePlatformAiSettings();
+      const requestedProvider = String(req.body?.provider || 'auto');
+      const allowedProviders: LLMProviderId[] = ['hubagy', 'openrouter', 'gemini', 'llama'];
+      const selectedProvider: LLMProviderId | 'auto' =
+        engineCfg.allowUserProviderOverride &&
+        allowedProviders.includes(requestedProvider as LLMProviderId)
+          ? (requestedProvider as LLMProviderId)
+          : 'auto';
+
+      const langName =
+        locale === 'pt-BR'
+          ? 'Português do Brasil (com acentuação correta)'
+          : locale === 'es'
+            ? 'Español natural'
+            : 'English';
+
+      const systemInstruction = [
+        `You are Ask AI, the Agency Copilot inside CRM Alto Nível (GoHighLevel v2 compatible).`,
+        `Always respond in ${langName}, concisely and accurately.`,
+        `Agency: "${req.crmAgency!.name}" with ${locations.length} sub-account(s): ${locations.slice(0, 15).map((l) => l.friendlyName).join(', ') || 'none'}.`,
+        mentionedNames.length > 0 ? `Focused sub-accounts mentioned with @: ${mentionedNames.join(', ')}.` : '',
+        askBeforeChanges
+          ? `Safety rule ACTIVE: "Ask before changes" is ON. Never assume mutating actions were executed; propose the exact change and ask for confirmation.`
+          : `Auto-execution mode is enabled for approved operations.`,
+      ]
+        .filter(Boolean)
+        .join(' ');
+
+      const updatedWithUser = crmS12Store.appendAgencyAskAiMessage(agencyId, threadId, {
+        role: 'user',
+        text: message,
+        mentionedLocationIds,
+      });
+      existing = updatedWithUser ?? existing;
+
+      const requestedModel =
+        typeof req.body?.model === 'string' && req.body.model.trim()
+          ? req.body.model.trim().slice(0, 120)
+          : existing.selectedModel || undefined;
+      const requestedMode: 'chat' | 'agent' =
+        req.body?.mode === 'agent' ? 'agent' : req.body?.mode === 'chat' ? 'chat' : existing.defaultMode || 'chat';
+
+      const llmRes = await executeLlmPrompt({
+        provider: selectedProvider,
+        prompt: message,
+        systemInstruction,
+        messages: existing.messages.slice(-12).map((m) => ({
+          role: m.role,
+          content: m.text,
+        })),
+        modelOverride: requestedModel,
+        conversationId: existing.hubagyConversationId,
+        mode: requestedMode,
+      });
+
+      if (llmRes.conversationId || requestedModel || requestedMode) {
+        crmS12Store.updateAgencyAskAiThreadMeta(agencyId, threadId, {
+          ...(llmRes.conversationId ? { hubagyConversationId: llmRes.conversationId } : {}),
+          ...(requestedModel ? { selectedModel: requestedModel } : {}),
+          defaultMode: requestedMode,
+        });
+      }
+
+      const mutatingHint = /\b(create|delete|remove|update|change|send|launch|pause|criar|excluir|apagar|alterar|enviar|borrar|cambiar|crear)\b/i.test(
+        message
+      );
+      let replyText = llmRes.output;
+      if (!llmRes.liveApiUsed) {
+        const focusLabel =
+          mentionedNames.length > 0
+            ? mentionedNames.join(', ')
+            : `${locations.length} sub-account(s)`;
+        replyText =
+          locale === 'pt-BR'
+            ? askBeforeChanges && mutatingHint
+              ? `Modo seguro ativo ("Perguntar antes de alterar"). Analisei seu pedido para ${focusLabel}: "${message}". Confirme para prosseguir. (Configure HubAgy ou OpenRouter ao vivo em Configurações → Motor de IA.)`
+              : `Entendi sua solicitação sobre ${focusLabel}: "${message}". A agência possui ${locations.length} sub-conta(s) ativa(s). Para respostas geradas por IA ao vivo (HubAgy gemini-helium-low / OpenRouter), ative a chave em Configurações → Motor de IA.`
+            : locale === 'es'
+              ? askBeforeChanges && mutatingHint
+                ? `Modo seguro activo ("Preguntar antes de cambiar"). Analicé tu solicitud para ${focusLabel}: "${message}". Confirma para continuar.`
+                : `Entendí tu solicitud sobre ${focusLabel}: "${message}". La agencia tiene ${locations.length} subcuenta(s). Configura HubAgy u OpenRouter en Configuración → Motor de IA para respuestas en vivo.`
+              : askBeforeChanges && mutatingHint
+                ? `Safe mode is ON ("Ask before changes"). I prepared a plan for ${focusLabel} based on: "${message}". Please confirm before executing.`
+                : `I reviewed your request across ${focusLabel}: "${message}". Your agency currently manages ${locations.length} sub-account(s). Configure HubAgy (gemini-helium-low) or OpenRouter in Settings → AI Engine for live AI responses.`;
+      }
+
+      const finalThread = crmS12Store.appendAgencyAskAiMessage(agencyId, threadId, {
+        role: 'assistant',
+        text: replyText,
+        provider: llmRes.provider,
+        model: llmRes.model,
+        liveApiUsed: llmRes.liveApiUsed,
+        requiresConfirmation: askBeforeChanges && mutatingHint,
+      });
+
+      auditS12(req, start, 'AGENCY_ASK_AI_CHAT', req.originalUrl, {
+        threadId,
+        provider: llmRes.provider,
+        model: llmRes.model,
+        liveApiUsed: llmRes.liveApiUsed,
+      });
+
+      res.json({
+        thread: finalThread,
+        aiMeta: {
+          provider: llmRes.provider,
+          model: llmRes.model,
+          liveApiUsed: llmRes.liveApiUsed,
+          latencyMs: llmRes.latencyMs,
+          conversationId: llmRes.conversationId || finalThread?.hubagyConversationId,
+          mode: requestedMode,
+        },
+      });
     }
   );
 

@@ -29,11 +29,16 @@ type RecommendedCatalog = Record<LLMProviderId, Array<{ id: string; label: strin
 
 const DEFAULT_RECOMMENDED: RecommendedCatalog = {
   hubagy: [
-    { id: 'gemini-helium-low', label: 'Gemini Helium Low (Padrão HubAgy · Rápido)' },
-    { id: 'gemini-helium-medium', label: 'Gemini Helium Medium' },
-    { id: 'gemini-helium-high', label: 'Gemini Helium High' },
-    { id: 'gemini-4-hydrogen-low', label: 'Gemini 4 Hydrogen Low' },
-    { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5 (via HubAgy)' },
+    { id: 'gemini-helium-low', label: 'Gemini Helium (Low · Padrão HubAgy)' },
+    { id: 'gemini-helium-medium', label: 'Gemini Helium (Medium)' },
+    { id: 'gemini-helium-high', label: 'Gemini Helium (High)' },
+    { id: 'gemini-helium-xhigh', label: 'Gemini Helium (Extra High)' },
+    { id: 'gemini-4-hydrogen-low', label: 'Gemini 4 Hydrogen (Low)' },
+    { id: 'gemini-4-hydrogen-medium', label: 'Gemini 4 Hydrogen (Medium)' },
+    { id: 'gemini-4-hydrogen-high', label: 'Gemini 4 Hydrogen (High)' },
+    { id: 'claude-opus-5.5', label: 'Claude Opus 5.5 (Beta Antigravity)' },
+    { id: 'beta-opus-5-5', label: 'Claude Opus 5.5 Beta' },
+    { id: 'claude-3-7-sonnet-20250219', label: 'Claude 3.7 Sonnet (Compatibilidade)' },
   ],
   openrouter: [
     { id: 'meta-llama/llama-3.3-70b-instruct', label: 'Meta Llama 3.3 70B Instruct' },

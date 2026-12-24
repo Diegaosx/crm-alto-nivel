@@ -19,6 +19,8 @@ export interface LLMExecutionResult {
   latencyMs: number;
   liveApiUsed: boolean;
   errorReason?: string;
+  conversationId?: string;
+  mode?: 'chat' | 'agent';
 }
 
 export const RECOMMENDED_AI_MODELS: Record<
@@ -26,13 +28,16 @@ export const RECOMMENDED_AI_MODELS: Record<
   Array<{ id: string; label: string }>
 > = {
   hubagy: [
-    { id: 'gemini-helium-low', label: 'Gemini Helium Low (Padrão HubAgy · Rápido)' },
-    { id: 'gemini-helium-medium', label: 'Gemini Helium Medium (Equilibrado)' },
-    { id: 'gemini-helium-high', label: 'Gemini Helium High (Alta capacidade)' },
-    { id: 'gemini-4-hydrogen-low', label: 'Gemini 4 Hydrogen Low' },
-    { id: 'gemini-4-hydrogen-medium', label: 'Gemini 4 Hydrogen Medium' },
-    { id: 'gemini-4-hydrogen-high', label: 'Gemini 4 Hydrogen High' },
-    { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5 (via HubAgy)' },
+    { id: 'gemini-helium-low', label: 'Gemini Helium (Low · Padrão HubAgy)' },
+    { id: 'gemini-helium-medium', label: 'Gemini Helium (Medium)' },
+    { id: 'gemini-helium-high', label: 'Gemini Helium (High)' },
+    { id: 'gemini-helium-xhigh', label: 'Gemini Helium (Extra High)' },
+    { id: 'gemini-4-hydrogen-low', label: 'Gemini 4 Hydrogen (Low)' },
+    { id: 'gemini-4-hydrogen-medium', label: 'Gemini 4 Hydrogen (Medium)' },
+    { id: 'gemini-4-hydrogen-high', label: 'Gemini 4 Hydrogen (High)' },
+    { id: 'claude-opus-5.5', label: 'Claude Opus 5.5 (Beta Antigravity)' },
+    { id: 'beta-opus-5-5', label: 'Claude Opus 5.5 Beta' },
+    { id: 'claude-3-7-sonnet-20250219', label: 'Claude 3.7 Sonnet (Compatibilidade)' },
   ],
   openrouter: [
     { id: 'meta-llama/llama-3.3-70b-instruct', label: 'Meta Llama 3.3 70B Instruct' },
@@ -127,28 +132,40 @@ async function callHubagyApi(params: {
   messages: LLMChatMessage[];
   temperature: number;
   maxTokens: number;
-}): Promise<{ text: string; modelUsed: string }> {
+  conversationId?: string;
+  mode?: 'chat' | 'agent';
+}): Promise<{ text: string; modelUsed: string; conversationId?: string }> {
   const safeBase = assertSafeAiProviderBaseUrl(params.baseUrl);
   const systemText = params.systemInstruction?.trim() || 'You are a helpful CRM AI assistant.';
+  const isAgentMode = params.mode === 'agent';
+  const cleanConvId = params.conversationId?.trim() || undefined;
+  const timeoutMs = Math.max(env.LLM_TIMEOUT_MS, 120000);
 
   if (params.protocol === 'openai') {
-    const res = await fetch(`${safeBase}/chat/completions`, {
+    const endpoint = isAgentMode
+      ? `${safeBase}/agent/chat/completions`
+      : `${safeBase}/chat/completions`;
+    const res = await fetch(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${params.apiKey}`,
         'User-Agent': 'CRM-Alto-Nivel-AI/1.0',
+        ...(cleanConvId ? { 'X-Conversation-Id': cleanConvId } : {}),
+        ...(isAgentMode ? { 'x-mode': 'agent' } : {}),
       },
       body: JSON.stringify({
         model: params.model,
         temperature: params.temperature,
         max_tokens: params.maxTokens,
+        ...(cleanConvId ? { conversation_id: cleanConvId } : {}),
+        ...(isAgentMode ? { mode: 'agent' } : {}),
         messages: [
           { role: 'system', content: systemText },
           ...params.messages.map((m) => ({ role: m.role, content: m.content })),
         ],
       }),
-      signal: AbortSignal.timeout(env.LLM_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
 
     const bodyText = await res.text();
@@ -157,32 +174,48 @@ async function callHubagyApi(params: {
     }
     const data = JSON.parse(bodyText) as {
       model?: string;
+      agy_conversation_id?: string;
+      conversation_id?: string;
       choices?: Array<{ message?: { content?: string } }>;
     };
     const text = data.choices?.[0]?.message?.content?.trim() || '';
     if (!text) {
       throw new Error('HubAgy retornou resposta vazia.');
     }
-    return { text, modelUsed: data.model || params.model };
+    const returnedConvId =
+      data.agy_conversation_id ||
+      data.conversation_id ||
+      res.headers.get('x-conversation-id') ||
+      cleanConvId;
+    return {
+      text,
+      modelUsed: data.model || params.model,
+      conversationId: returnedConvId || undefined,
+    };
   }
 
-  // Default HubAgy protocol: Anthropic Messages API (POST /v1/messages + x-api-key)
-  const res = await fetch(`${safeBase}/messages`, {
+  // Anthropic Messages API (POST /v1/messages + x-api-key)
+  const endpoint = isAgentMode ? `${safeBase}/agent/messages` : `${safeBase}/messages`;
+  const res = await fetch(endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'x-api-key': params.apiKey,
       'anthropic-version': '2023-06-01',
       'User-Agent': 'CRM-Alto-Nivel-AI/1.0',
+      ...(cleanConvId ? { 'X-Conversation-Id': cleanConvId } : {}),
+      ...(isAgentMode ? { 'x-mode': 'agent' } : {}),
     },
     body: JSON.stringify({
       model: params.model,
       system: systemText,
       temperature: params.temperature,
       max_tokens: params.maxTokens,
+      ...(cleanConvId ? { conversation_id: cleanConvId } : {}),
+      ...(isAgentMode ? { mode: 'agent' } : {}),
       messages: params.messages.map((m) => ({ role: m.role, content: m.content })),
     }),
-    signal: AbortSignal.timeout(env.LLM_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   const bodyText = await res.text();
@@ -191,6 +224,8 @@ async function callHubagyApi(params: {
   }
   const data = JSON.parse(bodyText) as {
     model?: string;
+    agy_conversation_id?: string;
+    conversation_id?: string;
     content?: Array<{ type?: string; text?: string }>;
   };
   const text = Array.isArray(data.content)
@@ -203,7 +238,16 @@ async function callHubagyApi(params: {
   if (!text) {
     throw new Error('HubAgy retornou resposta vazia.');
   }
-  return { text, modelUsed: data.model || params.model };
+  const returnedConvId =
+    data.agy_conversation_id ||
+    data.conversation_id ||
+    res.headers.get('x-conversation-id') ||
+    cleanConvId;
+  return {
+    text,
+    modelUsed: data.model || params.model,
+    conversationId: returnedConvId || undefined,
+  };
 }
 
 async function callOpenRouterApi(params: {
@@ -259,15 +303,21 @@ async function callSingleProvider(params: {
   prompt: string;
   systemInstruction?: string;
   messages?: LLMChatMessage[];
+  modelOverride?: string;
+  conversationId?: string;
+  mode?: 'chat' | 'agent';
 }): Promise<LLMExecutionResult> {
   const start = Date.now();
   const cleanPrompt = params.prompt.trim();
   const cfg = dbRepo.getStoredPlatformAiSettings();
   const conversation = buildConversationMessages(cleanPrompt, params.messages);
+  const requestedModel = params.modelOverride?.trim() || undefined;
+  const effectiveMode: 'chat' | 'agent' = params.mode === 'agent' ? 'agent' : 'chat';
 
   // 1. HUBAGY (Painel AGY Gateway — default model: gemini-helium-low, editable)
   if (params.provider === 'hubagy') {
-    const modelName = cfg.hubagy.model || env.HUBAGY_DEFAULT_MODEL || 'gemini-helium-low';
+    const modelName =
+      requestedModel || cfg.hubagy.model || env.HUBAGY_DEFAULT_MODEL || 'gemini-helium-low';
     const apiKey = dbRepo.decryptPlatformAiKey('hubagy');
     if (apiKey) {
       try {
@@ -280,6 +330,8 @@ async function callSingleProvider(params: {
           messages: conversation,
           temperature: cfg.hubagy.temperature,
           maxTokens: cfg.hubagy.maxTokens,
+          conversationId: params.conversationId,
+          mode: effectiveMode,
         });
         return {
           provider: 'hubagy',
@@ -287,6 +339,8 @@ async function callSingleProvider(params: {
           output: res.text,
           latencyMs: Date.now() - start,
           liveApiUsed: true,
+          conversationId: res.conversationId,
+          mode: effectiveMode,
         };
       } catch (err: unknown) {
         const reason = err instanceof Error ? err.message : String(err);
@@ -298,6 +352,7 @@ async function callSingleProvider(params: {
           latencyMs: Date.now() - start,
           liveApiUsed: false,
           errorReason: reason,
+          mode: effectiveMode,
         };
       }
     }
@@ -487,6 +542,9 @@ export async function executeLlmPrompt(params: {
   systemInstruction?: string;
   messages?: LLMChatMessage[];
   allowFallback?: boolean;
+  modelOverride?: string;
+  conversationId?: string;
+  mode?: 'chat' | 'agent';
 }): Promise<LLMExecutionResult> {
   const cfg = dbRepo.getStoredPlatformAiSettings();
   const primaryProvider: LLMProviderId =
@@ -497,6 +555,9 @@ export async function executeLlmPrompt(params: {
     prompt: params.prompt,
     systemInstruction: params.systemInstruction,
     messages: params.messages,
+    modelOverride: params.modelOverride,
+    conversationId: params.conversationId,
+    mode: params.mode,
   });
 
   if (
@@ -520,6 +581,70 @@ export async function executeLlmPrompt(params: {
   }
 
   return primaryResult;
+}
+
+/**
+ * Fetches live model catalog directly from the configured HubAgy gateway (`GET /v1/models`).
+ * Falls back cleanly to RECOMMENDED_AI_MODELS.hubagy if unreachable.
+ */
+export async function fetchHubagyLiveModels(): Promise<{
+  ok: boolean;
+  source: 'live' | 'fallback';
+  defaultModel: string;
+  models: Array<{ id: string; label: string; description?: string; contextWindow?: number; isDefault?: boolean }>;
+}> {
+  const cfg = dbRepo.getStoredPlatformAiSettings();
+  const defaultModel = cfg.hubagy.model || env.HUBAGY_DEFAULT_MODEL || 'gemini-helium-low';
+  const apiKey = dbRepo.decryptPlatformAiKey('hubagy') || '';
+  try {
+    const safeBase = assertSafeAiProviderBaseUrl(cfg.hubagy.baseUrl || env.HUBAGY_BASE_URL || 'https://ctrl.hubagy.com/v1');
+    const res = await fetch(`${safeBase}/models`, {
+      method: 'GET',
+      headers: {
+        ...(apiKey ? { 'x-api-key': apiKey, Authorization: `Bearer ${apiKey}` } : {}),
+        'User-Agent': 'CRM-Alto-Nivel-AI/1.0',
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        data?: Array<{
+          id?: string;
+          description?: string;
+          context_window?: number;
+          is_default?: boolean;
+        }>;
+      };
+      if (Array.isArray(data.data) && data.data.length > 0) {
+        return {
+          ok: true,
+          source: 'live',
+          defaultModel,
+          models: data.data
+            .filter((m) => typeof m.id === 'string' && m.id.trim().length > 0)
+            .map((m) => ({
+              id: m.id!.trim(),
+              label: m.is_default ? `${m.id!.trim()} (Padrão HubAgy)` : m.id!.trim(),
+              description: m.description,
+              contextWindow: m.context_window,
+              isDefault: Boolean(m.is_default),
+            })),
+        };
+      }
+    }
+  } catch {
+    // Fallback below
+  }
+  return {
+    ok: true,
+    source: 'fallback',
+    defaultModel,
+    models: RECOMMENDED_AI_MODELS.hubagy.map((m) => ({
+      id: m.id,
+      label: m.label,
+      isDefault: m.id === defaultModel,
+    })),
+  };
 }
 
 /**

@@ -68,6 +68,7 @@ import {
   RECOMMENDED_AI_MODELS,
   assertSafeAiProviderBaseUrl,
   executeLlmPrompt,
+  fetchHubagyLiveModels,
   testAiProviderConnection,
 } from './services/llm-gateway';
 import { mailService } from './services/mail-service';
@@ -3266,6 +3267,15 @@ async function startServer() {
   app.get('/api/v1/ai-engine/summary', requireAuth, (_req: AuthenticatedRequest, res: Response) => {
     res.json({ engine: dbRepo.getPublicAiEngineSummary() });
   });
+
+  app.get(
+    '/api/v1/ai-engine/hubagy/models',
+    requireAuth,
+    asyncHandler(async (_req: AuthenticatedRequest, res: Response) => {
+      const catalog = await fetchHubagyLiveModels();
+      res.json(catalog);
+    })
+  );
 
   app.post(
     '/api/v1/ask-ai/chat',

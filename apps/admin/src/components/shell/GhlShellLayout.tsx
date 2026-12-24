@@ -968,13 +968,19 @@ export function GhlShellLayout({
     }
 
     if (mode === 'agency' && activeAgency?.id) {
+      const firstName = (user.name || user.email || 'Admin').trim().split(/\s+/)[0];
       return (
         <AgencyViewModule
           token={token}
           agencyId={activeAgency.id}
           locale={locale}
           moduleKey={activeAgencyModule}
+          userFirstName={firstName}
+          userInitials={userInitials}
+          isSystemAdmin={isSystemAdmin}
           onSwitchToLocation={handleSelectLocation}
+          onNavigateModule={handleSelectAgencyModule}
+          onNavigateSetting={handleSelectAgencySetting}
         />
       );
     }
@@ -1157,8 +1163,32 @@ export function GhlShellLayout({
           onOpenProfileMenu={() => setActiveOverlay((p) => (p === 'profile' ? null : 'profile'))}
         />
 
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-          <div className="max-w-7xl w-full mx-auto">
+        <main
+          className={
+            (mode === 'agency' &&
+              (activeAgencyModule === 'launchpad' || activeAgencyModule === 'ask_ai_agency')) ||
+            (mode === 'sub_account' && activeSubModule === 'launchpad') ||
+            (mode === 'sub_account' &&
+              activeSubModule === 'calendars' &&
+              !activeSubPath.startsWith('/calendars/appointments') &&
+              !activeSubPath.startsWith('/settings/calendars'))
+              ? 'flex-1 overflow-y-auto bg-white'
+              : 'flex-1 overflow-y-auto p-4 sm:p-6'
+          }
+        >
+          <div
+            className={
+              (mode === 'agency' &&
+                (activeAgencyModule === 'launchpad' || activeAgencyModule === 'ask_ai_agency')) ||
+              (mode === 'sub_account' && activeSubModule === 'launchpad') ||
+              (mode === 'sub_account' &&
+                activeSubModule === 'calendars' &&
+                !activeSubPath.startsWith('/calendars/appointments') &&
+                !activeSubPath.startsWith('/settings/calendars'))
+                ? 'w-full min-h-full'
+                : 'max-w-7xl w-full mx-auto'
+            }
+          >
             <ModuleErrorBoundary
               resetKey={`${mode}:${activeLocation?.id || ''}:${activeSubModule}:${activeSubSetting}:${activeAgencyModule}:${activeAgencySetting}:${activeSubPath}`}
             >

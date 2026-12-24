@@ -369,6 +369,14 @@ export function AskAiOnboardingView({
     if (!text || chatSending) return;
     setChatSending(true);
     setChatInput('');
+    const optimisticMsg: OnboardingChatMessage = {
+      id: `opt-${Date.now()}`,
+      role: 'user',
+      text,
+      createdAt: new Date().toISOString(),
+    };
+    setChatHistory((prev) => [...prev, optimisticMsg]);
+    scrollToBottom();
     try {
       const res = await apiFetch(
         `/api/v1/locations/${encodeURIComponent(locationId)}/onboarding/chat?locale=${encodeURIComponent(locale)}`,
@@ -379,17 +387,21 @@ export function AskAiOnboardingView({
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-          message: text,
-          locale,
-          provider: selectedProvider,
-        }),
+            message: text,
+            locale,
+            provider: selectedProvider,
+          }),
         }
       );
       if (res.ok) {
         const data = await res.json();
         setChatHistory(data.chatHistory || []);
         scrollToBottom();
+      } else {
+        setChatHistory((prev) => prev.filter((m) => m.id !== optimisticMsg.id));
       }
+    } catch {
+      setChatHistory((prev) => prev.filter((m) => m.id !== optimisticMsg.id));
     } finally {
       setChatSending(false);
     }
@@ -1404,6 +1416,20 @@ export function AskAiOnboardingView({
                     </div>
                   </div>
                 ))}
+                {chatSending && (
+                  <div className="flex justify-start">
+                    <div className="px-3.5 py-2 rounded-2xl rounded-tl-sm bg-slate-100 border border-slate-200 text-xs text-slate-600 inline-flex items-center gap-2">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-violet-600 shrink-0" />
+                      <span>
+                        {locale === 'pt-BR'
+                          ? 'Processando com HubAgy...'
+                          : locale === 'es'
+                            ? 'Procesando con HubAgy...'
+                            : 'Thinking with HubAgy...'}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

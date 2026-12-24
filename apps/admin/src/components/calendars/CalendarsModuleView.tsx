@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   APPOINTMENT_STATUSES,
   AppointmentStatus,
@@ -18,13 +18,17 @@ import {
 } from '@kore-base/shared';
 import {
   CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Code2,
   Download,
   ExternalLink,
   Filter,
+  MoreVertical,
   Plus,
+  Search,
   Trash2,
   X,
 } from 'lucide-react';
@@ -42,12 +46,67 @@ interface CalendarsModuleViewProps {
 
 type MainTab = 'view' | 'appointments' | 'settings';
 type GridMode = 'day' | 'week' | 'month';
+type ViewTypeFilter = 'all' | 'appointments' | 'blocked';
+type CategoryFilter = 'meetings' | 'services' | 'rentals' | 'all';
 type ConfigTab =
   | 'meetingDetails'
   | 'availability'
   | 'formsPayment'
   | 'notifications'
   | 'customizations';
+
+const HOUR_HEIGHT_PX = 56;
+const HOURS_24 = Array.from({ length: 24 }, (_, i) => i);
+
+function formatLocalGmtOffset(): string {
+  const offsetMin = -new Date().getTimezoneOffset();
+  const sign = offsetMin >= 0 ? '+' : '-';
+  const abs = Math.abs(offsetMin);
+  const hh = String(Math.floor(abs / 60)).padStart(2, '0');
+  const mm = String(abs % 60).padStart(2, '0');
+  return `GMT ${sign}${hh}:${mm}`;
+}
+
+function formatHourLabel(hour: number, locale: Locale): string {
+  if (locale === 'en') {
+    if (hour === 0) return '12:00 AM';
+    if (hour < 12) return `${String(hour).padStart(2, '0')}:00 AM`;
+    if (hour === 12) return '12:00 PM';
+    return `${String(hour - 12).padStart(2, '0')}:00 PM`;
+  }
+  return `${String(hour).padStart(2, '0')}:00`;
+}
+
+function formatDateRangeLabel(days: Date[], gridMode: GridMode, locale: Locale): string {
+  if (days.length === 0) return '';
+  if (gridMode === 'day') {
+    return days[0].toLocaleDateString(locale, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  }
+  if (gridMode === 'month') {
+    const mid = days[Math.floor(days.length / 2)] || days[0];
+    return mid.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+  }
+  const first = days[0];
+  const last = days[days.length - 1];
+  if (first.getMonth() === last.getMonth()) {
+    const month = first.toLocaleDateString(locale, { month: 'short' });
+    return `${month} ${first.getDate()} – ${last.getDate()}, ${last.getFullYear()}`;
+  }
+  const m1 = first.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+  const m2 = last.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' });
+  return `${m1} – ${m2}`;
+}
+
+function dateKeyLocal(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
 export function CalendarsModuleView({
   token,
@@ -70,6 +129,17 @@ export function CalendarsModuleView({
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
   const [filterOpen, setFilterOpen] = useState(true);
   const [newMenuOpen, setNewMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [viewTypeFilter, setViewTypeFilter] = useState<ViewTypeFilter>('all');
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('meetings');
+  const [filterSearch, setFilterSearch] = useState('');
+  const [usersOpen, setUsersOpen] = useState(true);
+  const [calendarsOpen, setCalendarsOpen] = useState(true);
+  const [groupsOpen, setGroupsOpen] = useState(false);
+  const [selectedOwners, setSelectedOwners] = useState<string[]>([]);
+  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
+  const [nowTick, setNowTick] = useState<Date>(() => new Date());
+  const timeGridScrollRef = useRef<HTMLDivElement | null>(null);
 
   const [calendars, setCalendars] = useState<CrmCalendar[]>([]);
   const [groups, setGroups] = useState<CrmCalendarGroup[]>([]);
@@ -185,10 +255,31 @@ export function CalendarsModuleView({
     void loadAll();
   }, [loadAll]);
 
+  useEffect(() => {
+    const id = window.setInterval(() => setNowTick(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'view' && (gridMode === 'week' || gridMode === 'day') && timeGridScrollRef.current) {
+      const targetHour = Math.max(0, new Date().getHours() - 2);
+      timeGridScrollRef.current.scrollTop = targetHour * HOUR_HEIGHT_PX;
+    }
+  }, [activeTab, gridMode]);
+
   const filteredAppointments = useMemo(() => {
-    if (selectedCalendarIds.length === 0) return appointments;
-    return appointments.filter((a) => selectedCalendarIds.includes(a.calendarId));
-  }, [appointments, selectedCalendarIds]);
+    return appointments.filter((a) => {
+      if (selectedCalendarIds.length > 0 && !selectedCalendarIds.includes(a.calendarId)) return false;
+      if (selectedOwners.length > 0 && !selectedOwners.includes(a.assignedTo)) return false;
+      if (selectedGroupIds.length > 0) {
+        const cal = calendars.find((c) => c.id === a.calendarId);
+        if (!cal || !cal.groupId || !selectedGroupIds.includes(cal.groupId)) return false;
+      }
+      if (viewTypeFilter === 'appointments' && a.kind === 'blocked_time') return false;
+      if (viewTypeFilter === 'blocked' && a.kind !== 'blocked_time') return false;
+      return true;
+    });
+  }, [appointments, selectedCalendarIds, selectedOwners, selectedGroupIds, viewTypeFilter, calendars]);
 
   const visibleDays = useMemo(() => {
     const start = new Date(anchorDate);
@@ -434,281 +525,718 @@ export function CalendarsModuleView({
     [appointments]
   );
 
+  const gmtLabel = useMemo(() => formatLocalGmtOffset(), []);
+  const dateRangeLabel = useMemo(
+    () => formatDateRangeLabel(visibleDays, gridMode, locale),
+    [visibleDays, gridMode, locale]
+  );
+  const nowMinutes = nowTick.getHours() * 60 + nowTick.getMinutes();
+  const todayKey = dateKeyLocal(nowTick);
+
+  const filteredOwnerOptions = useMemo(() => {
+    const q = filterSearch.trim().toLowerCase();
+    if (!q) return uniqueOwners;
+    return uniqueOwners.filter((u) => u.toLowerCase().includes(q));
+  }, [uniqueOwners, filterSearch]);
+
+  const filteredCalendarOptions = useMemo(() => {
+    const q = filterSearch.trim().toLowerCase();
+    if (!q) return calendars;
+    return calendars.filter((c) => c.name.toLowerCase().includes(q));
+  }, [calendars, filterSearch]);
+
+  const filteredGroupOptions = useMemo(() => {
+    const q = filterSearch.trim().toLowerCase();
+    if (!q) return groups;
+    return groups.filter((g) => g.name.toLowerCase().includes(q));
+  }, [groups, filterSearch]);
+
+  const clearAllFilters = () => {
+    setSelectedCalendarIds([]);
+    setSelectedOwners([]);
+    setSelectedGroupIds([]);
+    setViewTypeFilter('all');
+    setFilterSearch('');
+  };
+
+  const openBookAtSlot = (day: Date, hour: number) => {
+    setBookForm((p) => ({
+      ...p,
+      calendarId: p.calendarId || calendars[0]?.id || '',
+      date: dateKeyLocal(day),
+      time: `${String(hour).padStart(2, '0')}:00`,
+      durationMinutes: '30',
+      title: '',
+    }));
+    setBookModalKind('appointment');
+  };
+
+  const viewModeLabel =
+    gridMode === 'day'
+      ? locale === 'pt-BR'
+        ? 'Visão diária'
+        : locale === 'es'
+          ? 'Vista diaria'
+          : 'Day view'
+      : gridMode === 'month'
+        ? locale === 'pt-BR'
+          ? 'Visão mensal'
+          : locale === 'es'
+            ? 'Vista mensual'
+            : 'Month view'
+        : locale === 'pt-BR'
+          ? 'Visão semanal'
+          : locale === 'es'
+            ? 'Vista semanal'
+            : 'Week view';
+
   return (
-    <div className="space-y-4">
-      {/* Top 3 exact sub-nav tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-1">
-          {(
-            [
-              { key: 'view', label: t.calendars.tabs.view, path: '/calendars/view' },
-              {
-                key: 'appointments',
-                label: t.calendars.tabs.appointments,
-                path: '/calendars/appointments',
-              },
-              { key: 'settings', label: t.calendars.tabs.settings, path: '/settings/calendars' },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => onNavigateSubPath(tab.path)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors ${
-                activeTab === tab.key
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-2 relative">
-          <button
-            type="button"
-            onClick={() => setNewMenuOpen((p) => !p)}
-            className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
-          >
-            {t.calendars.newBtn}
-          </button>
-          {newMenuOpen && (
-            <div className="absolute right-0 top-9 z-30 w-52 bg-white border border-slate-200 rounded-lg shadow-lg p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setNewMenuOpen(false);
-                  setBookModalKind('appointment');
-                  setBookForm((p) => ({ ...p, calendarId: p.calendarId || calendars[0]?.id || '' }));
-                }}
-                className="w-full text-left px-3 py-2 rounded text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                {t.calendars.bookAppointment}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setNewMenuOpen(false);
-                  setBookModalKind('blocked_time');
-                  setBookForm((p) => ({ ...p, calendarId: p.calendarId || calendars[0]?.id || '' }));
-                }}
-                className="w-full text-left px-3 py-2 rounded text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                {t.calendars.addBlockedTime}
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* TAB 1: CALENDAR VIEW */}
+    <div className={activeTab === 'view' ? 'h-full min-h-[calc(100dvh-50px)] flex flex-col bg-white overflow-hidden' : 'p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-4'}>
+      {/* TAB 1: CALENDAR VIEW — Exact GHL v2 Single Toolbar + 24h Hourly Grid + Manage View Sidebar */}
       {activeTab === 'view' && (
-        <div className="flex flex-col lg:flex-row gap-4">
-          <div className="flex-1 min-w-0 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl p-3">
-              <div className="flex items-center gap-2">
+        <div className="flex-1 flex min-h-0 overflow-hidden">
+          {/* Left main calendar area */}
+          <div className="flex-1 min-w-0 flex flex-col overflow-hidden bg-white">
+            {/* Single GHL Toolbar Row (no duplicate sub-nav pill bar!) */}
+            <div className="shrink-0 px-4 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setAnchorDate(new Date())}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50 cursor-pointer"
+                  className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-[12.5px] font-medium text-slate-700 cursor-pointer"
                 >
                   {t.calendars.today}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => stepAnchor(-1)}
-                  className="p-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 cursor-pointer"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => stepAnchor(1)}
-                  className="p-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 cursor-pointer"
-                >
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-                <span className="text-xs font-semibold text-slate-900 ml-1">
-                  {anchorDate.toLocaleDateString(locale, { month: 'long', year: 'numeric' })}
-                </span>
+
+                <div className="inline-flex items-center rounded-md border border-slate-300 bg-white overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => stepAnchor(-1)}
+                    aria-label="Previous"
+                    className="px-2 py-1.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="px-3 py-1.5 text-[12.5px] font-medium text-slate-800 whitespace-nowrap select-none">
+                    {dateRangeLabel}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => stepAnchor(1)}
+                    aria-label="Next"
+                    className="px-2 py-1.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="relative">
+                  <select
+                    aria-label={viewModeLabel}
+                    value={gridMode}
+                    onChange={(e) => setGridMode(e.target.value as GridMode)}
+                    className="appearance-none pl-3 pr-8 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-[12.5px] font-medium text-slate-700 cursor-pointer focus:outline-none focus:border-blue-500"
+                  >
+                    <option value="day">
+                      {locale === 'pt-BR' ? 'Visão diária' : locale === 'es' ? 'Vista diaria' : 'Day view'}
+                    </option>
+                    <option value="week">
+                      {locale === 'pt-BR' ? 'Visão semanal' : locale === 'es' ? 'Vista semanal' : 'Week view'}
+                    </option>
+                    <option value="month">
+                      {locale === 'pt-BR' ? 'Visão mensal' : locale === 'es' ? 'Vista mensual' : 'Month view'}
+                    </option>
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-500 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                </div>
+
+                <div className="relative">
+                  <select
+                    aria-label="Category"
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value as CategoryFilter)}
+                    className="appearance-none pl-3 pr-8 py-1.5 rounded-md border border-blue-200 bg-blue-50/70 text-[12.5px] font-medium text-[#155eef] cursor-pointer focus:outline-none"
+                  >
+                    <option value="meetings">
+                      {locale === 'pt-BR' ? 'Reuniões' : locale === 'es' ? 'Reuniones' : 'Meetings'}
+                    </option>
+                    <option value="services">
+                      {locale === 'pt-BR' ? 'Serviços' : locale === 'es' ? 'Servicios' : 'Services'}
+                    </option>
+                    <option value="rentals">
+                      {locale === 'pt-BR' ? 'Locações' : locale === 'es' ? 'Alquileres' : 'Rentals'}
+                    </option>
+                    <option value="all">
+                      {locale === 'pt-BR' ? 'Todos' : locale === 'es' ? 'Todos' : 'All'}
+                    </option>
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-[#155eef] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden">
-                  {(['day', 'week', 'month'] as GridMode[]).map((gm) => (
-                    <button
-                      key={gm}
-                      type="button"
-                      onClick={() => setGridMode(gm)}
-                      className={`px-2.5 py-1.5 text-xs font-medium cursor-pointer border-l first:border-l-0 border-slate-300 ${
-                        gridMode === gm
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-white text-slate-700 hover:bg-slate-50'
-                      }`}
-                    >
-                      {t.calendars[gm]}
-                    </button>
-                  ))}
-                </div>
+              <div className="flex items-center gap-2 relative">
                 <button
                   type="button"
                   onClick={() => setFilterOpen((p) => !p)}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-[12.5px] font-medium cursor-pointer transition-colors ${
+                    filterOpen
+                      ? 'border-blue-300 bg-blue-50/70 text-[#155eef]'
+                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
                 >
                   <Filter className="w-3.5 h-3.5" />
-                  {t.calendars.filters}
+                  <span>
+                    {locale === 'pt-BR'
+                      ? 'Gerenciar visão'
+                      : locale === 'es'
+                        ? 'Gestionar vista'
+                        : 'Manage view'}
+                  </span>
                 </button>
-              </div>
-            </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-              <div
-                className={`grid ${
-                  gridMode === 'day'
-                    ? 'grid-cols-1'
-                    : gridMode === 'week'
-                      ? 'grid-cols-7'
-                      : 'grid-cols-7'
-                } divide-x divide-y divide-slate-200`}
-              >
-                {visibleDays.map((day) => {
-                  const key = day.toISOString().slice(0, 10);
-                  const isToday = key === new Date().toISOString().slice(0, 10);
-                  const dayEvents = filteredAppointments.filter((a) =>
-                    a.startTime.startsWith(key)
-                  );
-                  return (
-                    <div
-                      key={key}
-                      className={`p-2 ${gridMode === 'month' ? 'min-h-[96px]' : 'min-h-[260px]'}`}
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <span
-                          className={`text-[11px] font-semibold px-1.5 py-0.5 rounded ${
-                            isToday ? 'bg-blue-600 text-white' : 'text-slate-600'
-                          }`}
-                        >
-                          {gridMode === 'month'
-                            ? day.getDate()
-                            : day.toLocaleDateString(locale, {
-                                weekday: 'short',
-                                day: 'numeric',
-                              })}
-                        </span>
-                        {dayEvents.length > 0 && (
-                          <span className="text-[10px] text-slate-400">{dayEvents.length}</span>
-                        )}
-                      </div>
-                      <div className="space-y-1">
-                        {dayEvents.map((ev) => (
-                          <button
-                            key={ev.id}
-                            type="button"
-                            onClick={() => setSelectedAppt(ev)}
-                            className="w-full text-left px-2 py-1 rounded text-[11px] text-white font-medium truncate cursor-pointer hover:opacity-90"
-                            style={{
-                              backgroundColor:
-                                ev.kind === 'blocked_time' ? '#64748b' : ev.color || '#2563eb',
-                            }}
-                          >
-                            {ev.startTime.slice(11, 16)} {ev.title}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Collapsible Right Filter Panel */}
-          {filterOpen && (
-            <aside className="w-full lg:w-64 shrink-0 bg-white border border-slate-200 rounded-xl p-4 space-y-4 self-start text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-slate-900">{t.calendars.filters}</span>
-                {selectedCalendarIds.length > 0 && (
+                <div className="relative">
                   <button
                     type="button"
-                    onClick={() => setSelectedCalendarIds([])}
-                    className="text-[11px] text-blue-600 hover:underline cursor-pointer"
+                    onClick={() => setMoreMenuOpen((p) => !p)}
+                    aria-label="More options"
+                    className="p-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
                   >
-                    {t.common.all}
+                    <MoreVertical className="w-4 h-4" />
                   </button>
-                )}
+                  {moreMenuOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-20"
+                        onClick={() => setMoreMenuOpen(false)}
+                        aria-hidden="true"
+                      />
+                      <div className="absolute right-0 top-9 z-30 w-48 bg-white border border-slate-200 rounded-lg shadow-xl py-1 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMoreMenuOpen(false);
+                            void handleExportCsv();
+                          }}
+                          className="w-full text-left px-3 py-2 hover:bg-slate-50 text-slate-700 cursor-pointer"
+                        >
+                          {t.common.exportCsv}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMoreMenuOpen(false);
+                            onNavigateSubPath('/settings/calendars');
+                          }}
+                          className="w-full text-left px-3 py-2 hover:bg-slate-50 text-slate-700 cursor-pointer"
+                        >
+                          {t.calendars.tabs.settings}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMoreMenuOpen(false);
+                            void loadAll();
+                          }}
+                          className="w-full text-left px-3 py-2 hover:bg-slate-50 text-slate-700 cursor-pointer"
+                        >
+                          {locale === 'pt-BR' ? 'Atualizar' : locale === 'es' ? 'Actualizar' : 'Refresh'}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setNewMenuOpen((p) => !p)}
+                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-md bg-[#155eef] hover:bg-[#004eeb] text-white text-[12.5px] font-semibold cursor-pointer shadow-xs"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t.calendars.newBtn.replace(/^\+\s*/, '')}</span>
+                  </button>
+                  {newMenuOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-20"
+                        onClick={() => setNewMenuOpen(false)}
+                        aria-hidden="true"
+                      />
+                      <div className="absolute right-0 top-9 z-30 w-52 bg-white border border-slate-200 rounded-lg shadow-xl p-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNewMenuOpen(false);
+                            setBookModalKind('appointment');
+                            setBookForm((p) => ({ ...p, calendarId: p.calendarId || calendars[0]?.id || '' }));
+                          }}
+                          className="w-full text-left px-3 py-2 rounded text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                        >
+                          {t.calendars.bookAppointment}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNewMenuOpen(false);
+                            setBookModalKind('blocked_time');
+                            setBookForm((p) => ({ ...p, calendarId: p.calendarId || calendars[0]?.id || '' }));
+                          }}
+                          className="w-full text-left px-3 py-2 rounded text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
+                        >
+                          {t.calendars.addBlockedTime}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* DAY / WEEK: Real 24-Hour GHL Time Grid with Red Live Time Line */}
+            {(gridMode === 'day' || gridMode === 'week') && (
+              <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+                {/* Sticky Day Column Headers */}
+                <div className="shrink-0 flex border-b border-slate-200 bg-white pr-[10px]">
+                  <div className="w-[68px] shrink-0 border-r border-slate-200 px-1.5 py-2 text-[10px] font-medium text-slate-500 text-center leading-tight flex flex-col justify-center">
+                    <span>{gmtLabel.split(' ')[0]}</span>
+                    <span>{gmtLabel.split(' ')[1]}</span>
+                  </div>
+                  <div className={`flex-1 grid ${gridMode === 'day' ? 'grid-cols-1' : 'grid-cols-7'} divide-x divide-slate-200`}>
+                    {visibleDays.map((day) => {
+                      const key = dateKeyLocal(day);
+                      const isToday = key === todayKey;
+                      const weekday = day.toLocaleDateString(locale, { weekday: 'short' }).replace('.', '');
+                      return (
+                        <div key={key} className="py-2.5 text-center">
+                          <span
+                            className={`text-[13.5px] ${
+                              isToday ? 'font-bold text-[#155eef]' : 'font-medium text-slate-600'
+                            }`}
+                          >
+                            {day.getDate()} {weekday.charAt(0).toUpperCase() + weekday.slice(1)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* All-Day Row */}
+                <div className="shrink-0 flex border-b border-slate-200 bg-white pr-[10px]">
+                  <div className="w-[68px] shrink-0 border-r border-slate-200 px-2 py-1.5 text-[11px] text-slate-500 text-right">
+                    {locale === 'pt-BR' ? 'Dia todo' : locale === 'es' ? 'Todo el día' : 'All day'}
+                  </div>
+                  <div className={`flex-1 grid ${gridMode === 'day' ? 'grid-cols-1' : 'grid-cols-7'} divide-x divide-slate-200 min-h-[28px]`}>
+                    {visibleDays.map((day) => (
+                      <div key={`all-${dateKeyLocal(day)}`} className="px-1 py-0.5" />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Scrollable 24-Hour Grid */}
+                <div ref={timeGridScrollRef} className="flex-1 overflow-y-auto overflow-x-auto bg-white">
+                  <div className="flex relative" style={{ height: `${HOURS_24.length * HOUR_HEIGHT_PX}px`, minWidth: gridMode === 'week' ? '680px' : '320px' }}>
+                    {/* Left Hour Gutter */}
+                    <div className="w-[68px] shrink-0 border-r border-slate-200 relative bg-white select-none">
+                      {HOURS_24.map((h) => (
+                        <div
+                          key={h}
+                          className="pr-2 text-right text-[11px] text-slate-500 border-b border-slate-100 flex items-start justify-end pt-1"
+                          style={{ height: `${HOUR_HEIGHT_PX}px` }}
+                        >
+                          {formatHourLabel(h, locale)}
+                        </div>
+                      ))}
+                      {/* Live Red Time Arrow */}
+                      <div
+                        className="absolute right-0 -translate-y-1/2 w-0 h-0 border-y-[5px] border-y-transparent border-l-[6px] border-l-rose-500 z-20 pointer-events-none"
+                        style={{ top: `${(nowMinutes / 60) * HOUR_HEIGHT_PX}px` }}
+                      />
+                    </div>
+
+                    {/* Day Columns */}
+                    <div className={`flex-1 grid ${gridMode === 'day' ? 'grid-cols-1' : 'grid-cols-7'} divide-x divide-slate-200 relative`}>
+                      {/* Live Red Current-Time Horizontal Line */}
+                      <div
+                        className="absolute inset-x-0 h-[1.5px] bg-rose-500 z-10 pointer-events-none"
+                        style={{ top: `${(nowMinutes / 60) * HOUR_HEIGHT_PX}px` }}
+                      />
+
+                      {visibleDays.map((day) => {
+                        const key = dateKeyLocal(day);
+                        const dayEvents = filteredAppointments.filter((a) =>
+                          a.startTime.startsWith(key)
+                        );
+
+                        return (
+                          <div key={key} className="relative">
+                            {HOURS_24.map((h) => (
+                              <button
+                                key={h}
+                                type="button"
+                                onClick={() => openBookAtSlot(day, h)}
+                                aria-label={`Book ${key} ${h}:00`}
+                                className="w-full block border-b border-slate-100 hover:bg-blue-50/40 transition-colors cursor-pointer"
+                                style={{ height: `${HOUR_HEIGHT_PX}px` }}
+                              />
+                            ))}
+
+                            {/* Positioned Event Blocks */}
+                            {dayEvents.map((ev) => {
+                              const startDate = new Date(ev.startTime);
+                              const endDate = new Date(ev.endTime);
+                              const startMin =
+                                Number.isNaN(startDate.getTime())
+                                  ? 9 * 60
+                                  : startDate.getUTCHours() * 60 + startDate.getUTCMinutes();
+                              const endMin =
+                                Number.isNaN(endDate.getTime())
+                                  ? startMin + 45
+                                  : Math.max(startMin + 25, endDate.getUTCHours() * 60 + endDate.getUTCMinutes());
+                              const topPx = (startMin / 60) * HOUR_HEIGHT_PX;
+                              const heightPx = Math.max(26, ((endMin - startMin) / 60) * HOUR_HEIGHT_PX);
+                              const isBlocked = ev.kind === 'blocked_time';
+
+                              return (
+                                <button
+                                  key={ev.id}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedAppt(ev);
+                                  }}
+                                  className="absolute left-1 right-1 z-20 rounded-md px-2 py-1 text-left text-[11px] leading-tight overflow-hidden shadow-xs cursor-pointer hover:opacity-95 transition-opacity border"
+                                  style={{
+                                    top: `${topPx}px`,
+                                    height: `${heightPx}px`,
+                                    backgroundColor: isBlocked ? '#f1f5f9' : ev.color || '#155eef',
+                                    borderColor: isBlocked ? '#cbd5e1' : 'rgba(255,255,255,0.2)',
+                                    color: isBlocked ? '#334155' : '#ffffff',
+                                  }}
+                                >
+                                  <div className="font-semibold truncate">
+                                    {ev.startTime.slice(11, 16)} {ev.title}
+                                  </div>
+                                  {heightPx >= 40 && ev.contactName && (
+                                    <div className="text-[10px] opacity-90 truncate">
+                                      {ev.contactName}
+                                    </div>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* MONTH VIEW */}
+            {gridMode === 'month' && (
+              <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-white">
+                <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/70">
+                  {visibleDays.slice(0, 7).map((d) => (
+                    <div key={`mh-${d.getDay()}`} className="px-2 py-2 text-center text-[11px] font-semibold uppercase text-slate-500">
+                      {d.toLocaleDateString(locale, { weekday: 'short' })}
+                    </div>
+                  ))}
+                </div>
+                <div className="flex-1 grid grid-cols-7 divide-x divide-y divide-slate-200 overflow-y-auto">
+                  {visibleDays.map((day) => {
+                    const key = dateKeyLocal(day);
+                    const isToday = key === todayKey;
+                    const inMonth = day.getMonth() === anchorDate.getMonth();
+                    const dayEvents = filteredAppointments.filter((a) => a.startTime.startsWith(key));
+                    return (
+                      <div
+                        key={key}
+                        onClick={() => openBookAtSlot(day, 9)}
+                        className={`p-2 min-h-[110px] cursor-pointer hover:bg-blue-50/30 transition-colors ${
+                          inMonth ? 'bg-white' : 'bg-slate-50/60'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span
+                            className={`text-[11px] font-semibold w-6 h-6 inline-flex items-center justify-center rounded-full ${
+                              isToday
+                                ? 'bg-[#155eef] text-white'
+                                : inMonth
+                                  ? 'text-slate-700'
+                                  : 'text-slate-400'
+                            }`}
+                          >
+                            {day.getDate()}
+                          </span>
+                        </div>
+                        <div className="space-y-1">
+                          {dayEvents.map((ev) => (
+                            <button
+                              key={ev.id}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedAppt(ev);
+                              }}
+                              className="w-full text-left px-1.5 py-0.5 rounded text-[10.5px] font-medium truncate cursor-pointer hover:opacity-90"
+                              style={{
+                                backgroundColor: ev.kind === 'blocked_time' ? '#64748b' : ev.color || '#155eef',
+                                color: '#fff',
+                              }}
+                            >
+                              {ev.startTime.slice(11, 16)} {ev.title}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Right Manage View Sidebar (100% GHL v2 Parity) */}
+          {filterOpen && (
+            <aside className="hidden lg:flex w-[285px] shrink-0 border-l border-slate-200 bg-white flex-col overflow-y-auto">
+              <div className="px-4 py-3.5 flex items-center justify-between border-b border-slate-100">
+                <h3 className="text-[14px] font-semibold text-slate-900">
+                  {locale === 'pt-BR'
+                    ? 'Gerenciar visão'
+                    : locale === 'es'
+                      ? 'Gestionar vista'
+                      : 'Manage view'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setFilterOpen(false)}
+                  aria-label="Close"
+                  className="p-1 rounded-md text-slate-500 hover:bg-slate-100 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
 
-              <div className="space-y-1.5">
-                <div className="text-[11px] font-semibold text-slate-500 uppercase">
-                  {t.calendars.filterGroups.calendars}
-                </div>
-                {calendars.map((c) => {
-                  const active = selectedCalendarIds.includes(c.id);
-                  return (
+              <div className="p-4 space-y-5">
+                {/* View by type card */}
+                <div className="rounded-xl bg-[#f4f7fc] border border-slate-200/70 p-4 space-y-2.5">
+                  <div className="text-[13px] font-semibold text-slate-900">
+                    {locale === 'pt-BR'
+                      ? 'Visualizar por tipo'
+                      : locale === 'es'
+                        ? 'Ver por tipo'
+                        : 'View by type'}
+                  </div>
+                  {(
+                    [
+                      { key: 'all', label: locale === 'pt-BR' ? 'Todos' : locale === 'es' ? 'Todos' : 'All' },
+                      {
+                        key: 'appointments',
+                        label:
+                          locale === 'pt-BR'
+                            ? 'Agendamentos'
+                            : locale === 'es'
+                              ? 'Citas'
+                              : 'Appointments',
+                      },
+                      {
+                        key: 'blocked',
+                        label:
+                          locale === 'pt-BR'
+                            ? 'Horários bloqueados'
+                            : locale === 'es'
+                              ? 'Bloqueos'
+                              : 'Blocked slots',
+                      },
+                    ] as const
+                  ).map((opt) => (
                     <label
-                      key={c.id}
-                      className="flex items-center gap-2 text-slate-700 cursor-pointer"
+                      key={opt.key}
+                      className="flex items-center gap-2.5 text-[13px] text-slate-700 cursor-pointer"
                     >
                       <input
-                        type="checkbox"
-                        checked={active}
-                        onChange={() =>
-                          setSelectedCalendarIds((prev) =>
-                            prev.includes(c.id)
-                              ? prev.filter((id) => id !== c.id)
-                              : [...prev, c.id]
-                          )
-                        }
+                        type="radio"
+                        name="viewByType"
+                        checked={viewTypeFilter === opt.key}
+                        onChange={() => setViewTypeFilter(opt.key)}
+                        className="accent-[#155eef] w-4 h-4"
                       />
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: c.color }}
-                      />
-                      <span className="truncate">{c.name}</span>
+                      <span>{opt.label}</span>
                     </label>
-                  );
-                })}
-              </div>
-
-              <div className="space-y-1">
-                <div className="text-[11px] font-semibold text-slate-500 uppercase">
-                  {t.calendars.filterGroups.users}
+                  ))}
                 </div>
-                {uniqueOwners.length === 0 ? (
-                  <div className="text-slate-400 text-[11px]">-</div>
-                ) : (
-                  uniqueOwners.map((owner) => (
-                    <div key={owner} className="text-slate-600 truncate">
-                      {owner}
-                    </div>
-                  ))
-                )}
-              </div>
 
-              <div className="space-y-1">
-                <div className="text-[11px] font-semibold text-slate-500 uppercase">
-                  {t.calendars.filterGroups.groups}
-                </div>
-                {groups.map((g) => (
-                  <div key={g.id} className="text-slate-600 truncate">
-                    {g.name}
+                {/* Filters section */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[13px] font-semibold text-slate-900">
+                      {t.calendars.filters}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={clearAllFilters}
+                      className="text-[12px] font-semibold text-[#155eef] hover:underline cursor-pointer"
+                    >
+                      × {locale === 'pt-BR' ? 'Limpar tudo' : locale === 'es' ? 'Limpiar todo' : 'Clear all'}
+                    </button>
                   </div>
-                ))}
-              </div>
 
-              <div className="space-y-1">
-                <div className="text-[11px] font-semibold text-slate-500 uppercase">
-                  {t.calendars.filterGroups.services}
-                </div>
-                <div className="text-slate-600">{services.length} configured</div>
-              </div>
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={filterSearch}
+                      onChange={(e) => setFilterSearch(e.target.value)}
+                      placeholder={
+                        locale === 'pt-BR'
+                          ? 'Buscar usuários, agendas ou grupos'
+                          : locale === 'es'
+                            ? 'Buscar usuarios, agendas o grupos'
+                            : 'Search users, calendars, or groups'
+                      }
+                      className="w-full pl-8 pr-3 py-2 rounded-lg border border-slate-200 bg-white text-[12px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
+                    />
+                  </div>
 
-              <div className="space-y-1">
-                <div className="text-[11px] font-semibold text-slate-500 uppercase">
-                  {t.calendars.filterGroups.rentals}
+                  {/* Accordion: Users */}
+                  <div className="border-b border-slate-100 pb-2">
+                    <button
+                      type="button"
+                      onClick={() => setUsersOpen((p) => !p)}
+                      className="w-full py-1.5 flex items-center justify-between text-[13px] font-semibold text-slate-800 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        {usersOpen ? (
+                          <ChevronUp className="w-3.5 h-3.5 text-slate-500" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                        )}
+                        <span>{t.calendars.filterGroups.users}</span>
+                        <span className="px-1.5 py-0.5 rounded-full bg-blue-50 text-[#155eef] text-[10.5px] font-semibold tabular-nums">
+                          {selectedOwners.length > 0 ? selectedOwners.length : uniqueOwners.length}
+                        </span>
+                      </span>
+                    </button>
+                    {usersOpen && (
+                      <div className="mt-1 pl-5 space-y-1.5">
+                        {filteredOwnerOptions.length === 0 ? (
+                          <div className="text-[11.5px] text-slate-400">-</div>
+                        ) : (
+                          filteredOwnerOptions.map((owner) => {
+                            const checked = selectedOwners.includes(owner);
+                            return (
+                              <label key={owner} className="flex items-center gap-2 text-[12.5px] text-slate-700 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    setSelectedOwners((prev) =>
+                                      prev.includes(owner) ? prev.filter((o) => o !== owner) : [...prev, owner]
+                                    )
+                                  }
+                                  className="accent-amber-500 rounded"
+                                />
+                                <span className="truncate">{owner}</span>
+                              </label>
+                            );
+                          })
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Accordion: Calendars */}
+                  <div className="border-b border-slate-100 pb-2">
+                    <button
+                      type="button"
+                      onClick={() => setCalendarsOpen((p) => !p)}
+                      className="w-full py-1.5 flex items-center justify-between text-[13px] font-semibold text-slate-800 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        {calendarsOpen ? (
+                          <ChevronUp className="w-3.5 h-3.5 text-slate-500" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                        )}
+                        <span>{t.calendars.filterGroups.calendars}</span>
+                        <span className="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10.5px] font-semibold tabular-nums">
+                          {selectedCalendarIds.length > 0 ? selectedCalendarIds.length : calendars.length}
+                        </span>
+                      </span>
+                    </button>
+                    {calendarsOpen && (
+                      <div className="mt-1 pl-5 space-y-1.5">
+                        {filteredCalendarOptions.map((c) => {
+                          const active = selectedCalendarIds.includes(c.id);
+                          return (
+                            <label key={c.id} className="flex items-center gap-2 text-[12.5px] text-slate-700 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={active}
+                                onChange={() =>
+                                  setSelectedCalendarIds((prev) =>
+                                    prev.includes(c.id) ? prev.filter((id) => id !== c.id) : [...prev, c.id]
+                                  )
+                                }
+                                className="accent-[#155eef] rounded"
+                              />
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{ backgroundColor: c.color }}
+                              />
+                              <span className="truncate">{c.name}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Accordion: Groups */}
+                  <div className="pb-2">
+                    <button
+                      type="button"
+                      onClick={() => setGroupsOpen((p) => !p)}
+                      className="w-full py-1.5 flex items-center justify-between text-[13px] font-semibold text-slate-800 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        {groupsOpen ? (
+                          <ChevronUp className="w-3.5 h-3.5 text-slate-500" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                        )}
+                        <span>{t.calendars.filterGroups.groups}</span>
+                        <span className="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10.5px] font-semibold tabular-nums">
+                          {selectedGroupIds.length > 0 ? selectedGroupIds.length : groups.length}
+                        </span>
+                      </span>
+                    </button>
+                    {groupsOpen && (
+                      <div className="mt-1 pl-5 space-y-1.5">
+                        {filteredGroupOptions.map((g) => {
+                          const checked = selectedGroupIds.includes(g.id);
+                          return (
+                            <label key={g.id} className="flex items-center gap-2 text-[12.5px] text-slate-700 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  setSelectedGroupIds((prev) =>
+                                    prev.includes(g.id) ? prev.filter((id) => id !== g.id) : [...prev, g.id]
+                                  )
+                                }
+                                className="accent-[#155eef] rounded"
+                              />
+                              <span className="truncate">{g.name}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <div className="text-slate-600">{rentals.length} configured</div>
               </div>
             </aside>
           )}

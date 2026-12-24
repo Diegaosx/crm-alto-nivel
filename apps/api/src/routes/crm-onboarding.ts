@@ -684,6 +684,16 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
           : 'Help the user complete their quick wins (add contact, create calendar, create pipeline) or operate any CRM module.',
       ].join(' ');
 
+      const existingConvId =
+        typeof (existing.provisionedAssets as Record<string, unknown>)?.hubagyConversationId === 'string'
+          ? String((existing.provisionedAssets as Record<string, unknown>).hubagyConversationId)
+          : undefined;
+      const requestedModel =
+        typeof req.body?.model === 'string' && req.body.model.trim()
+          ? req.body.model.trim().slice(0, 120)
+          : undefined;
+      const requestedMode: 'chat' | 'agent' = req.body?.mode === 'agent' ? 'agent' : 'chat';
+
       const llmRes = await executeLlmPrompt({
         provider: selectedProvider,
         prompt: message,
@@ -692,6 +702,9 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
           role: m.role,
           content: m.text,
         })),
+        modelOverride: requestedModel,
+        conversationId: existingConvId,
+        mode: requestedMode,
       });
 
       let reply = llmRes.output;
@@ -742,6 +755,7 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
         provisionedAssets: {
           ...existing.provisionedAssets,
           chatHistory: updatedHistory,
+          ...(llmRes.conversationId ? { hubagyConversationId: llmRes.conversationId } : {}),
         },
       });
 
@@ -755,6 +769,7 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
           provider: llmRes.provider,
           model: llmRes.model,
           liveApiUsed: llmRes.liveApiUsed,
+          mode: requestedMode,
         },
       });
 
@@ -766,6 +781,8 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
           model: llmRes.model,
           liveApiUsed: llmRes.liveApiUsed,
           latencyMs: llmRes.latencyMs,
+          conversationId: llmRes.conversationId || existingConvId,
+          mode: requestedMode,
         },
       });
     }

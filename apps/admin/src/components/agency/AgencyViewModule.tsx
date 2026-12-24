@@ -5,6 +5,7 @@ import {
   AgencyAiSuiteTabKey,
   AffiliatePortalTabKey,
   CrmAgencyModuleKey,
+  AgencySettingsKey,
   CrmAgencySnapshotItem,
   CrmDesktopAppConfig,
   CrmIdeaItem,
@@ -23,15 +24,22 @@ import {
   TemplateLibraryTabKey,
   getCrmS12Translations,
 } from '@kore-base/shared';
-import { CheckCircle2, Plus, Share2, Sparkles, ThumbsUp } from 'lucide-react';
+import { Plus, Share2, ThumbsUp } from 'lucide-react';
 import { apiFetch } from '../../api';
+import { AgencyAskAiView } from './AgencyAskAiView';
+import { AgencyLaunchpadView } from './AgencyLaunchpadView';
 
 interface AgencyViewModuleProps {
   token: string;
   agencyId: string;
   locale: Locale;
   moduleKey: CrmAgencyModuleKey;
+  userFirstName?: string;
+  userInitials?: string;
+  isSystemAdmin?: boolean;
   onSwitchToLocation: (locationId: string) => void;
+  onNavigateModule?: (mod: CrmAgencyModuleKey) => void;
+  onNavigateSetting?: (setting: AgencySettingsKey) => void;
 }
 
 interface OverviewPayload {
@@ -45,17 +53,18 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
   agencyId,
   locale,
   moduleKey,
+  userFirstName = 'Admin',
+  userInitials = 'A',
+  isSystemAdmin = false,
   onSwitchToLocation,
+  onNavigateModule,
+  onNavigateSetting,
 }) => {
   const t = useMemo(() => getCrmS12Translations(locale), [locale]);
   const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
   const [aiTab, setAiTab] = useState<AgencyAiSuiteTabKey>('plans_limits');
   const [defaultLimitUsd, setDefaultLimitUsd] = useState(150);
-
-  const [askPrompt, setAskPrompt] = useState('');
-  const [askBeforeChanges, setAskBeforeChanges] = useState(true);
-  const [askMessages, setAskMessages] = useState<Array<{ role: 'user' | 'ai'; text: string }>>([]);
 
   const [newLocName, setNewLocName] = useState('');
   const [newLocEmail, setNewLocEmail] = useState('');
@@ -118,6 +127,34 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
     };
     void load();
   }, [apiBase, headers, moduleKey, tplTab]);
+
+  if (moduleKey === 'ask_ai_agency') {
+    return (
+      <AgencyAskAiView
+        token={token}
+        agencyId={agencyId}
+        locale={locale}
+        userFirstName={userFirstName}
+        userInitials={userInitials}
+        locations={overview?.locations || []}
+        isSystemAdmin={isSystemAdmin}
+        onNavigateSetting={onNavigateSetting}
+      />
+    );
+  }
+
+  if (moduleKey === 'launchpad') {
+    return (
+      <AgencyLaunchpadView
+        token={token}
+        agencyId={agencyId}
+        locale={locale}
+        userFirstName={userFirstName}
+        onNavigateModule={(m) => onNavigateModule?.(m)}
+        onNavigateSetting={(s) => onNavigateSetting?.(s)}
+      />
+    );
+  }
 
   return (
     <div className="space-y-4 text-xs">
@@ -224,128 +261,6 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
               Consolidated agency AI usage telemetry and LLM fair-use configuration active.
             </div>
           )}
-        </div>
-      )}
-
-      {moduleKey === 'ask_ai_agency' && (
-        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
-              <Sparkles className="w-4 h-4 text-blue-600" />
-              Ask AI — Agency Copilot (HubAgy / OpenRouter)
-            </div>
-            <span className="text-[11px] text-slate-500">
-              {overview?.locations.length || 0} sub-accounts
-            </span>
-          </div>
-          <div className="space-y-2 max-h-72 overflow-y-auto">
-            {askMessages.map((m, i) => (
-              <div
-                key={i}
-                className={`p-3 rounded-lg whitespace-pre-wrap ${m.role === 'user' ? 'bg-blue-50 text-blue-900 ml-8' : 'bg-slate-50 text-slate-800 mr-8 border border-slate-200'}`}
-              >
-                {m.text}
-              </div>
-            ))}
-          </div>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              placeholder={t.labels.askPlaceholder}
-              value={askPrompt}
-              onChange={(e) => setAskPrompt(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  const btn = e.currentTarget.nextElementSibling as HTMLButtonElement | null;
-                  btn?.click();
-                }
-              }}
-              className="flex-1 px-3 py-2 rounded-lg border border-slate-200"
-            />
-            <button
-              type="button"
-              onClick={async () => {
-                if (!askPrompt.trim()) return;
-                const q = askPrompt.trim();
-                setAskPrompt('');
-                setAskMessages((prev) => [...prev, { role: 'user', text: q }]);
-                try {
-                  const res = await apiFetch('/api/v1/ask-ai/chat', {
-                    method: 'POST',
-                    headers: {
-                      Authorization: `Bearer ${token}`,
-                      'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                      message: q,
-                      locale,
-                      scope: 'agency',
-                      askBeforeChanges,
-                      history: askMessages.slice(-8).map((m) => ({
-                        role: m.role === 'user' ? 'user' : 'assistant',
-                        content: m.text,
-                      })),
-                    }),
-                  });
-                  if (res.ok) {
-                    const data = (await res.json()) as {
-                      reply: string;
-                      aiMeta?: { provider: string; model: string };
-                    };
-                    const suffix = data.aiMeta
-                      ? `\n\n[${data.aiMeta.provider.toUpperCase()} · ${data.aiMeta.model}]`
-                      : '';
-                    setAskMessages((prev) => [
-                      ...prev,
-                      { role: 'ai', text: `${data.reply}${suffix}` },
-                    ]);
-                    return;
-                  }
-                } catch {
-                  // fallback below
-                }
-                setAskMessages((prev) => [
-                  ...prev,
-                  {
-                    role: 'ai',
-                    text: askBeforeChanges
-                      ? `Safe mode active (Ask before changes ON). Ready to inspect: "${q}" across ${overview?.locations.length || 0} sub-accounts.`
-                      : `Executing insight query for "${q}" across ${overview?.locations.length || 0} sub-accounts.`,
-                  },
-                ]);
-              }}
-              className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold cursor-pointer"
-            >
-              Send
-            </button>
-          </div>
-          <label className="flex items-center gap-2 text-slate-600 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={askBeforeChanges}
-              onChange={(e) => setAskBeforeChanges(e.target.checked)}
-            />
-            <span>{t.labels.askBeforeChanges}</span>
-          </label>
-        </div>
-      )}
-
-      {moduleKey === 'launchpad' && (
-        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-          <div className="font-bold text-sm text-slate-900">Your Foundational Setup Progress</div>
-          {[
-            'Add a brand logo',
-            'Set up API domain',
-            'Set up white-label domain',
-            'Setup email services',
-            'Connect Stripe Connect for SaaS billing',
-          ].map((step, i) => (
-            <div key={step} className="flex items-center gap-2 border border-slate-100 rounded-lg px-3 py-2">
-              <CheckCircle2 className={`w-4 h-4 ${i < 2 ? 'text-emerald-600' : 'text-slate-300'}`} />
-              <span>{step}</span>
-            </div>
-          ))}
         </div>
       )}
 

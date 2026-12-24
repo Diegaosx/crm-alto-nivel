@@ -317,6 +317,36 @@ export interface CrmAgencyAnnouncement {
   createdAt: string;
 }
 
+export interface CrmAgencyAskAiMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  createdAt: string;
+  mentionedLocationIds?: string[];
+  provider?: string;
+  model?: string;
+  liveApiUsed?: boolean;
+  requiresConfirmation?: boolean;
+}
+
+export interface CrmAgencyAskAiThread {
+  id: string;
+  agencyId: string;
+  title: string;
+  messages: CrmAgencyAskAiMessage[];
+  hubagyConversationId?: string;
+  selectedModel?: string;
+  defaultMode?: 'chat' | 'agent';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CrmAgencyLaunchpadState {
+  completedTaskKeys: string[];
+  callBooked: boolean;
+  updatedAt: string;
+}
+
 export interface CrmAgencySettingsState {
   agencyId: string;
   companyName: string;

@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   CrmAgencyAnnouncement,
+  CrmAgencyAskAiMessage,
+  CrmAgencyAskAiThread,
+  CrmAgencyLaunchpadState,
   CrmAgencySnapshotItem,
   CrmAgencySettingsState,
   CrmBusinessProfileSettings,
@@ -101,6 +104,8 @@ interface S12PersistedState {
   agencyAiDefaultLimitCents: Record<string, number>;
   agencyPrivateTokens: Record<string, StoredTokenRecord[]>;
   agencyEncryptedSecrets: Record<string, Record<string, string>>;
+  agencyLaunchpad: Record<string, CrmAgencyLaunchpadState>;
+  agencyAskAiThreads: CrmAgencyAskAiThread[];
 }
 
 const INTEGRATION_CATALOG = [
@@ -141,6 +146,8 @@ function emptyState(): S12PersistedState {
     agencyAiDefaultLimitCents: {},
     agencyPrivateTokens: {},
     agencyEncryptedSecrets: {},
+    agencyLaunchpad: {},
+    agencyAskAiThreads: [],
   };
 }
 
@@ -915,6 +922,138 @@ class CrmS12Store {
     this.state.agencyMobileApps[agencyId] = next;
     this.flushSync();
     return next;
+  }
+
+  // ---- Agency Launchpad ----
+  public getAgencyLaunchpad(agencyId: string): CrmAgencyLaunchpadState {
+    this.ensureAgencySeeded(agencyId);
+    if (!this.state.agencyLaunchpad) this.state.agencyLaunchpad = {};
+    if (!this.state.agencyLaunchpad[agencyId]) {
+      this.state.agencyLaunchpad[agencyId] = {
+        completedTaskKeys: ['setup_phone_services'],
+        callBooked: false,
+        updatedAt: new Date().toISOString(),
+      };
+      this.flushSync();
+    }
+    return this.state.agencyLaunchpad[agencyId];
+  }
+
+  public setAgencyLaunchpadTask(agencyId: string, taskKey: string, completed: boolean): CrmAgencyLaunchpadState {
+    const state = this.getAgencyLaunchpad(agencyId);
+    const set = new Set(state.completedTaskKeys);
+    if (completed) set.add(taskKey);
+    else set.delete(taskKey);
+    state.completedTaskKeys = Array.from(set);
+    state.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return state;
+  }
+
+  public setAgencyLaunchpadCallBooked(agencyId: string, booked: boolean): CrmAgencyLaunchpadState {
+    const state = this.getAgencyLaunchpad(agencyId);
+    state.callBooked = booked;
+    state.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return state;
+  }
+
+  // ---- Agency Ask AI Threads CRUD ----
+  public listAgencyAskAiThreads(agencyId: string): CrmAgencyAskAiThread[] {
+    if (!this.state.agencyAskAiThreads) this.state.agencyAskAiThreads = [];
+    return this.state.agencyAskAiThreads
+      .filter((t) => t.agencyId === agencyId)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  public getAgencyAskAiThread(agencyId: string, threadId: string): CrmAgencyAskAiThread | null {
+    if (!this.state.agencyAskAiThreads) this.state.agencyAskAiThreads = [];
+    return this.state.agencyAskAiThreads.find((t) => t.agencyId === agencyId && t.id === threadId) || null;
+  }
+
+  public createAgencyAskAiThread(agencyId: string, title?: string): CrmAgencyAskAiThread {
+    if (!this.state.agencyAskAiThreads) this.state.agencyAskAiThreads = [];
+    const now = new Date().toISOString();
+    const thread: CrmAgencyAskAiThread = {
+      id: makeId('aai'),
+      agencyId,
+      title: (title || 'New chat').trim().slice(0, 80) || 'New chat',
+      messages: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.state.agencyAskAiThreads.unshift(thread);
+    this.flushSync();
+    return thread;
+  }
+
+  public renameAgencyAskAiThread(agencyId: string, threadId: string, title: string): CrmAgencyAskAiThread | null {
+    const thread = this.getAgencyAskAiThread(agencyId, threadId);
+    if (!thread) return null;
+    thread.title = title.trim().slice(0, 80) || thread.title;
+    thread.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return thread;
+  }
+
+  public deleteAgencyAskAiThread(agencyId: string, threadId: string): boolean {
+    if (!this.state.agencyAskAiThreads) this.state.agencyAskAiThreads = [];
+    const before = this.state.agencyAskAiThreads.length;
+    this.state.agencyAskAiThreads = this.state.agencyAskAiThreads.filter(
+      (t) => !(t.agencyId === agencyId && t.id === threadId)
+    );
+    const changed = this.state.agencyAskAiThreads.length !== before;
+    if (changed) this.flushSync();
+    return changed;
+  }
+
+  public appendAgencyAskAiMessage(
+    agencyId: string,
+    threadId: string,
+    msg: Omit<CrmAgencyAskAiMessage, 'id' | 'createdAt'>
+  ): CrmAgencyAskAiThread | null {
+    const thread = this.getAgencyAskAiThread(agencyId, threadId);
+    if (!thread) return null;
+    const now = new Date().toISOString();
+    thread.messages.push({
+      id: makeId('aim'),
+      createdAt: now,
+      ...msg,
+    });
+    if (thread.messages.length > 80) {
+      thread.messages = thread.messages.slice(-80);
+    }
+    if (msg.role === 'user' && thread.messages.length === 1 && thread.title === 'New chat') {
+      thread.title = msg.text.trim().slice(0, 48) || 'New chat';
+    }
+    thread.updatedAt = now;
+    this.flushSync();
+    return thread;
+  }
+
+  public updateAgencyAskAiThreadMeta(
+    agencyId: string,
+    threadId: string,
+    patch: {
+      hubagyConversationId?: string;
+      selectedModel?: string;
+      defaultMode?: 'chat' | 'agent';
+    }
+  ): CrmAgencyAskAiThread | null {
+    const thread = this.getAgencyAskAiThread(agencyId, threadId);
+    if (!thread) return null;
+    if (typeof patch.hubagyConversationId === 'string' && patch.hubagyConversationId.trim()) {
+      thread.hubagyConversationId = patch.hubagyConversationId.trim();
+    }
+    if (typeof patch.selectedModel === 'string' && patch.selectedModel.trim()) {
+      thread.selectedModel = patch.selectedModel.trim().slice(0, 120);
+    }
+    if (patch.defaultMode === 'chat' || patch.defaultMode === 'agent') {
+      thread.defaultMode = patch.defaultMode;
+    }
+    thread.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return thread;
   }
 }
 

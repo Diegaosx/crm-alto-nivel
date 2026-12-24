@@ -235,7 +235,7 @@ function createDefaultPlatformAiSettings(nowIso = new Date().toISOString()): Sto
     hubagy: {
       enabled: true,
       baseUrl: env.HUBAGY_BASE_URL || 'https://ctrl.hubagy.com/v1',
-      protocol: env.HUBAGY_PROTOCOL === 'openai' ? 'openai' : 'anthropic',
+      protocol: env.HUBAGY_PROTOCOL === 'anthropic' ? 'anthropic' : 'openai',
       model: env.HUBAGY_DEFAULT_MODEL || 'gemini-helium-low',
       temperature: 0.4,
       maxTokens: 1024,

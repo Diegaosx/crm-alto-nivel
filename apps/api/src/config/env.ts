@@ -234,7 +234,7 @@ export const env = {
   BULLMQ_CONCURRENCY: parseNumber(process.env.BULLMQ_CONCURRENCY, 5),
 
   // Multi-LLM Providers
-  LLM_TIMEOUT_MS: parseNumber(process.env.LLM_TIMEOUT_MS, 25000),
+  LLM_TIMEOUT_MS: parseNumber(process.env.LLM_TIMEOUT_MS, 120000),
   HUBAGY_BASE_URL: (process.env.HUBAGY_BASE_URL || 'https://ctrl.hubagy.com/v1')
     .trim()
     .replace(/\/+$/, ''),
