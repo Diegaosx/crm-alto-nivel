@@ -45,6 +45,7 @@ import {
   createTurboStaticWebhookRouter,
 } from './routes/crm-foundation';
 import { createCrmShellRouter } from './routes/crm-shell';
+import { createCrmOnboardingRouter } from './routes/crm-onboarding';
 import { queueCacheManager } from './infra/queue-cache';
 import { executeLlmPrompt } from './services/llm-gateway';
 import { mailService } from './services/mail-service';
@@ -3181,9 +3182,10 @@ async function startServer() {
     res.json({ received: true });
   });
 
-  // CRM Alto Nivel — Sprint 01 Multi-Tenant Foundation, Sprint 02 Shell & Turbo-Static Webhook Receiver
+  // CRM Alto Nivel — Sprint 01 Multi-Tenant Foundation, Sprint 02 Shell, Sprint 03 Onboarding & Turbo-Static Webhook Receiver
   app.use('/api/v1/webhooks', createTurboStaticWebhookRouter());
   app.use('/api/v1', createCrmShellRouter(requireAuth));
+  app.use('/api/v1', createCrmOnboardingRouter(requireAuth));
   app.use('/api/v1', createCrmFoundationRouter(requireAuth));
 
   app.use('/api', (_req: Request, res: Response) => {

@@ -8,7 +8,7 @@
     "build": "node scripts/build-server.mjs",
     "start": "node build/server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/security/crypto-shield.test.ts src/crm/s01-multi-tenant.test.ts src/crm/s02-global-shell.test.ts"
+    "test": "tsx --test src/security/crypto-shield.test.ts src/crm/s01-multi-tenant.test.ts src/crm/s02-global-shell.test.ts src/crm/s03-onboarding-ai.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

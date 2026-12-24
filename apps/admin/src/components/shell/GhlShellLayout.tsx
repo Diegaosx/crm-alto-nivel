@@ -47,6 +47,9 @@ const SettingsView = React.lazy(() =>
 const ProfileView = React.lazy(() =>
   import('../ProfileView').then((m) => ({ default: m.ProfileView }))
 );
+const AskAiOnboardingView = React.lazy(() =>
+  import('../onboarding/AskAiOnboardingView').then((m) => ({ default: m.AskAiOnboardingView }))
+);
 
 const SIDEBAR_STORAGE_KEY = 'crm_alto_nivel_sidebar_collapsed';
 
@@ -496,6 +499,20 @@ export function GhlShellLayout({
 
   // Render active main content, preserving all existing Kore-Base views!
   const renderMainContent = () => {
+    if (mode === 'sub_account' && activeSubModule === 'launchpad' && activeLocation?.id) {
+      return (
+        <AskAiOnboardingView
+          token={token}
+          locationId={activeLocation.id}
+          locale={locale}
+          userInitials={userInitials}
+          onWalletUpdated={setWallet}
+          onOnboardingUpdated={setOnboarding}
+          onNavigateSubPath={handleNavigateSubPath}
+        />
+      );
+    }
+
     if (
       (mode === 'sub_account' &&
         activeSubModule === 'dashboard' &&
