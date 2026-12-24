@@ -48,7 +48,11 @@ export interface AuditLog {
     | 'storage'
     | 'settings'
     | 'organizations'
-    | 'apikeys';
+    | 'apikeys'
+    | 'crm'
+    | 'agency'
+    | 'wallet'
+    | 'turbo_static';
   resource: string;
   status: 'success' | 'warning' | 'error';
   ipAddress: string;
@@ -281,4 +285,276 @@ export interface PublicPlatformStatus {
   headlines: Record<Locale, string>;
   supportEmail: string;
   updatedAt: string;
+}
+
+// ============================================================================
+// CRM ALTO NIVEL — MULTI-TENANT FOUNDATION (SPRINT 01)
+// ============================================================================
+
+export type CrmAgencyRole = 'agency_owner' | 'agency_admin' | 'agency_user';
+export type CrmLocationRole = 'ACCOUNT_ADMIN' | 'ACCOUNT_USER';
+export type AgencyPlanTier = 'starter_97' | 'unlimited_297' | 'saas_pro_497';
+export type CrmLocationStatus = 'active' | 'paused' | 'deleted';
+
+export type CrmModuleKey =
+  | 'launchpad'
+  | 'dashboard'
+  | 'conversations'
+  | 'calendars'
+  | 'contacts'
+  | 'opportunities'
+  | 'payments'
+  | 'ai_studio'
+  | 'ai_agents'
+  | 'marketing'
+  | 'automation'
+  | 'sites'
+  | 'memberships'
+  | 'media_storage'
+  | 'reputation'
+  | 'reporting'
+  | 'app_marketplace'
+  | 'settings';
+
+export type CrmPermissionAction = 'read' | 'write' | 'delete';
+
+export interface CrmModulePermission {
+  read: boolean;
+  write: boolean;
+  delete: boolean;
+}
+
+export type CrmModulePermissionsMap = Record<CrmModuleKey, CrmModulePermission>;
+
+export type CrmAgencyModuleKey =
+  | 'holiday_promos'
+  | 'ai_suite'
+  | 'ask_ai_agency'
+  | 'launchpad'
+  | 'agency_dashboard'
+  | 'prospecting'
+  | 'sub_accounts'
+  | 'account_snapshots'
+  | 'reselling'
+  | 'add_ons'
+  | 'affiliate_portal'
+  | 'template_library'
+  | 'partners'
+  | 'university'
+  | 'saas_education'
+  | 'brand_store'
+  | 'ideas'
+  | 'mobile_app'
+  | 'desktop_app'
+  | 'app_marketplace';
+
+export interface CrmAgency {
+  id: string;
+  name: string;
+  slug: string;
+  ownerUserId: string;
+  logoUrl: string | null;
+  whiteLabelDomain: string | null;
+  apiDomain: string | null;
+  customCss: string;
+  customJs: string;
+  planTier: AgencyPlanTier;
+  resellingConfig: Record<string, unknown>;
+  complianceFlags: Record<string, boolean>;
+  desktopAppConfig: Record<string, unknown>;
+  mobileAppConfig: Record<string, unknown>;
+  hasStripeConnect: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CrmAgencyMember {
+  id: string;
+  agencyId: string;
+  userId: string;
+  role: CrmAgencyRole;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CrmLocationAddress {
+  street?: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+  country?: string;
+}
+
+export interface CrmLocationGeneralFlags {
+  allowDuplicateContact: boolean;
+  allowDuplicateOpportunity: boolean;
+  mergeFacebookContactsByName: boolean;
+  disableContactTimezone: boolean;
+  hardBounceInvalidEmail: boolean;
+  validatePhoneOnSave: boolean;
+}
+
+export interface CrmLocation {
+  id: string;
+  agencyId: string;
+  friendlyName: string;
+  legalName: string;
+  email: string;
+  phone: string;
+  website: string;
+  niche: string;
+  currency: string;
+  timezone: string;
+  platformLocale: Locale;
+  outboundLocale: Locale;
+  logoUrl: string | null;
+  address: CrmLocationAddress;
+  authorizedRep: Record<string, unknown>;
+  generalFlags: CrmLocationGeneralFlags;
+  callVoicemail: Record<string, unknown>;
+  missedCallTextback: Record<string, unknown>;
+  turboStaticSiteId: string | null;
+  status: CrmLocationStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CrmLocationMember {
+  id: string;
+  locationId: string;
+  userId: string;
+  role: CrmLocationRole;
+  permissions: CrmModulePermissionsMap;
+  onlyAssignedData: boolean;
+  extension: string | null;
+  workingHours: Record<string, unknown>;
+  emailSignature: string;
+  isDefaultLocation: boolean;
+  isPinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CrmWalletTransactionType =
+  | 'welcome_credit'
+  | 'quick_win_bonus'
+  | 'onboarding_call_bonus'
+  | 'trial_skip_bonus'
+  | 'topup'
+  | 'sms_usage'
+  | 'voice_usage'
+  | 'email_usage'
+  | 'ai_usage'
+  | 'workflow_pro'
+  | 'refund';
+
+export type CrmAiPlan = 'pay_per_use' | 'unlimited';
+
+export interface CrmWallet {
+  id: string;
+  agencyId: string;
+  locationId: string | null;
+  balanceCents: number;
+  currency: string;
+  autoRechargeEnabled: boolean;
+  autoRechargeThresholdCents: number;
+  autoRechargeAmountCents: number;
+  aiSpendingLimitCents: number;
+  aiSpentMonthCents: number;
+  aiPlan: CrmAiPlan;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CrmWalletTransaction {
+  id: string;
+  walletId: string;
+  agencyId: string;
+  locationId: string | null;
+  type: CrmWalletTransactionType;
+  amountCents: number;
+  markupCents: number;
+  description: string;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface CrmOnboardingQuickWins {
+  contactDone: boolean;
+  calendarDone: boolean;
+  pipelineDone: boolean;
+  walletStepsCompleted: string[];
+}
+
+export interface CrmOnboardingState {
+  locationId: string;
+  answers: Record<string, unknown>;
+  provisionedAssets: Record<string, unknown>;
+  quickWins: CrmOnboardingQuickWins;
+  completedAt: string | null;
+  updatedAt: string;
+}
+
+export interface CrmSnapshot {
+  id: string;
+  agencyId: string;
+  name: string;
+  description: string;
+  version: number;
+  category: string;
+  assetsManifest: Record<string, unknown>;
+  turboStaticManifest: Record<string, unknown> | null;
+  checksumSha256: string;
+  shareTokenHash: string | null;
+  createdByUserId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CrmSnapshotDeployment {
+  id: string;
+  snapshotId: string;
+  agencyId: string;
+  targetLocationId: string;
+  deployedByUserId: string;
+  status: 'pending' | 'completed' | 'failed';
+  summary: Record<string, unknown>;
+  errorMessage: string | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export type TurboStaticEventType =
+  | 'form.submitted'
+  | 'survey.submitted'
+  | 'quiz.submitted'
+  | 'webinar.registered'
+  | 'chat.thread_message'
+  | 'page.analytics_event'
+  | 'qr.scanned'
+  | 'checkout.step1_captured'
+  | 'checkout.order_requested'
+  | 'upsell.accepted'
+  | 'site.published'
+  | 'domain.verified';
+
+export interface TurboStaticWebhookEnvelope {
+  event_id: string;
+  event_type: TurboStaticEventType;
+  site_id: string;
+  location_id: string;
+  timestamp: string;
+  data: Record<string, unknown>;
+}
+
+export interface TurboStaticWebhookEventRecord {
+  eventId: string;
+  eventType: TurboStaticEventType;
+  siteId: string;
+  locationId: string;
+  signature: string;
+  status: 'received' | 'queued' | 'processed' | 'failed';
+  payload: Record<string, unknown>;
+  receivedAt: string;
+  processedAt: string | null;
 }

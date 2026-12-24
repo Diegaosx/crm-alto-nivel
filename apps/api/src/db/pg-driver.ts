@@ -7,7 +7,7 @@ import { env } from '../config/env';
 
 const { Pool } = pg;
 
-const MIGRATION_VERSION = '2026_12_wave2_v2_2';
+const MIGRATION_VERSION = '2026_12_s01_multi_tenant_crm';
 
 function resolveSchemaSqlPath(): string {
   const thisDir = path.dirname(fileURLToPath(import.meta.url));
@@ -109,11 +109,12 @@ class NativePostgresDriver {
     }
   }
 
-  public async loadSnapshot<T>(): Promise<T | null> {
+  public async loadSnapshot<T>(id = 'primary'): Promise<T | null> {
     if (!this.pool || !this.connected) return null;
     try {
       const res = await this.pool.query<{ payload: T }>(
-        `SELECT payload FROM kore_state_snapshots WHERE id = 'primary' LIMIT 1`
+        `SELECT payload FROM kore_state_snapshots WHERE id = $1 LIMIT 1`,
+        [id]
       );
       return res.rows[0]?.payload ?? null;
     } catch (err) {
@@ -122,14 +123,14 @@ class NativePostgresDriver {
     }
   }
 
-  public async saveSnapshot<T>(payload: T): Promise<void> {
+  public async saveSnapshot<T>(payload: T, id = 'primary'): Promise<void> {
     if (!this.pool || !this.connected) return;
     try {
       await this.pool.query(
         `INSERT INTO kore_state_snapshots (id, payload, updated_at)
-         VALUES ('primary', $1::jsonb, NOW())
+         VALUES ($1, $2::jsonb, NOW())
          ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()`,
-        [JSON.stringify(payload)]
+        [id, JSON.stringify(payload)]
       );
     } catch (err) {
       console.error('[pg] Failed to save state snapshot:', err instanceof Error ? err.message : err);

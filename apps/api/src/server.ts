@@ -38,7 +38,12 @@ import {
   generatePkcePair,
 } from './security/crypto-shield';
 import { dbRepo, StoredUser } from './db/repository';
+import { crmStore } from './db/crm-store';
 import { pgDriver } from './db/pg-driver';
+import {
+  createCrmFoundationRouter,
+  createTurboStaticWebhookRouter,
+} from './routes/crm-foundation';
 import { queueCacheManager } from './infra/queue-cache';
 import { executeLlmPrompt } from './services/llm-gateway';
 import { mailService } from './services/mail-service';
@@ -268,6 +273,7 @@ async function dispatchPublicWebRevalidation(
 async function startServer() {
   // Connect optional external PostgreSQL pool (+ SQL migrations) and Redis/BullMQ workers
   await dbRepo.initializeExternalDrivers();
+  await crmStore.initialize();
   await queueCacheManager.initialize();
 
   const app = express();
@@ -366,7 +372,8 @@ async function startServer() {
     }
 
     const origin = req.headers.origin;
-    const isWebhookRoute = req.path === '/webhooks/ingest';
+    const isWebhookRoute =
+      req.path === '/webhooks/ingest' || req.path === '/v1/webhooks/turbo-static';
     const isPublicRead = req.method === 'GET' && req.path.startsWith('/public/');
 
     if (typeof origin === 'string' && origin.length > 0 && !isWebhookRoute) {
@@ -382,7 +389,7 @@ async function startServer() {
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
       res.setHeader(
         'Access-Control-Allow-Headers',
-        'Authorization, Content-Type, X-API-Key, X-Requested-With, X-Request-Id'
+        'Authorization, Content-Type, X-API-Key, X-Requested-With, X-Request-Id, X-Location-Id, X-Agency-Id'
       );
     }
 
@@ -3172,6 +3179,10 @@ async function startServer() {
     res.json({ received: true });
   });
 
+  // CRM Alto Nivel — Sprint 01 Multi-Tenant Foundation & Turbo-Static Webhook Receiver
+  app.use('/api/v1/webhooks', createTurboStaticWebhookRouter());
+  app.use('/api/v1', createCrmFoundationRouter(requireAuth));
+
   app.use('/api', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'API endpoint not found' });
   });
@@ -3273,14 +3284,17 @@ async function startServer() {
   const shutdown = (signal: string) => {
     console.log(JSON.stringify({ level: 'info', msg: `Received ${signal}, shutting down API...` }));
     dbRepo.flushSync();
+    crmStore.flushSync();
     server.close(() => {
       dbRepo.flushSync();
+      crmStore.flushSync();
       void Promise.all([pgDriver.close(), queueCacheManager.shutdown()]).finally(() => {
         process.exit(0);
       });
     });
     setTimeout(() => {
       dbRepo.flushSync();
+      crmStore.flushSync();
       process.exit(1);
     }, 5000).unref();
   };

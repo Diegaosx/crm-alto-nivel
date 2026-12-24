@@ -220,4 +220,16 @@ export const env = {
   SMTP_SECURE: parseBoolean(process.env.SMTP_SECURE, false),
   SMTP_USER: process.env.SMTP_USER || '',
   SMTP_PASS: process.env.SMTP_PASS || '',
+
+  // Turbo-Static Bridge (Sites, Funnels, Templates, Forms, Surveys, Stores & Webinars)
+  TURBO_STATIC_BASE_URL: (process.env.TURBO_STATIC_BASE_URL || 'http://127.0.0.1:3010')
+    .trim()
+    .replace(/\/+$/, ''),
+  TURBO_STATIC_CONTROL_KEY: (process.env.TURBO_STATIC_CONTROL_KEY || '').trim(),
+  TURBO_STATIC_WEBHOOK_SECRET: (
+    process.env.TURBO_STATIC_WEBHOOK_SECRET ||
+    process.env.WEBHOOK_SECRET ||
+    ''
+  ).trim(),
+  TURBO_STATIC_TIMEOUT_MS: parseNumber(process.env.TURBO_STATIC_TIMEOUT_MS, 10000),
 };
