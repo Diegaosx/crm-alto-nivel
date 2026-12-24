@@ -1188,6 +1188,37 @@ class CrmS07Store {
     return doc;
   }
 
+  public updateDocument(
+    locationId: string,
+    id: string,
+    patch: Partial<
+      Pick<CrmDocumentContract, 'title' | 'contactName' | 'contactEmail' | 'valueCents' | 'status' | 'blocks' | 'isTemplate'>
+    >
+  ): CrmDocumentContract | null {
+    this.ensureSeeded(locationId);
+    const doc = this.state.documents.find((d) => d.locationId === locationId && d.id === id);
+    if (!doc) return null;
+    if (typeof patch.title === 'string' && patch.title.trim()) doc.title = patch.title.trim();
+    if (typeof patch.contactName === 'string') doc.contactName = patch.contactName.trim();
+    if (typeof patch.contactEmail === 'string') doc.contactEmail = patch.contactEmail.trim();
+    if (typeof patch.valueCents === 'number') doc.valueCents = Math.max(0, Math.round(patch.valueCents));
+    if (patch.status) doc.status = patch.status;
+    if (typeof patch.isTemplate === 'boolean') doc.isTemplate = patch.isTemplate;
+    if (Array.isArray(patch.blocks)) doc.blocks = patch.blocks;
+    doc.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return doc;
+  }
+
+  public deleteDocument(locationId: string, id: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.documents.findIndex((d) => d.locationId === locationId && d.id === id);
+    if (idx === -1) return false;
+    this.state.documents.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
   public updateDocumentStatus(
     locationId: string,
     id: string,
@@ -1292,6 +1323,15 @@ class CrmS07Store {
     order.updatedAt = new Date().toISOString();
     this.flushSync();
     return order;
+  }
+
+  public deleteOrder(locationId: string, id: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.orders.findIndex((o) => o.locationId === locationId && o.id === id);
+    if (idx === -1) return false;
+    this.state.orders.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public markAbandonedRecovered(locationId: string, id: string): CrmAbandonedCheckout | null {
@@ -1450,6 +1490,46 @@ class CrmS07Store {
     this.state.subscriptions.unshift(sub);
     this.flushSync();
     return sub;
+  }
+
+  public updateSubscription(
+    locationId: string,
+    id: string,
+    patch: Partial<
+      Pick<CrmSubscription, 'customerName' | 'customerEmail' | 'planName' | 'amountCents' | 'interval' | 'status' | 'nextBillingDate'>
+    >
+  ): CrmSubscription | null {
+    this.ensureSeeded(locationId);
+    const sub = this.state.subscriptions.find((s) => s.locationId === locationId && s.id === id);
+    if (!sub) return null;
+    if (typeof patch.customerName === 'string' && patch.customerName.trim()) {
+      sub.customerName = patch.customerName.trim();
+    }
+    if (typeof patch.customerEmail === 'string') sub.customerEmail = patch.customerEmail.trim();
+    if (typeof patch.planName === 'string' && patch.planName.trim()) {
+      sub.planName = patch.planName.trim();
+    }
+    if (typeof patch.amountCents === 'number') {
+      sub.amountCents = Math.max(0, Math.round(patch.amountCents));
+    }
+    if (patch.interval) sub.interval = patch.interval;
+    if (patch.status) {
+      sub.status = patch.status;
+      if (patch.status === 'cancelled') sub.nextBillingDate = null;
+    }
+    if (patch.nextBillingDate !== undefined) sub.nextBillingDate = patch.nextBillingDate;
+    sub.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return sub;
+  }
+
+  public deleteSubscription(locationId: string, id: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.subscriptions.findIndex((s) => s.locationId === locationId && s.id === id);
+    if (idx === -1) return false;
+    this.state.subscriptions.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public updateSubscriptionStatus(
@@ -1650,6 +1730,83 @@ class CrmS07Store {
     return col;
   }
 
+  public updateCollection(locationId: string, id: string, name: string): CrmProductCollection | null {
+    this.ensureSeeded(locationId);
+    const col = this.state.collections.find((c) => c.locationId === locationId && c.id === id);
+    if (!col) return null;
+    const oldName = col.name;
+    const nextName = name.trim();
+    if (!nextName) return col;
+    col.name = nextName;
+    col.slug = nextName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    for (const p of this.state.products) {
+      if (p.locationId === locationId && p.collection === oldName) {
+        p.collection = nextName;
+      }
+    }
+    this.flushSync();
+    return col;
+  }
+
+  public deleteCollection(locationId: string, id: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.collections.findIndex((c) => c.locationId === locationId && c.id === id);
+    if (idx === -1) return false;
+    const [removed] = this.state.collections.splice(idx, 1);
+    for (const p of this.state.products) {
+      if (p.locationId === locationId && p.collection === removed.name) {
+        p.collection = '';
+      }
+    }
+    this.flushSync();
+    return true;
+  }
+
+  public updateProduct(
+    locationId: string,
+    id: string,
+    patch: {
+      title?: string;
+      description?: string;
+      collection?: string;
+      includeInOnlineStore?: boolean;
+      priceCents?: number;
+      billingInterval?: BillingInterval;
+      taxCategory?: string;
+      statementDescriptor?: string;
+      prices?: ProductPriceOption[];
+      variants?: ProductVariant[];
+    }
+  ): CrmProduct | null {
+    this.ensureSeeded(locationId);
+    const p = this.state.products.find((x) => x.locationId === locationId && x.id === id);
+    if (!p) return null;
+    if (typeof patch.title === 'string' && patch.title.trim()) p.title = patch.title.trim();
+    if (typeof patch.description === 'string') p.description = patch.description;
+    if (typeof patch.collection === 'string') p.collection = patch.collection;
+    if (typeof patch.includeInOnlineStore === 'boolean') {
+      p.includeInOnlineStore = patch.includeInOnlineStore;
+    }
+    if (typeof patch.taxCategory === 'string') p.taxCategory = patch.taxCategory;
+    if (typeof patch.statementDescriptor === 'string') {
+      p.statementDescriptor = patch.statementDescriptor;
+    }
+    if (Array.isArray(patch.prices)) {
+      p.prices = patch.prices;
+    } else if (typeof patch.priceCents === 'number' && p.prices[0]) {
+      p.prices[0].amountCents = Math.max(0, Math.round(patch.priceCents));
+      if (patch.billingInterval) p.prices[0].billingInterval = patch.billingInterval;
+    }
+    if (Array.isArray(patch.variants)) {
+      p.variants = patch.variants;
+    } else if (typeof patch.priceCents === 'number' && p.variants[0]) {
+      p.variants[0].priceCents = Math.max(0, Math.round(patch.priceCents));
+    }
+    p.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return p;
+  }
+
   public createProduct(
     locationId: string,
     input: {
@@ -1809,6 +1966,43 @@ class CrmS07Store {
     return coupon;
   }
 
+  public updateCoupon(
+    locationId: string,
+    id: string,
+    patch: Partial<
+      Pick<
+        CrmCoupon,
+        'name' | 'code' | 'discountType' | 'discountValue' | 'startDate' | 'endDate' | 'maxRedemptions' | 'limitOnePerCustomer' | 'applyToRecurring' | 'status'
+      >
+    >
+  ): CrmCoupon | null {
+    this.ensureSeeded(locationId);
+    const coupon = this.state.coupons.find((c) => c.locationId === locationId && c.id === id);
+    if (!coupon) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) coupon.name = patch.name.trim();
+    if (typeof patch.code === 'string' && patch.code.trim()) {
+      coupon.code = patch.code.trim().toUpperCase();
+    }
+    if (patch.discountType === 'fixed' || patch.discountType === 'percent') {
+      coupon.discountType = patch.discountType;
+    }
+    if (typeof patch.discountValue === 'number') {
+      coupon.discountValue = Math.max(1, Number(patch.discountValue));
+    }
+    if (typeof patch.startDate === 'string') coupon.startDate = patch.startDate;
+    if (patch.endDate !== undefined) coupon.endDate = patch.endDate;
+    if (patch.maxRedemptions !== undefined) coupon.maxRedemptions = patch.maxRedemptions;
+    if (typeof patch.limitOnePerCustomer === 'boolean') {
+      coupon.limitOnePerCustomer = patch.limitOnePerCustomer;
+    }
+    if (typeof patch.applyToRecurring === 'boolean') {
+      coupon.applyToRecurring = patch.applyToRecurring;
+    }
+    if (patch.status) coupon.status = patch.status;
+    this.flushSync();
+    return coupon;
+  }
+
   public deleteCoupon(locationId: string, id: string): boolean {
     this.ensureSeeded(locationId);
     const idx = this.state.coupons.findIndex((c) => c.locationId === locationId && c.id === id);
@@ -1854,6 +2048,37 @@ class CrmS07Store {
     this.state.giftCards.unshift(card);
     this.flushSync();
     return card;
+  }
+
+  public updateGiftCard(
+    locationId: string,
+    id: string,
+    patch: Partial<Pick<CrmGiftCard, 'name' | 'recipientEmail' | 'balanceCents' | 'expiresAt' | 'status'>>
+  ): CrmGiftCard | null {
+    this.ensureSeeded(locationId);
+    const card = this.state.giftCards.find((g) => g.locationId === locationId && g.id === id);
+    if (!card) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) card.name = patch.name.trim();
+    if (typeof patch.recipientEmail === 'string' && patch.recipientEmail.trim()) {
+      card.recipientEmail = patch.recipientEmail.trim();
+    }
+    if (typeof patch.balanceCents === 'number') {
+      card.balanceCents = Math.max(0, Math.round(patch.balanceCents));
+      if (card.balanceCents === 0) card.status = 'depleted';
+    }
+    if (patch.expiresAt !== undefined) card.expiresAt = patch.expiresAt;
+    if (patch.status) card.status = patch.status;
+    this.flushSync();
+    return card;
+  }
+
+  public deleteGiftCard(locationId: string, id: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.giftCards.findIndex((g) => g.locationId === locationId && g.id === id);
+    if (idx === -1) return false;
+    this.state.giftCards.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public redeemGiftCard(

@@ -26,6 +26,7 @@ import {
 } from '@kore-base/shared';
 import { crmStore } from './crm-store';
 import { isSafeHttpUrl } from './crm-s08-store';
+import { executeLlmPrompt } from '../services/llm-gateway';
 import { turboStaticBridge } from '../services/turbo-static-bridge';
 
 const STORE_FILE = path.join(env.DATA_DIR, 'crm-s09-store.json');
@@ -604,6 +605,60 @@ export class CrmS09Store {
     return folder;
   }
 
+  public updateManagedFolder(
+    locationId: string,
+    folderId: string,
+    name: string
+  ): CrmManagedAgentFolder | null {
+    this.ensureSeeded(locationId);
+    const folder = this.state.folders.find((f) => f.locationId === locationId && f.id === folderId);
+    if (!folder) return null;
+    const trimmed = name.trim();
+    if (trimmed) folder.name = trimmed;
+    this.flushSync();
+    return folder;
+  }
+
+  public deleteManagedFolder(locationId: string, folderId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.folders.findIndex((f) => f.locationId === locationId && f.id === folderId);
+    if (idx === -1) return false;
+    this.state.folders.splice(idx, 1);
+    for (const a of this.state.managedAgents) {
+      if (a.locationId === locationId && a.folderId === folderId) a.folderId = null;
+    }
+    this.flushSync();
+    return true;
+  }
+
+  public updateManagedAgent(
+    locationId: string,
+    id: string,
+    patch: Partial<
+      Pick<
+        CrmManagedAgent,
+        'name' | 'folderId' | 'systemPrompt' | 'model' | 'knowledgeBaseIds' | 'tools' | 'triggerType' | 'autonomy' | 'status'
+      >
+    >
+  ): CrmManagedAgent | null {
+    this.ensureSeeded(locationId);
+    const agent = this.state.managedAgents.find((a) => a.locationId === locationId && a.id === id);
+    if (!agent) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) agent.name = patch.name.trim();
+    if (patch.folderId !== undefined) agent.folderId = patch.folderId;
+    if (typeof patch.systemPrompt === 'string') agent.systemPrompt = patch.systemPrompt;
+    if (typeof patch.model === 'string' && patch.model.trim()) agent.model = patch.model.trim();
+    if (Array.isArray(patch.knowledgeBaseIds)) agent.knowledgeBaseIds = patch.knowledgeBaseIds;
+    if (Array.isArray(patch.tools)) agent.tools = patch.tools;
+    if (patch.triggerType) agent.triggerType = patch.triggerType;
+    if (patch.autonomy) agent.autonomy = patch.autonomy;
+    if (patch.status) agent.status = patch.status;
+    agent.updatedAt = new Date().toISOString();
+    this.recomputeFolderCounts(locationId);
+    this.flushSync();
+    return agent;
+  }
+
   public createManagedAgent(
     locationId: string,
     input: {
@@ -776,6 +831,38 @@ export class CrmS09Store {
     return { agent, log };
   }
 
+  public updateVoiceAgent(
+    locationId: string,
+    id: string,
+    patch: Partial<
+      Pick<
+        CrmVoiceAiAgent,
+        'name' | 'businessName' | 'direction' | 'voiceName' | 'language' | 'speed' | 'initialMessage' | 'promptMode' | 'systemPrompt' | 'knowledgeBaseIds' | 'actions' | 'phoneNumber' | 'workingHours' | 'status'
+      >
+    >
+  ): CrmVoiceAiAgent | null {
+    this.ensureSeeded(locationId);
+    const agent = this.state.voiceAgents.find((v) => v.locationId === locationId && v.id === id);
+    if (!agent) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) agent.name = patch.name.trim();
+    if (typeof patch.businessName === 'string') agent.businessName = patch.businessName;
+    if (patch.direction) agent.direction = patch.direction;
+    if (typeof patch.voiceName === 'string') agent.voiceName = patch.voiceName;
+    if (patch.language) agent.language = patch.language;
+    if (typeof patch.speed === 'number') agent.speed = patch.speed;
+    if (typeof patch.initialMessage === 'string') agent.initialMessage = patch.initialMessage;
+    if (patch.promptMode) agent.promptMode = patch.promptMode;
+    if (typeof patch.systemPrompt === 'string') agent.systemPrompt = patch.systemPrompt;
+    if (Array.isArray(patch.knowledgeBaseIds)) agent.knowledgeBaseIds = patch.knowledgeBaseIds;
+    if (Array.isArray(patch.actions)) agent.actions = patch.actions;
+    if (typeof patch.phoneNumber === 'string') agent.phoneNumber = patch.phoneNumber;
+    if (typeof patch.workingHours === 'string') agent.workingHours = patch.workingHours;
+    if (patch.status) agent.status = patch.status;
+    agent.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return agent;
+  }
+
   public deleteVoiceAgent(locationId: string, id: string): boolean {
     this.ensureSeeded(locationId);
     const before = this.state.voiceAgents.length;
@@ -866,6 +953,46 @@ export class CrmS09Store {
     return agent;
   }
 
+  public updateConversationAgent(
+    locationId: string,
+    agentId: string,
+    patch: Partial<
+      Pick<
+        CrmConversationAiAgent,
+        'name' | 'direction' | 'mode' | 'channels' | 'knowledgeBaseIds' | 'systemPrompt' | 'replyDelaySec' | 'maxMessages' | 'pauseOnHumanReply' | 'bookCalendarEnabled' | 'status'
+      >
+    >
+  ): CrmConversationAiAgent | null {
+    this.ensureSeeded(locationId);
+    const agent = this.state.conversationAgents.find(
+      (c) => c.locationId === locationId && c.id === agentId
+    );
+    if (!agent) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) agent.name = patch.name.trim();
+    if (patch.direction === 'inbound' || patch.direction === 'outbound') {
+      agent.direction = patch.direction;
+    }
+    if (patch.mode === 'off' || patch.mode === 'suggestive' || patch.mode === 'auto_pilot') {
+      agent.mode = patch.mode;
+    }
+    if (Array.isArray(patch.channels)) {
+      const valid = patch.channels.filter((ch): ch is ConversationAiChannel =>
+        CONVERSATION_AI_CHANNELS.includes(ch as ConversationAiChannel)
+      );
+      if (valid.length > 0) agent.channels = valid;
+    }
+    if (Array.isArray(patch.knowledgeBaseIds)) agent.knowledgeBaseIds = patch.knowledgeBaseIds;
+    if (typeof patch.systemPrompt === 'string') agent.systemPrompt = patch.systemPrompt;
+    if (typeof patch.replyDelaySec === 'number') agent.replyDelaySec = Math.max(0, patch.replyDelaySec);
+    if (typeof patch.maxMessages === 'number') agent.maxMessages = Math.max(1, patch.maxMessages);
+    if (typeof patch.pauseOnHumanReply === 'boolean') agent.pauseOnHumanReply = patch.pauseOnHumanReply;
+    if (typeof patch.bookCalendarEnabled === 'boolean') agent.bookCalendarEnabled = patch.bookCalendarEnabled;
+    if (patch.status) agent.status = patch.status;
+    agent.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return agent;
+  }
+
   public updateConversationAgentMode(
     locationId: string,
     agentId: string,
@@ -919,6 +1046,101 @@ export class CrmS09Store {
       updatedAt: now,
     };
     this.state.knowledgeBases.unshift(kb);
+    this.flushSync();
+    return kb;
+  }
+
+  public updateKnowledgeBase(
+    locationId: string,
+    kbId: string,
+    patch: { name?: string; description?: string }
+  ): CrmKnowledgeBase | null {
+    this.ensureSeeded(locationId);
+    const kb = this.state.knowledgeBases.find((k) => k.locationId === locationId && k.id === kbId);
+    if (!kb) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) kb.name = patch.name.trim();
+    if (typeof patch.description === 'string') kb.description = patch.description;
+    kb.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return kb;
+  }
+
+  public deleteKnowledgeBase(locationId: string, kbId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.knowledgeBases.findIndex((k) => k.locationId === locationId && k.id === kbId);
+    if (idx === -1) return false;
+    this.state.knowledgeBases.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
+  public updateKbSource(
+    locationId: string,
+    kbId: string,
+    sourceId: string,
+    patch: { title?: string; contentOrUrl?: string; type?: 'url' | 'sitemap' | 'text' | 'file' }
+  ): { kb?: CrmKnowledgeBase; error?: string } {
+    this.ensureSeeded(locationId);
+    const kb = this.state.knowledgeBases.find((k) => k.locationId === locationId && k.id === kbId);
+    if (!kb) return { error: 'not_found' };
+    const src = kb.sources.find((s) => s.id === sourceId);
+    if (!src) return { error: 'not_found' };
+    const nextType = patch.type ?? src.type;
+    const nextContent =
+      typeof patch.contentOrUrl === 'string' && patch.contentOrUrl.trim()
+        ? patch.contentOrUrl.trim()
+        : src.contentOrUrl;
+    if ((nextType === 'url' || nextType === 'sitemap') && !isSafeHttpUrl(nextContent)) {
+      return { error: 'unsafe_url' };
+    }
+    src.type = nextType;
+    src.contentOrUrl = nextContent;
+    if (typeof patch.title === 'string' && patch.title.trim()) src.title = patch.title.trim();
+    src.updatedAt = new Date().toISOString();
+    kb.updatedAt = src.updatedAt;
+    this.flushSync();
+    return { kb };
+  }
+
+  public deleteKbSource(locationId: string, kbId: string, sourceId: string): CrmKnowledgeBase | null {
+    this.ensureSeeded(locationId);
+    const kb = this.state.knowledgeBases.find((k) => k.locationId === locationId && k.id === kbId);
+    if (!kb) return null;
+    const before = kb.sources.length;
+    kb.sources = kb.sources.filter((s) => s.id !== sourceId);
+    if (kb.sources.length === before) return null;
+    kb.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return kb;
+  }
+
+  public updateKbFaq(
+    locationId: string,
+    kbId: string,
+    faqId: string,
+    patch: { question?: string; answer?: string }
+  ): CrmKnowledgeBase | null {
+    this.ensureSeeded(locationId);
+    const kb = this.state.knowledgeBases.find((k) => k.locationId === locationId && k.id === kbId);
+    if (!kb) return null;
+    const faq = kb.faqs.find((f) => f.id === faqId);
+    if (!faq) return null;
+    if (typeof patch.question === 'string' && patch.question.trim()) faq.question = patch.question.trim();
+    if (typeof patch.answer === 'string' && patch.answer.trim()) faq.answer = patch.answer.trim();
+    faq.updatedAt = new Date().toISOString();
+    kb.updatedAt = faq.updatedAt;
+    this.flushSync();
+    return kb;
+  }
+
+  public deleteKbFaq(locationId: string, kbId: string, faqId: string): CrmKnowledgeBase | null {
+    this.ensureSeeded(locationId);
+    const kb = this.state.knowledgeBases.find((k) => k.locationId === locationId && k.id === kbId);
+    if (!kb) return null;
+    const before = kb.faqs.length;
+    kb.faqs = kb.faqs.filter((f) => f.id !== faqId);
+    if (kb.faqs.length === before) return null;
+    kb.updatedAt = new Date().toISOString();
     this.flushSync();
     return kb;
   }
@@ -1077,6 +1299,57 @@ export class CrmS09Store {
     };
   }
 
+  public updateContentAi(
+    locationId: string,
+    id: string,
+    patch: { prompt?: string; content?: string; source?: Exclude<ContentAiSource, 'all'> }
+  ): CrmContentAiItem | null {
+    this.ensureSeeded(locationId);
+    const item = this.state.contentItems.find((i) => i.locationId === locationId && i.id === id);
+    if (!item) return null;
+    if (typeof patch.prompt === 'string' && patch.prompt.trim()) item.prompt = patch.prompt.trim();
+    if (typeof patch.content === 'string') {
+      item.content = patch.content;
+      item.wordCount = patch.content.split(/\s+/).filter(Boolean).length * Math.max(1, item.variations);
+    }
+    if (patch.source) item.source = patch.source;
+    this.flushSync();
+    return item;
+  }
+
+  public deleteContentAi(locationId: string, id: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.contentItems.findIndex((i) => i.locationId === locationId && i.id === id);
+    if (idx === -1) return false;
+    this.state.contentItems.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
+  public async generateContentAiWithLlm(
+    locationId: string,
+    input: { kind: 'text' | 'image'; source: Exclude<ContentAiSource, 'all'>; prompt: string; variations?: number }
+  ): Promise<CrmContentAiItem> {
+    const item = this.generateContentAi(locationId, input);
+    if (input.kind === 'text') {
+      try {
+        const llm = await executeLlmPrompt({
+          provider: 'auto',
+          systemInstruction: `Generate concise, high-converting ${input.source} marketing copy directly matching the user language. Return only the copy text.`,
+          prompt: input.prompt,
+        });
+        if (llm.liveApiUsed && llm.output.trim()) {
+          item.content = llm.output.trim();
+          item.wordCount = item.content.split(/\s+/).filter(Boolean).length * item.variations;
+          this.flushSync();
+        }
+      } catch {
+        // Keep local deterministic fallback when live LLM is unavailable
+      }
+    }
+    return item;
+  }
+
   public generateContentAi(
     locationId: string,
     input: { kind: 'text' | 'image'; source: Exclude<ContentAiSource, 'all'>; prompt: string; variations?: number }
@@ -1206,11 +1479,28 @@ export class CrmS09Store {
     this.ensureSeeded(locationId);
     const now = new Date().toISOString();
     const title = (input.title || input.prompt.slice(0, 48)).trim() || 'AI Generated Asset';
-    const headline =
+    let headline =
       input.assetType === 'email_campaign'
         ? `Exclusive Campaign: ${title}`
         : `Accelerate Results With ${title}`;
-    const subheadline = `Generated by AI Studio from prompt: ${input.prompt.trim()}`;
+    let subheadline = `Generated by AI Studio from prompt: ${input.prompt.trim()}`;
+
+    try {
+      const llm = await executeLlmPrompt({
+        provider: 'auto',
+        systemInstruction:
+          'You are an AI Studio architect. Given a prompt, reply with a concise 1-line headline (no markdown).',
+        prompt: input.prompt.trim(),
+      });
+      if (llm.liveApiUsed && llm.output.trim()) {
+        const firstLine = llm.output.trim().split(/\r?\n/)[0]?.replace(/^["'#*\s]+|["']+$/g, '').trim();
+        if (firstLine && firstLine.length >= 6) {
+          headline = firstLine.slice(0, 120);
+        }
+      }
+    } catch {
+      // Offline deterministic fallback
+    }
 
     let turboStaticSiteId: string | null = null;
     let turboStaticSynced = false;
@@ -1313,6 +1603,36 @@ export class CrmS09Store {
     this.chargeAiUsage(locationId, 1, `AI Studio Iteration: ${project.title}`);
     this.flushSync();
     return project;
+  }
+
+  public updateStudioProject(
+    locationId: string,
+    projectId: string,
+    patch: { title?: string; headline?: string; subheadline?: string; status?: 'draft' | 'published' }
+  ): CrmAiStudioProject | null {
+    this.ensureSeeded(locationId);
+    const project = this.state.studioProjects.find(
+      (p) => p.locationId === locationId && p.id === projectId
+    );
+    if (!project) return null;
+    if (typeof patch.title === 'string' && patch.title.trim()) project.title = patch.title.trim();
+    if (typeof patch.headline === 'string') project.headline = patch.headline;
+    if (typeof patch.subheadline === 'string') project.subheadline = patch.subheadline;
+    if (patch.status === 'draft' || patch.status === 'published') project.status = patch.status;
+    project.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return project;
+  }
+
+  public deleteStudioProject(locationId: string, projectId: string): boolean {
+    this.ensureSeeded(locationId);
+    const idx = this.state.studioProjects.findIndex(
+      (p) => p.locationId === locationId && p.id === projectId
+    );
+    if (idx === -1) return false;
+    this.state.studioProjects.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public publishStudioProject(locationId: string, projectId: string): CrmAiStudioProject | null {

@@ -373,6 +373,35 @@ describe('S08-AUTOMATION-WORKFLOWS — 3 Top Tabs, 4 Builder Tabs, 40+ Triggers,
       assert.equal(bulkRes.status, 200);
       const bulkData = (await bulkRes.json()) as { affected: number };
       assert.equal(bulkData.affected, 1);
+
+      // 10. QA-05 folder rename + delete + 404 & cross-tenant guards
+      const folderRename = await fetch(`${baseA}/folders/${folder.id}`, {
+        method: 'PATCH',
+        headers: hA,
+        body: JSON.stringify({ name: 'Launch Q2 Renamed' }),
+      });
+      assert.equal(folderRename.status, 200);
+      const { folder: renamedFolder } = (await folderRename.json()) as {
+        folder: { name: string };
+      };
+      assert.equal(renamedFolder.name, 'Launch Q2 Renamed');
+
+      assert.equal(
+        (await fetch(`${baseB}/folders/${folder.id}`, { method: 'PATCH', headers: hA, body: JSON.stringify({ name: 'Hack' }) })).status,
+        403
+      );
+      assert.equal(
+        (await fetch(`${baseA}/folders/missing_folder`, { method: 'PATCH', headers: hA, body: JSON.stringify({ name: 'Missing' }) })).status,
+        404
+      );
+      assert.equal(
+        (await fetch(`${baseA}/folders/${folder.id}`, { method: 'DELETE', headers: hA })).status,
+        200
+      );
+      assert.equal(
+        (await fetch(`${baseA}/folders/missing_folder`, { method: 'DELETE', headers: hA })).status,
+        404
+      );
     } finally {
       server.close();
     }

@@ -71,13 +71,49 @@ export function createCrmS09Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/ai-agents/managed/folders',
     requireLocationAccess('ai_agents', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
       const name = String(req.body?.name || '').trim();
       if (!name) {
         res.status(400).json({ error: 'name is required' });
         return;
       }
       const folder = crmS09Store.createManagedFolder(req.crmLocation!.id, name);
+      auditS09(req, start, 'AI_MANAGED_FOLDER_CREATED', req.originalUrl, { folderId: folder.id });
       res.status(201).json({ folder });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/ai-agents/managed/folders/:id',
+    requireLocationAccess('ai_agents', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const name = String(req.body?.name || '').trim();
+      if (!name) {
+        res.status(400).json({ error: 'name is required' });
+        return;
+      }
+      const folder = crmS09Store.updateManagedFolder(req.crmLocation!.id, req.params.id, name);
+      if (!folder) {
+        res.status(404).json({ error: 'Folder not found' });
+        return;
+      }
+      auditS09(req, start, 'AI_MANAGED_FOLDER_UPDATED', req.originalUrl, { folderId: folder.id });
+      res.json({ folder });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/ai-agents/managed/folders/:id',
+    requireLocationAccess('ai_agents', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS09Store.deleteManagedFolder(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Folder not found' });
+        return;
+      }
+      auditS09(req, start, 'AI_MANAGED_FOLDER_DELETED', req.originalUrl, { folderId: req.params.id });
+      res.json({ deleted: true });
     }
   );
 
@@ -117,14 +153,31 @@ export function createCrmS09Router(requireAuth: RequestHandler): Router {
     }
   );
 
+  router.patch(
+    '/locations/:locationId/ai-agents/managed/:id',
+    requireLocationAccess('ai_agents', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const agent = crmS09Store.updateManagedAgent(req.crmLocation!.id, req.params.id, req.body ?? {});
+      if (!agent) {
+        res.status(404).json({ error: 'Managed agent not found' });
+        return;
+      }
+      auditS09(req, start, 'AI_MANAGED_AGENT_UPDATED', req.originalUrl, { agentId: agent.id });
+      res.json({ agent });
+    }
+  );
+
   router.delete(
     '/locations/:locationId/ai-agents/managed/:id',
     requireLocationAccess('ai_agents', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
       if (!crmS09Store.deleteManagedAgent(req.crmLocation!.id, req.params.id)) {
         res.status(404).json({ error: 'Managed agent not found' });
         return;
       }
+      auditS09(req, start, 'AI_MANAGED_AGENT_DELETED', req.originalUrl, { agentId: req.params.id });
       res.json({ deleted: true });
     }
   );
@@ -172,14 +225,31 @@ export function createCrmS09Router(requireAuth: RequestHandler): Router {
     }
   );
 
+  router.patch(
+    '/locations/:locationId/ai-agents/voice/:id',
+    requireLocationAccess('ai_agents', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const agent = crmS09Store.updateVoiceAgent(req.crmLocation!.id, req.params.id, req.body ?? {});
+      if (!agent) {
+        res.status(404).json({ error: 'Voice agent not found' });
+        return;
+      }
+      auditS09(req, start, 'AI_VOICE_AGENT_UPDATED', req.originalUrl, { agentId: agent.id });
+      res.json({ agent });
+    }
+  );
+
   router.delete(
     '/locations/:locationId/ai-agents/voice/:id',
     requireLocationAccess('ai_agents', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
       if (!crmS09Store.deleteVoiceAgent(req.crmLocation!.id, req.params.id)) {
         res.status(404).json({ error: 'Voice agent not found' });
         return;
       }
+      auditS09(req, start, 'AI_VOICE_AGENT_DELETED', req.originalUrl, { agentId: req.params.id });
       res.json({ deleted: true });
     }
   );
@@ -234,14 +304,36 @@ export function createCrmS09Router(requireAuth: RequestHandler): Router {
     }
   );
 
+  router.patch(
+    '/locations/:locationId/ai-agents/conversation/:id',
+    requireLocationAccess('ai_agents', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const body = req.body ?? {};
+      if (body.mode !== undefined && !['off', 'suggestive', 'auto_pilot'].includes(String(body.mode))) {
+        res.status(400).json({ error: 'Invalid mode' });
+        return;
+      }
+      const agent = crmS09Store.updateConversationAgent(req.crmLocation!.id, req.params.id, body);
+      if (!agent) {
+        res.status(404).json({ error: 'Conversation agent not found' });
+        return;
+      }
+      auditS09(req, start, 'AI_CONVERSATION_AGENT_UPDATED', req.originalUrl, { agentId: agent.id });
+      res.json({ agent });
+    }
+  );
+
   router.delete(
     '/locations/:locationId/ai-agents/conversation/:id',
     requireLocationAccess('ai_agents', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
       if (!crmS09Store.deleteConversationAgent(req.crmLocation!.id, req.params.id)) {
         res.status(404).json({ error: 'Conversation agent not found' });
         return;
       }
+      auditS09(req, start, 'AI_CONVERSATION_AGENT_DELETED', req.originalUrl, { agentId: req.params.id });
       res.json({ deleted: true });
     }
   );
@@ -327,6 +419,129 @@ export function createCrmS09Router(requireAuth: RequestHandler): Router {
     }
   );
 
+  router.patch(
+    '/locations/:locationId/ai-agents/knowledge-bases/:id',
+    requireLocationAccess('ai_agents', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const kb = crmS09Store.updateKnowledgeBase(req.crmLocation!.id, req.params.id, req.body ?? {});
+      if (!kb) {
+        res.status(404).json({ error: 'Knowledge base not found' });
+        return;
+      }
+      auditS09(req, start, 'AI_KB_UPDATED', req.originalUrl, { kbId: kb.id });
+      res.json({ knowledgeBase: kb });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/ai-agents/knowledge-bases/:id',
+    requireLocationAccess('ai_agents', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS09Store.deleteKnowledgeBase(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Knowledge base not found' });
+        return;
+      }
+      auditS09(req, start, 'AI_KB_DELETED', req.originalUrl, { kbId: req.params.id });
+      res.json({ deleted: true });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/ai-agents/knowledge-bases/:id/sources/:sourceId',
+    requireLocationAccess('ai_agents', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const result = crmS09Store.updateKbSource(
+        req.crmLocation!.id,
+        req.params.id,
+        req.params.sourceId,
+        req.body ?? {}
+      );
+      if (result.error === 'not_found') {
+        res.status(404).json({ error: 'Knowledge base or source not found' });
+        return;
+      }
+      if (result.error === 'unsafe_url') {
+        res.status(400).json({ error: 'Unsafe URL blocked by SSRF guard' });
+        return;
+      }
+      auditS09(req, start, 'AI_KB_SOURCE_UPDATED', req.originalUrl, {
+        kbId: req.params.id,
+        sourceId: req.params.sourceId,
+      });
+      res.json({ knowledgeBase: result.kb });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/ai-agents/knowledge-bases/:id/sources/:sourceId',
+    requireLocationAccess('ai_agents', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const kb = crmS09Store.deleteKbSource(
+        req.crmLocation!.id,
+        req.params.id,
+        req.params.sourceId
+      );
+      if (!kb) {
+        res.status(404).json({ error: 'Knowledge base or source not found' });
+        return;
+      }
+      auditS09(req, start, 'AI_KB_SOURCE_DELETED', req.originalUrl, {
+        kbId: req.params.id,
+        sourceId: req.params.sourceId,
+      });
+      res.json({ knowledgeBase: kb });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/ai-agents/knowledge-bases/:id/faqs/:faqId',
+    requireLocationAccess('ai_agents', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const kb = crmS09Store.updateKbFaq(
+        req.crmLocation!.id,
+        req.params.id,
+        req.params.faqId,
+        req.body ?? {}
+      );
+      if (!kb) {
+        res.status(404).json({ error: 'Knowledge base or FAQ not found' });
+        return;
+      }
+      auditS09(req, start, 'AI_KB_FAQ_UPDATED', req.originalUrl, {
+        kbId: req.params.id,
+        faqId: req.params.faqId,
+      });
+      res.json({ knowledgeBase: kb });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/ai-agents/knowledge-bases/:id/faqs/:faqId',
+    requireLocationAccess('ai_agents', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const kb = crmS09Store.deleteKbFaq(
+        req.crmLocation!.id,
+        req.params.id,
+        req.params.faqId
+      );
+      if (!kb) {
+        res.status(404).json({ error: 'Knowledge base or FAQ not found' });
+        return;
+      }
+      auditS09(req, start, 'AI_KB_FAQ_DELETED', req.originalUrl, {
+        kbId: req.params.id,
+        faqId: req.params.faqId,
+      });
+      res.json({ knowledgeBase: kb });
+    }
+  );
+
   router.post(
     '/locations/:locationId/ai-agents/knowledge-bases/:id/gaps/:gapId/resolve',
     requireLocationAccess('ai_agents', 'write'),
@@ -403,7 +618,8 @@ export function createCrmS09Router(requireAuth: RequestHandler): Router {
   router.post(
     '/locations/:locationId/ai-agents/content/generate',
     requireLocationAccess('ai_agents', 'write'),
-    (req: CrmAuthenticatedRequest, res: Response) => {
+    async (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
       const prompt = String(req.body?.prompt || '').trim();
       if (!prompt) {
         res.status(400).json({ error: 'prompt is required' });
@@ -415,13 +631,47 @@ export function createCrmS09Router(requireAuth: RequestHandler): Router {
           ? req.body.source
           : 'social_planner'
       ) as Exclude<ContentAiSource, 'all'>;
-      const item = crmS09Store.generateContentAi(req.crmLocation!.id, {
+      const item = await crmS09Store.generateContentAiWithLlm(req.crmLocation!.id, {
         kind,
         source,
         prompt,
         variations: typeof req.body?.variations === 'number' ? req.body.variations : 2,
       });
+      auditS09(req, start, 'AI_CONTENT_GENERATED', req.originalUrl, {
+        itemId: item.id,
+        kind,
+        source,
+      });
       res.status(201).json({ item });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/ai-agents/content/:id',
+    requireLocationAccess('ai_agents', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const item = crmS09Store.updateContentAi(req.crmLocation!.id, req.params.id, req.body ?? {});
+      if (!item) {
+        res.status(404).json({ error: 'Content item not found' });
+        return;
+      }
+      auditS09(req, start, 'AI_CONTENT_UPDATED', req.originalUrl, { itemId: item.id });
+      res.json({ item });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/ai-agents/content/:id',
+    requireLocationAccess('ai_agents', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS09Store.deleteContentAi(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Content item not found' });
+        return;
+      }
+      auditS09(req, start, 'AI_CONTENT_DELETED', req.originalUrl, { itemId: req.params.id });
+      res.json({ deleted: true });
     }
   );
 
@@ -555,6 +805,43 @@ export function createCrmS09Router(requireAuth: RequestHandler): Router {
         projectId: project.id,
       });
       res.json({ project });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/ai-studio/projects/:id',
+    requireLocationAccess('ai_studio', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const project = crmS09Store.updateStudioProject(
+        req.crmLocation!.id,
+        req.params.id,
+        req.body ?? {}
+      );
+      if (!project) {
+        res.status(404).json({ error: 'Project not found' });
+        return;
+      }
+      auditS09(req, start, 'AI_STUDIO_PROJECT_UPDATED', req.originalUrl, {
+        projectId: project.id,
+      });
+      res.json({ project });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/ai-studio/projects/:id',
+    requireLocationAccess('ai_studio', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS09Store.deleteStudioProject(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Project not found' });
+        return;
+      }
+      auditS09(req, start, 'AI_STUDIO_PROJECT_DELETED', req.originalUrl, {
+        projectId: req.params.id,
+      });
+      res.json({ deleted: true });
     }
   );
 

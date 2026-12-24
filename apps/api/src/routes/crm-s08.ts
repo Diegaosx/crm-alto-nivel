@@ -85,13 +85,39 @@ export function createCrmS08Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/automation/folders',
     requireLocationAccess('automation', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
       const name = String(req.body?.name || '').trim();
       if (!name) {
         res.status(400).json({ error: 'name is required' });
         return;
       }
       const folder = crmS08Store.createFolder(req.crmLocation!.id, name);
+      auditS08(req, start, 'AUTOMATION_FOLDER_CREATED', req.originalUrl, {
+        folderId: folder.id,
+      });
       res.status(201).json({ folder });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/automation/folders/:id',
+    requireLocationAccess('automation', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const name = String(req.body?.name || '').trim();
+      if (!name) {
+        res.status(400).json({ error: 'name is required' });
+        return;
+      }
+      const folder = crmS08Store.updateFolder(req.crmLocation!.id, req.params.id, name);
+      if (!folder) {
+        res.status(404).json({ error: 'Folder not found' });
+        return;
+      }
+      auditS08(req, start, 'AUTOMATION_FOLDER_UPDATED', req.originalUrl, {
+        folderId: folder.id,
+      });
+      res.json({ folder });
     }
   );
 
@@ -99,10 +125,14 @@ export function createCrmS08Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/automation/folders/:id',
     requireLocationAccess('automation', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
       if (!crmS08Store.deleteFolder(req.crmLocation!.id, req.params.id)) {
         res.status(404).json({ error: 'Folder not found' });
         return;
       }
+      auditS08(req, start, 'AUTOMATION_FOLDER_DELETED', req.originalUrl, {
+        folderId: req.params.id,
+      });
       res.json({ deleted: true });
     }
   );
@@ -228,11 +258,16 @@ export function createCrmS08Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/automation/workflows/:id/clone',
     requireLocationAccess('automation', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
       const cloned = crmS08Store.cloneWorkflow(req.crmLocation!.id, req.params.id);
       if (!cloned) {
         res.status(404).json({ error: 'Workflow not found' });
         return;
       }
+      auditS08(req, start, 'AUTOMATION_WORKFLOW_CLONED', req.originalUrl, {
+        sourceId: req.params.id,
+        workflowId: cloned.id,
+      });
       res.status(201).json({ workflow: cloned });
     }
   );
@@ -241,10 +276,14 @@ export function createCrmS08Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/automation/workflows/:id',
     requireLocationAccess('automation', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
       if (!crmS08Store.deleteWorkflow(req.crmLocation!.id, req.params.id)) {
         res.status(404).json({ error: 'Workflow not found' });
         return;
       }
+      auditS08(req, start, 'AUTOMATION_WORKFLOW_DELETED', req.originalUrl, {
+        workflowId: req.params.id,
+      });
       res.json({ deleted: true });
     }
   );

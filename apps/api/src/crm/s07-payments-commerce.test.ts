@@ -316,8 +316,154 @@ describe('S07-PAYMENTS-COMMERCE — 11 Tabs, 7 Settings, SHA-256 Contracts, AES-
       assert.equal(ordListRes.status, 200);
       const ordData = (await ordListRes.json()) as {
         abandonedCheckouts: Array<{ contactEmail: string }>;
+        orders: Array<{ id: string }>;
       };
       assert(ordData.abandonedCheckouts.some((a) => a.contactEmail === 'lead@checkout.test'));
+
+      // 7. QA-05 full CRUD coverage (PATCH + DELETE + 404/cross-tenant) across S07 entities
+      // Documents: PATCH + DELETE + cross-tenant 403/404
+      const docPatch = await fetch(`${baseA}/documents/${doc.id}`, {
+        method: 'PATCH',
+        headers: hA,
+        body: JSON.stringify({ title: 'Enterprise SLA v2', valueCents: 350000 }),
+      });
+      assert.equal(docPatch.status, 200);
+      const { document: docUpdated } = (await docPatch.json()) as {
+        document: { title: string; valueCents: number };
+      };
+      assert.equal(docUpdated.title, 'Enterprise SLA v2');
+      assert.equal(docUpdated.valueCents, 350000);
+      assert.equal(
+        (await fetch(`${baseB}/documents/${doc.id}`, { method: 'DELETE', headers: hA })).status,
+        403
+      );
+      assert.equal(
+        (await fetch(`${baseA}/documents/${doc.id}`, { method: 'DELETE', headers: hA })).status,
+        200
+      );
+      assert.equal(
+        (await fetch(`${baseA}/documents/nonexistent_doc`, { method: 'DELETE', headers: hA })).status,
+        404
+      );
+
+      // Products: PATCH + DELETE
+      const prodPatch = await fetch(`${baseA}/products/${prod.id}`, {
+        method: 'PATCH',
+        headers: hA,
+        body: JSON.stringify({ title: 'Turbo Plan Pro', priceCents: 24900 }),
+      });
+      assert.equal(prodPatch.status, 200);
+      const { product: prodUpdated } = (await prodPatch.json()) as {
+        product: {
+          title: string;
+          prices: Array<{ amountCents: number }>;
+          variants: Array<{ priceCents: number }>;
+        };
+      };
+      assert.equal(prodUpdated.title, 'Turbo Plan Pro');
+      assert.equal(prodUpdated.prices[0].amountCents, 24900);
+      assert.equal(prodUpdated.variants[0].priceCents, 24900);
+
+      // Collections: POST + PATCH + DELETE
+      const colCreate = await fetch(`${baseA}/collections`, {
+        method: 'POST',
+        headers: hA,
+        body: JSON.stringify({ name: 'SaaS Plans' }),
+      });
+      assert.equal(colCreate.status, 201);
+      const { collection: col } = (await colCreate.json()) as { collection: { id: string } };
+      const colPatch = await fetch(`${baseA}/collections/${col.id}`, {
+        method: 'PATCH',
+        headers: hA,
+        body: JSON.stringify({ name: 'Enterprise Plans' }),
+      });
+      assert.equal(colPatch.status, 200);
+      assert.equal(
+        (await fetch(`${baseA}/collections/${col.id}`, { method: 'DELETE', headers: hA })).status,
+        200
+      );
+      assert.equal(
+        (await fetch(`${baseA}/collections/missing_col`, { method: 'DELETE', headers: hA })).status,
+        404
+      );
+
+      // Coupons: PATCH + DELETE
+      const { coupon: cpn } = (await cpnRes.json()) as { coupon: { id: string } };
+      const cpnPatch = await fetch(`${baseA}/coupons/${cpn.id}`, {
+        method: 'PATCH',
+        headers: hA,
+        body: JSON.stringify({ name: 'Black Friday VIP', discountValue: 35, status: 'expired' }),
+      });
+      assert.equal(cpnPatch.status, 200);
+      const { coupon: cpnUpdated } = (await cpnPatch.json()) as {
+        coupon: { name: string; discountValue: number; status: string };
+      };
+      assert.equal(cpnUpdated.name, 'Black Friday VIP');
+      assert.equal(cpnUpdated.discountValue, 35);
+      assert.equal(cpnUpdated.status, 'expired');
+      assert.equal(
+        (await fetch(`${baseA}/coupons/${cpn.id}`, { method: 'DELETE', headers: hA })).status,
+        200
+      );
+
+      // Gift Cards: PATCH + DELETE
+      const gcPatch = await fetch(`${baseA}/gift-cards/${gc.id}`, {
+        method: 'PATCH',
+        headers: hA,
+        body: JSON.stringify({ name: 'Holiday VIP Card', balanceCents: 7500 }),
+      });
+      assert.equal(gcPatch.status, 200);
+      const { giftCard: gcUpdated } = (await gcPatch.json()) as {
+        giftCard: { name: string; balanceCents: number };
+      };
+      assert.equal(gcUpdated.name, 'Holiday VIP Card');
+      assert.equal(gcUpdated.balanceCents, 7500);
+      assert.equal(
+        (await fetch(`${baseA}/gift-cards/${gc.id}`, { method: 'DELETE', headers: hA })).status,
+        200
+      );
+
+      // Subscriptions: list + PATCH + DELETE
+      const subsRes = await fetch(`${baseA}/subscriptions`, { headers: hA });
+      assert.equal(subsRes.status, 200);
+      const { subscriptions } = (await subsRes.json()) as {
+        subscriptions: Array<{ id: string }>;
+      };
+      if (subscriptions.length > 0) {
+        const subId = subscriptions[0].id;
+        const subPatch = await fetch(`${baseA}/subscriptions/${subId}`, {
+          method: 'PATCH',
+          headers: hA,
+          body: JSON.stringify({ status: 'paused' }),
+        });
+        assert.equal(subPatch.status, 200);
+        assert.equal(
+          (await fetch(`${baseA}/subscriptions/${subId}`, { method: 'DELETE', headers: hA })).status,
+          200
+        );
+      }
+      assert.equal(
+        (await fetch(`${baseA}/subscriptions/missing_sub`, { method: 'DELETE', headers: hA })).status,
+        404
+      );
+
+      // Orders: DELETE (missing -> 404, existing -> 200)
+      assert.equal(
+        (await fetch(`${baseA}/orders/missing_order`, { method: 'DELETE', headers: hA })).status,
+        404
+      );
+      if (ordData.orders.length > 0) {
+        assert.equal(
+          (await fetch(`${baseA}/orders/${ordData.orders[0].id}`, { method: 'DELETE', headers: hA })).status,
+          200
+        );
+      }
+
+      // Product DELETE cleanup
+      assert.equal(
+        (await fetch(`${baseA}/products/${prod.id}`, { method: 'DELETE', headers: hA })).status,
+        200
+      );
     } finally {
       server.close();
     }

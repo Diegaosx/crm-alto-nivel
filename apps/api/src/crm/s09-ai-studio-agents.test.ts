@@ -338,9 +338,180 @@ describe('S09-AI-STUDIO-AGENTS — 8 AI Agents Tabs, 9 Use Cases, WebRTC Test Ca
       const pubData = (await pubRes.json()) as { project: { status: string } };
       assert.equal(pubData.project.status, 'published');
 
-      // Cleanup managed agent
+      // QA-05 full CRUD coverage across S09 entities (PATCH + DELETE + 404/cross-tenant)
+      // Managed folders PATCH + DELETE
+      const mFolderPatch = await fetch(`${agentsA}/managed/folders/${folder.id}`, {
+        method: 'PATCH',
+        headers: hA,
+        body: JSON.stringify({ name: 'Revenue Ops v2' }),
+      });
+      assert.equal(mFolderPatch.status, 200);
+      assert.equal(
+        (await fetch(`${agentsB}/managed/folders/${folder.id}`, { method: 'DELETE', headers: hA })).status,
+        403
+      );
+      assert.equal(
+        (await fetch(`${agentsA}/managed/folders/missing_folder`, { method: 'DELETE', headers: hA })).status,
+        404
+      );
+
+      // Managed agent PATCH
+      const mAgentPatch = await fetch(`${agentsA}/managed/${mAgent.id}`, {
+        method: 'PATCH',
+        headers: hA,
+        body: JSON.stringify({ name: 'Lead Scorer Beta', autonomy: 'autonomous' }),
+      });
+      assert.equal(mAgentPatch.status, 200);
+      const mAgentUpd = (await mAgentPatch.json()) as { agent: { name: string; autonomy: string } };
+      assert.equal(mAgentUpd.agent.name, 'Lead Scorer Beta');
+      assert.equal(mAgentUpd.agent.autonomy, 'autonomous');
+
+      // Voice AI PATCH + DELETE
+      const vAgentPatch = await fetch(`${agentsA}/voice/${vAgent.id}`, {
+        method: 'PATCH',
+        headers: hA,
+        body: JSON.stringify({ name: 'Clara Pro', workingHours: '08:00-20:00' }),
+      });
+      assert.equal(vAgentPatch.status, 200);
+      assert.equal(
+        (await fetch(`${agentsA}/voice/${vAgent.id}`, { method: 'DELETE', headers: hA })).status,
+        200
+      );
+
+      // Conversation AI PATCH + DELETE
+      const cAgentPatch = await fetch(`${agentsA}/conversation/${cAgent.id}`, {
+        method: 'PATCH',
+        headers: hA,
+        body: JSON.stringify({ name: 'Inbox Closer Pro', channels: ['whatsapp', 'email'] }),
+      });
+      assert.equal(cAgentPatch.status, 200);
+      assert.equal(
+        (await fetch(`${agentsA}/conversation/${cAgent.id}`, { method: 'DELETE', headers: hA })).status,
+        200
+      );
+
+      // Knowledge Base + Source + FAQ PATCH/DELETE + SSRF guard on PATCH
+      const kbPatch = await fetch(`${agentsA}/knowledge-bases/${kb.id}`, {
+        method: 'PATCH',
+        headers: hA,
+        body: JSON.stringify({ name: 'Updated Main KB' }),
+      });
+      assert.equal(kbPatch.status, 200);
+      const { knowledgeBase: kbAfterSrc } = (await safeSrc.json()) as {
+        knowledgeBase: { sources: Array<{ id: string }>; faqs: Array<{ id: string }> };
+      };
+      const addedSource = kbAfterSrc.sources[kbAfterSrc.sources.length - 1];
+      assert.equal(
+        (
+          await fetch(`${agentsA}/knowledge-bases/${kb.id}/sources/${addedSource.id}`, {
+            method: 'PATCH',
+            headers: hA,
+            body: JSON.stringify({ contentOrUrl: 'http://127.0.0.1/secret' }),
+          })
+        ).status,
+        400
+      );
+      assert.equal(
+        (
+          await fetch(`${agentsA}/knowledge-bases/${kb.id}/sources/${addedSource.id}`, {
+            method: 'PATCH',
+            headers: hA,
+            body: JSON.stringify({ title: 'Pricing Docs v2', contentOrUrl: 'https://example.com/pricing-v2' }),
+          })
+        ).status,
+        200
+      );
+      assert.equal(
+        (
+          await fetch(`${agentsA}/knowledge-bases/${kb.id}/sources/${addedSource.id}`, {
+            method: 'DELETE',
+            headers: hA,
+          })
+        ).status,
+        200
+      );
+
+      const faqCreate = await fetch(`${agentsA}/knowledge-bases/${kb.id}/faqs`, {
+        method: 'POST',
+        headers: hA,
+        body: JSON.stringify({ question: 'Refund policy?', answer: '30 days guarantee.' }),
+      });
+      assert.equal(faqCreate.status, 201);
+      const { knowledgeBase: kbAfterFaq } = (await faqCreate.json()) as {
+        knowledgeBase: { faqs: Array<{ id: string }> };
+      };
+      const addedFaq = kbAfterFaq.faqs[kbAfterFaq.faqs.length - 1];
+      assert.equal(
+        (
+          await fetch(`${agentsA}/knowledge-bases/${kb.id}/faqs/${addedFaq.id}`, {
+            method: 'PATCH',
+            headers: hA,
+            body: JSON.stringify({ answer: '60 days full guarantee.' }),
+          })
+        ).status,
+        200
+      );
+      assert.equal(
+        (
+          await fetch(`${agentsA}/knowledge-bases/${kb.id}/faqs/${addedFaq.id}`, {
+            method: 'DELETE',
+            headers: hA,
+          })
+        ).status,
+        200
+      );
+
+      // Content AI PATCH + DELETE
+      const txtData = (await txtRes.json()) as { items?: Array<{ id: string }> };
+      if (txtData.items && txtData.items.length > 0) {
+        const itemId = txtData.items[0].id;
+        assert.equal(
+          (
+            await fetch(`${agentsA}/content/${itemId}`, {
+              method: 'PATCH',
+              headers: hA,
+              body: JSON.stringify({ content: 'Updated campaign copy via QA-05' }),
+            })
+          ).status,
+          200
+        );
+        assert.equal(
+          (await fetch(`${agentsA}/content/${itemId}`, { method: 'DELETE', headers: hA })).status,
+          200
+        );
+      }
+      assert.equal(
+        (await fetch(`${agentsA}/content/missing_content`, { method: 'DELETE', headers: hA })).status,
+        404
+      );
+
+      // AI Studio Project PATCH + DELETE + cross-tenant 403
+      const projPatch = await fetch(`${studioA}/projects/${project.id}`, {
+        method: 'PATCH',
+        headers: hA,
+        body: JSON.stringify({ title: 'Dental Funnel Pro' }),
+      });
+      assert.equal(projPatch.status, 200);
+      assert.equal(
+        (await fetch(`${studioB}/projects/${project.id}`, { method: 'DELETE', headers: hA })).status,
+        403
+      );
+      assert.equal(
+        (await fetch(`${studioA}/projects/${project.id}`, { method: 'DELETE', headers: hA })).status,
+        200
+      );
+      assert.equal(
+        (await fetch(`${studioA}/projects/missing_proj`, { method: 'DELETE', headers: hA })).status,
+        404
+      );
+
+      // Cleanup managed agent & folder
       assert.equal(
         (await fetch(`${agentsA}/managed/${mAgent.id}`, { method: 'DELETE', headers: hA })).status,
+        200
+      );
+      assert.equal(
+        (await fetch(`${agentsA}/managed/folders/${folder.id}`, { method: 'DELETE', headers: hA })).status,
         200
       );
     } finally {

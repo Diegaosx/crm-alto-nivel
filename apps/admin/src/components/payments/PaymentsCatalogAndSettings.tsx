@@ -21,6 +21,7 @@ import {
   Gift,
   KeyRound,
   Package,
+  Pencil,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -73,6 +74,10 @@ export function PaymentsProductsTab({
   const [syncing, setSyncing] = useState(false);
   const [syncBanner, setSyncBanner] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
+  const [editingCollectionId, setEditingCollectionId] = useState<string | null>(null);
+  const [editingCollectionName, setEditingCollectionName] = useState('');
   const [colName, setColName] = useState('');
   const [productForm, setProductForm] = useState({
     title: '',
@@ -100,25 +105,26 @@ export function PaymentsProductsTab({
     e.preventDefault();
     if (!productForm.title.trim()) return;
     const priceCents = Math.max(0, Math.round(Number(productForm.priceDollars || 0) * 100));
-    const res = await apiFetch(
-      `/api/v1/locations/${encodeURIComponent(locationId)}/payments/products`,
-      {
-        method: 'POST',
-        headers: authHeaders,
-        body: JSON.stringify({
-          title: productForm.title.trim(),
-          description: productForm.description.trim(),
-          collection: productForm.collection.trim() || 'Core Plans',
-          priceCents,
-          billingInterval: productForm.billingInterval,
-          sku: productForm.sku.trim() || undefined,
-          stock: Number(productForm.stock) || 0,
-          includeInOnlineStore: productForm.includeInOnlineStore,
-        }),
-      }
-    );
+    const url = editingProductId
+      ? `/api/v1/locations/${encodeURIComponent(locationId)}/payments/products/${encodeURIComponent(editingProductId)}`
+      : `/api/v1/locations/${encodeURIComponent(locationId)}/payments/products`;
+    const res = await apiFetch(url, {
+      method: editingProductId ? 'PATCH' : 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        title: productForm.title.trim(),
+        description: productForm.description.trim(),
+        collection: productForm.collection.trim() || 'Core Plans',
+        priceCents,
+        billingInterval: productForm.billingInterval,
+        sku: productForm.sku.trim() || undefined,
+        stock: Number(productForm.stock) || 0,
+        includeInOnlineStore: productForm.includeInOnlineStore,
+      }),
+    });
     if (!res.ok) return;
     setModalOpen(false);
+    setEditingProductId(null);
     setProductForm({
       title: '',
       description: '',
@@ -137,7 +143,10 @@ export function PaymentsProductsTab({
       `/api/v1/locations/${encodeURIComponent(locationId)}/payments/products/${encodeURIComponent(id)}`,
       { method: 'DELETE', headers: authHeaders }
     );
-    if (res.ok) await onReload();
+    if (res.ok) {
+      setConfirmDeleteKey(null);
+      await onReload();
+    }
   };
 
   const handleCreateCollection = async (e: React.FormEvent) => {
@@ -154,6 +163,34 @@ export function PaymentsProductsTab({
     if (!res.ok) return;
     setColName('');
     await onReload();
+  };
+
+  const handleUpdateCollection = async (id: string) => {
+    if (!editingCollectionName.trim()) return;
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/payments/collections/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        headers: authHeaders,
+        body: JSON.stringify({ name: editingCollectionName.trim() }),
+      }
+    );
+    if (res.ok) {
+      setEditingCollectionId(null);
+      setEditingCollectionName('');
+      await onReload();
+    }
+  };
+
+  const handleDeleteCollection = async (id: string) => {
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/payments/collections/${encodeURIComponent(id)}`,
+      { method: 'DELETE', headers: authHeaders }
+    );
+    if (res.ok) {
+      setConfirmDeleteKey(null);
+      await onReload();
+    }
   };
 
   const handleAdjustStock = async (productId: string, variantId: string, stock: number) => {
@@ -294,21 +331,63 @@ export function PaymentsProductsTab({
                         }`}
                       >
                         {p.includeInOnlineStore && p.syncedToTurboStaticAt
-                          ? 'Synced'
+                          ? L('Sincronizado', 'Sincronizado', 'Synced')
                           : p.includeInOnlineStore
-                            ? 'Pending Sync'
-                            : 'CRM Only'}
+                            ? L('Pendente', 'Pendiente', 'Pending Sync')
+                            : L('Apenas CRM', 'Solo CRM', 'CRM Only')}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteProduct(p.id)}
-                        className="p-1.5 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
-                        title={t.common.delete}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingProductId(p.id);
+                            setProductForm({
+                              title: p.title,
+                              description: p.description || '',
+                              collection: p.collection || 'Core Plans',
+                              priceDollars: String(((p.prices[0]?.amountCents ?? 0) / 100).toFixed(2)),
+                              billingInterval: p.prices[0]?.billingInterval ?? 'one_time',
+                              sku: p.variants[0]?.sku || '',
+                              stock: String(p.variants[0]?.stock ?? 0),
+                              includeInOnlineStore: p.includeInOnlineStore,
+                            });
+                            setModalOpen(true);
+                          }}
+                          className="p-1.5 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700 cursor-pointer"
+                          title={L('Editar', 'Editar', 'Edit')}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        {confirmDeleteKey === `prd:${p.id}` ? (
+                          <span className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteProduct(p.id)}
+                              className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                            >
+                              {L('Confirmar', 'Confirmar', 'Confirm')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteKey(null)}
+                              className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer"
+                            >
+                              {t.common.cancel}
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteKey(`prd:${p.id}`)}
+                            className="p-1.5 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
+                            title={t.common.delete}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -332,7 +411,7 @@ export function PaymentsProductsTab({
               type="text"
               value={colName}
               onChange={(e) => setColName(e.target.value)}
-              placeholder="Collection name..."
+              placeholder={L('Nome da coleção...', 'Nombre de la colección...', 'Collection name...')}
               className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-white w-64"
             />
             <button
@@ -340,22 +419,88 @@ export function PaymentsProductsTab({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white hover:bg-slate-800 cursor-pointer"
             >
               <FolderPlus className="w-3.5 h-3.5" />
-              Add Collection
+              {L('Adicionar Coleção', 'Añadir Colección', 'Add Collection')}
             </button>
           </form>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {collections.map((c) => (
               <div
                 key={c.id}
-                className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between"
+                className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-2"
               >
-                <div>
-                  <div className="text-sm font-semibold text-slate-900">{c.name}</div>
-                  <div className="text-[11px] font-mono text-slate-400">/{c.slug}</div>
+                {editingCollectionId === c.id ? (
+                  <div className="flex items-center gap-1.5 flex-1">
+                    <input
+                      value={editingCollectionName}
+                      onChange={(e) => setEditingCollectionName(e.target.value)}
+                      className="flex-1 px-2 py-1 text-xs rounded border border-slate-200"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleUpdateCollection(c.id)}
+                      className="px-2 py-1 rounded bg-blue-600 text-white text-[10px] font-semibold cursor-pointer"
+                    >
+                      {t.common.save}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingCollectionId(null)}
+                      className="px-2 py-1 rounded bg-slate-100 text-slate-600 text-[10px] cursor-pointer"
+                    >
+                      {t.common.cancel}
+                    </button>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="text-sm font-semibold text-slate-900">{c.name}</div>
+                    <div className="text-[11px] font-mono text-slate-400">/{c.slug}</div>
+                  </div>
+                )}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold">
+                    {c.productCount}
+                  </span>
+                  {editingCollectionId !== c.id && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCollectionId(c.id);
+                        setEditingCollectionName(c.name);
+                      }}
+                      className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      title={L('Editar', 'Editar', 'Edit')}
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  {confirmDeleteKey === `col:${c.id}` ? (
+                    <span className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteCollection(c.id)}
+                        className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                      >
+                        {L('Confirmar', 'Confirmar', 'Confirm')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteKey(null)}
+                        className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer"
+                      >
+                        {t.common.cancel}
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteKey(`col:${c.id}`)}
+                      className="p-1 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
+                      title={t.common.delete}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold">
-                  {c.productCount}
-                </span>
               </div>
             ))}
           </div>
@@ -421,8 +566,17 @@ export function PaymentsProductsTab({
             className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900">{t.products.createBtn}</h3>
-              <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400 cursor-pointer">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {editingProductId ? L('Editar Produto', 'Editar Producto', 'Edit Product') : t.products.createBtn}
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setModalOpen(false);
+                  setEditingProductId(null);
+                }}
+                className="text-slate-400 cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -543,6 +697,8 @@ export function PaymentsCouponsTab({
 
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'scheduled' | 'expired'>('all');
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingCouponId, setEditingCouponId] = useState<string | null>(null);
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: '',
     code: '',
@@ -569,25 +725,26 @@ export function PaymentsCouponsTab({
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await apiFetch(
-      `/api/v1/locations/${encodeURIComponent(locationId)}/payments/coupons`,
-      {
-        method: 'POST',
-        headers: authHeaders,
-        body: JSON.stringify({
-          name: form.name,
-          code: form.code,
-          discountType: form.discountType,
-          discountValue: Number(form.discountValue) || 10,
-          endDate: form.endDate || null,
-          maxRedemptions: form.maxRedemptions ? Number(form.maxRedemptions) : null,
-          limitOnePerCustomer: form.limitOnePerCustomer,
-          applyToRecurring: form.applyToRecurring,
-        }),
-      }
-    );
+    const url = editingCouponId
+      ? `/api/v1/locations/${encodeURIComponent(locationId)}/payments/coupons/${encodeURIComponent(editingCouponId)}`
+      : `/api/v1/locations/${encodeURIComponent(locationId)}/payments/coupons`;
+    const res = await apiFetch(url, {
+      method: editingCouponId ? 'PATCH' : 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        name: form.name,
+        code: form.code,
+        discountType: form.discountType,
+        discountValue: Number(form.discountValue) || 10,
+        endDate: form.endDate || null,
+        maxRedemptions: form.maxRedemptions ? Number(form.maxRedemptions) : null,
+        limitOnePerCustomer: form.limitOnePerCustomer,
+        applyToRecurring: form.applyToRecurring,
+      }),
+    });
     if (!res.ok) return;
     setModalOpen(false);
+    setEditingCouponId(null);
     setForm({
       name: '',
       code: '',
@@ -606,7 +763,10 @@ export function PaymentsCouponsTab({
       `/api/v1/locations/${encodeURIComponent(locationId)}/payments/coupons/${encodeURIComponent(id)}`,
       { method: 'DELETE', headers: authHeaders }
     );
-    if (res.ok) await onReload();
+    if (res.ok) {
+      setConfirmDeleteKey(null);
+      await onReload();
+    }
   };
 
   return (
@@ -677,13 +837,56 @@ export function PaymentsCouponsTab({
                   </span>
                 </td>
                 <td className="px-4 py-2.5 text-right">
-                  <button
-                    type="button"
-                    onClick={() => void handleDelete(c.id)}
-                    className="p-1.5 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCouponId(c.id);
+                        setForm({
+                          name: c.name,
+                          code: c.code,
+                          discountType: c.discountType,
+                          discountValue: String(c.discountValue),
+                          endDate: c.endDate || '',
+                          maxRedemptions: c.maxRedemptions != null ? String(c.maxRedemptions) : '',
+                          limitOnePerCustomer: c.limitOnePerCustomer,
+                          applyToRecurring: c.applyToRecurring,
+                        });
+                        setModalOpen(true);
+                      }}
+                      className="p-1.5 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      title={L('Editar', 'Editar', 'Edit')}
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    {confirmDeleteKey === `cpn:${c.id}` ? (
+                      <span className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(c.id)}
+                          className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                        >
+                          {L('Confirmar', 'Confirmar', 'Confirm')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteKey(null)}
+                          className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer"
+                        >
+                          {t.common.cancel}
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteKey(`cpn:${c.id}`)}
+                        className="p-1.5 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
+                        title={t.common.delete}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -705,8 +908,17 @@ export function PaymentsCouponsTab({
             className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900">{t.coupons.createBtn}</h3>
-              <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400 cursor-pointer">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {editingCouponId ? L('Editar Cupom', 'Editar Cupón', 'Edit Coupon') : t.coupons.createBtn}
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setModalOpen(false);
+                  setEditingCouponId(null);
+                }}
+                className="text-slate-400 cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -829,6 +1041,8 @@ export function PaymentsGiftCardsTab({
   );
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingCardId, setEditingCardId] = useState<string | null>(null);
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [redeemCard, setRedeemCard] = useState<CrmGiftCard | null>(null);
   const [redeemDollars, setRedeemDollars] = useState('25');
   const [redeemNote, setRedeemNote] = useState('');
@@ -841,23 +1055,43 @@ export function PaymentsGiftCardsTab({
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await apiFetch(
-      `/api/v1/locations/${encodeURIComponent(locationId)}/payments/gift-cards`,
-      {
-        method: 'POST',
-        headers: authHeaders,
-        body: JSON.stringify({
+    const url = editingCardId
+      ? `/api/v1/locations/${encodeURIComponent(locationId)}/payments/gift-cards/${encodeURIComponent(editingCardId)}`
+      : `/api/v1/locations/${encodeURIComponent(locationId)}/payments/gift-cards`;
+    const body = editingCardId
+      ? {
+          name: form.name,
+          recipientEmail: form.recipientEmail,
+          balanceCents: Math.max(0, Math.round(Number(form.amountDollars || 0) * 100)),
+          expiresAt: form.expiresAt || null,
+        }
+      : {
           name: form.name,
           recipientEmail: form.recipientEmail,
           amountCents: Math.max(100, Math.round(Number(form.amountDollars || 0) * 100)),
           expiresAt: form.expiresAt || null,
-        }),
-      }
-    );
+        };
+    const res = await apiFetch(url, {
+      method: editingCardId ? 'PATCH' : 'POST',
+      headers: authHeaders,
+      body: JSON.stringify(body),
+    });
     if (!res.ok) return;
     setModalOpen(false);
+    setEditingCardId(null);
     setForm({ name: '', recipientEmail: '', amountDollars: '100', expiresAt: '' });
     await onReload();
+  };
+
+  const handleDeleteCard = async (id: string) => {
+    const res = await apiFetch(
+      `/api/v1/locations/${encodeURIComponent(locationId)}/payments/gift-cards/${encodeURIComponent(id)}`,
+      { method: 'DELETE', headers: authHeaders }
+    );
+    if (res.ok) {
+      setConfirmDeleteKey(null);
+      await onReload();
+    }
   };
 
   const handleRedeem = async (e: React.FormEvent) => {
@@ -940,18 +1174,64 @@ export function PaymentsGiftCardsTab({
               </div>
             </div>
 
-            {gc.status === 'active' && (
+            <div className="flex items-center gap-1.5">
+              {gc.status === 'active' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRedeemCard(gc);
+                    setRedeemDollars(String(Math.min(25, gc.balanceCents / 100)));
+                  }}
+                  className="flex-1 py-1.5 text-xs font-medium rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 cursor-pointer"
+                >
+                  {t.giftCards.redeemBtn}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
-                  setRedeemCard(gc);
-                  setRedeemDollars(String(Math.min(25, gc.balanceCents / 100)));
+                  setEditingCardId(gc.id);
+                  setForm({
+                    name: gc.name,
+                    recipientEmail: gc.recipientEmail,
+                    amountDollars: String((gc.balanceCents / 100).toFixed(2)),
+                    expiresAt: gc.expiresAt || '',
+                  });
+                  setModalOpen(true);
                 }}
-                className="w-full py-1.5 text-xs font-medium rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 cursor-pointer"
+                className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 cursor-pointer"
+                title={L('Editar', 'Editar', 'Edit')}
               >
-                {t.giftCards.redeemBtn}
+                <Pencil className="w-3.5 h-3.5" />
               </button>
-            )}
+              {confirmDeleteKey === `gc:${gc.id}` ? (
+                <span className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteCard(gc.id)}
+                    className="px-1.5 py-1 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                  >
+                    {L('Confirmar', 'Confirmar', 'Confirm')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteKey(null)}
+                    className="px-1.5 py-1 rounded bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer"
+                  >
+                    {t.common.cancel}
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteKey(`gc:${gc.id}`)}
+                  className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  title={t.common.delete}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         ))}
         {giftCards.length === 0 && (
@@ -968,8 +1248,17 @@ export function PaymentsGiftCardsTab({
             className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900">{t.giftCards.createBtn}</h3>
-              <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400 cursor-pointer">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {editingCardId ? L('Editar Vale-Presente', 'Editar Tarjeta de Regalo', 'Edit Gift Card') : t.giftCards.createBtn}
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setModalOpen(false);
+                  setEditingCardId(null);
+                }}
+                className="text-slate-400 cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>

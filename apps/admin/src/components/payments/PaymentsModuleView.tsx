@@ -28,11 +28,13 @@ import {
   FileSignature,
   FileText,
   Link2,
+  Pencil,
   Plus,
   RotateCcw,
   Send,
   ShieldCheck,
   ShoppingCart,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -118,6 +120,7 @@ export function PaymentsModuleView({
   const [settings, setSettings] = useState<CrmPaymentsSettings | null>(null);
   const [integrations, setIntegrations] = useState<CrmPaymentIntegrationView[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
 
   // Invoices UI state
   const [invoiceKind, setInvoiceKind] = useState<'all' | 'invoice' | 'recurring_invoice' | 'estimate'>(() => {
@@ -127,6 +130,7 @@ export function PaymentsModuleView({
   });
   const [invSearch, setInvSearch] = useState('');
   const [invModalOpen, setInvModalOpen] = useState(false);
+  const [editingInvoiceId, setEditingInvoiceId] = useState<string | null>(null);
   const [invForm, setInvForm] = useState({
     kind: 'invoice' as 'invoice' | 'recurring_invoice' | 'estimate',
     title: '',
@@ -141,6 +145,7 @@ export function PaymentsModuleView({
   const [docTemplatesOnly, setDocTemplatesOnly] = useState(activeSubPath.includes('/templates'));
   const [docStatusFilter, setDocStatusFilter] = useState<string>('all');
   const [docModalOpen, setDocModalOpen] = useState(false);
+  const [editingDocId, setEditingDocId] = useState<string | null>(null);
   const [docForm, setDocForm] = useState({
     title: '',
     contactName: '',
@@ -157,6 +162,7 @@ export function PaymentsModuleView({
 
   // Subscriptions UI state
   const [subModalOpen, setSubModalOpen] = useState(false);
+  const [editingSubId, setEditingSubId] = useState<string | null>(null);
   const [subForm, setSubForm] = useState({
     customerName: '',
     customerEmail: '',
@@ -167,6 +173,7 @@ export function PaymentsModuleView({
 
   // Payment Links UI state
   const [linkModalOpen, setLinkModalOpen] = useState(false);
+  const [editingLinkId, setEditingLinkId] = useState<string | null>(null);
   const [linkForm, setLinkForm] = useState({
     name: '',
     priceDollars: '99',
@@ -325,8 +332,11 @@ export function PaymentsModuleView({
   const handleCreateInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
     const cents = Math.max(0, Math.round(Number(invForm.amountDollars || 0) * 100));
-    const res = await apiFetch(`${base}/invoices`, {
-      method: 'POST',
+    const url = editingInvoiceId
+      ? `${base}/invoices/${encodeURIComponent(editingInvoiceId)}`
+      : `${base}/invoices`;
+    const res = await apiFetch(url, {
+      method: editingInvoiceId ? 'PATCH' : 'POST',
       headers: authHeaders,
       body: JSON.stringify({
         kind: invForm.kind,
@@ -340,6 +350,7 @@ export function PaymentsModuleView({
     });
     if (!res.ok) return;
     setInvModalOpen(false);
+    setEditingInvoiceId(null);
     setInvForm({
       kind: 'invoice',
       title: '',
@@ -350,6 +361,17 @@ export function PaymentsModuleView({
       notes: '',
     });
     await loadAll();
+  };
+
+  const handleDeleteInvoice = async (id: string) => {
+    const res = await apiFetch(`${base}/invoices/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: authHeaders,
+    });
+    if (res.ok) {
+      setConfirmDeleteKey(null);
+      await loadAll();
+    }
   };
 
   const handleInvoiceAction = async (
@@ -391,8 +413,11 @@ export function PaymentsModuleView({
   // Document actions
   const handleCreateDocument = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await apiFetch(`${base}/documents`, {
-      method: 'POST',
+    const url = editingDocId
+      ? `${base}/documents/${encodeURIComponent(editingDocId)}`
+      : `${base}/documents`;
+    const res = await apiFetch(url, {
+      method: editingDocId ? 'PATCH' : 'POST',
       headers: authHeaders,
       body: JSON.stringify({
         title: docForm.title,
@@ -404,8 +429,20 @@ export function PaymentsModuleView({
     });
     if (!res.ok) return;
     setDocModalOpen(false);
+    setEditingDocId(null);
     setDocForm({ title: '', contactName: '', contactEmail: '', valueDollars: '1490', isTemplate: false });
     await loadAll();
+  };
+
+  const handleDeleteDocument = async (id: string) => {
+    const res = await apiFetch(`${base}/documents/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: authHeaders,
+    });
+    if (res.ok) {
+      setConfirmDeleteKey(null);
+      await loadAll();
+    }
   };
 
   const handleSendDocument = async (doc: CrmDocumentContract) => {
@@ -452,6 +489,17 @@ export function PaymentsModuleView({
     await loadAll();
   };
 
+  const handleDeleteOrder = async (id: string) => {
+    const res = await apiFetch(`${base}/orders/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: authHeaders,
+    });
+    if (res.ok) {
+      setConfirmDeleteKey(null);
+      await loadAll();
+    }
+  };
+
   const handleRecoverAbandoned = async (id: string) => {
     await apiFetch(`${base}/abandoned-checkouts/${encodeURIComponent(id)}/recover`, {
       method: 'POST',
@@ -463,8 +511,11 @@ export function PaymentsModuleView({
   // Subscription actions
   const handleCreateSubscription = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await apiFetch(`${base}/subscriptions`, {
-      method: 'POST',
+    const url = editingSubId
+      ? `${base}/subscriptions/${encodeURIComponent(editingSubId)}`
+      : `${base}/subscriptions`;
+    const res = await apiFetch(url, {
+      method: editingSubId ? 'PATCH' : 'POST',
       headers: authHeaders,
       body: JSON.stringify({
         customerName: subForm.customerName,
@@ -476,6 +527,7 @@ export function PaymentsModuleView({
     });
     if (!res.ok) return;
     setSubModalOpen(false);
+    setEditingSubId(null);
     setSubForm({
       customerName: '',
       customerEmail: '',
@@ -484,6 +536,17 @@ export function PaymentsModuleView({
       interval: 'monthly',
     });
     await loadAll();
+  };
+
+  const handleDeleteSubscription = async (id: string) => {
+    const res = await apiFetch(`${base}/subscriptions/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: authHeaders,
+    });
+    if (res.ok) {
+      setConfirmDeleteKey(null);
+      await loadAll();
+    }
   };
 
   const handleSubStatus = async (id: string, status: 'active' | 'paused' | 'cancelled') => {
@@ -498,8 +561,11 @@ export function PaymentsModuleView({
   // Payment Link actions
   const handleCreateLink = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await apiFetch(`${base}/links`, {
-      method: 'POST',
+    const url = editingLinkId
+      ? `${base}/links/${encodeURIComponent(editingLinkId)}`
+      : `${base}/links`;
+    const res = await apiFetch(url, {
+      method: editingLinkId ? 'PATCH' : 'POST',
       headers: authHeaders,
       body: JSON.stringify({
         name: linkForm.name,
@@ -511,8 +577,21 @@ export function PaymentsModuleView({
     });
     if (!res.ok) return;
     setLinkModalOpen(false);
+    setEditingLinkId(null);
     setLinkForm({ name: '', priceDollars: '99', ctaLabel: 'Pay', allowCoupon: true, requirePhone: true });
     await loadAll();
+  };
+
+  const handleDeleteLink = async (id: string) => {
+    const res = await apiFetch(`${base}/links/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: authHeaders,
+    });
+    if (res.ok) {
+      setConfirmDeleteKey(null);
+      if (selectedLink?.id === id) setSelectedLink(null);
+      await loadAll();
+    }
   };
 
   const handleToggleLink = async (lnk: CrmPaymentLink) => {
@@ -590,7 +669,9 @@ export function PaymentsModuleView({
               <div key={card.label} className="bg-white border border-slate-200 rounded-xl p-4">
                 <div className="text-[11px] font-medium text-slate-500">{card.label}</div>
                 <div className={`mt-1 text-xl font-bold ${card.tone}`}>{formatMoney(card.cents)}</div>
-                <div className="text-[11px] text-slate-400 mt-0.5">{card.count} record(s)</div>
+                <div className="text-[11px] text-slate-400 mt-0.5">
+                  {card.count} {L('registro(s)', 'registro(s)', 'record(s)')}
+                </div>
               </div>
             ))}
           </div>
@@ -726,6 +807,26 @@ export function PaymentsModuleView({
                           </button>
                           <button
                             type="button"
+                            onClick={() => {
+                              setEditingInvoiceId(inv.id);
+                              setInvForm({
+                                kind: inv.kind,
+                                title: inv.title,
+                                contactName: inv.contactName,
+                                contactEmail: inv.contactEmail,
+                                amountDollars: String((inv.amountCents / 100).toFixed(2)),
+                                dueDate: inv.dueDate || '',
+                                notes: inv.notes || '',
+                              });
+                              setInvModalOpen(true);
+                            }}
+                            className="p-1 rounded hover:bg-slate-100 text-slate-500 cursor-pointer"
+                            title={L('Editar', 'Editar', 'Edit')}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() =>
                               copyText(inv.id, `${window.location.origin}/api/public/pay/invoice/${inv.publicToken}`)
                             }
@@ -738,6 +839,33 @@ export function PaymentsModuleView({
                               <ExternalLink className="w-3.5 h-3.5" />
                             )}
                           </button>
+                          {confirmDeleteKey === `inv:${inv.id}` ? (
+                            <span className="inline-flex items-center gap-1 ml-1">
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteInvoice(inv.id)}
+                                className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                              >
+                                {L('Confirmar', 'Confirmar', 'Confirm')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteKey(null)}
+                                className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer"
+                              >
+                                {t.common.cancel}
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteKey(`inv:${inv.id}`)}
+                              className="p-1 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
+                              title={t.common.delete}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -799,7 +927,9 @@ export function PaymentsModuleView({
                           : 'bg-white text-slate-600 border-slate-200'
                       }`}
                     >
-                      {st === 'all' ? 'All' : `${t.documents.statuses[st]} (${docCounts[st] ?? 0})`}
+                      {st === 'all'
+                        ? L('Todos', 'Todos', 'All')
+                        : `${t.documents.statuses[st]} (${docCounts[st] ?? 0})`}
                     </button>
                   ))}
               </div>
@@ -886,6 +1016,51 @@ export function PaymentsModuleView({
                             className="px-2 py-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[11px] font-medium cursor-pointer"
                           >
                             {t.documents.signBtn}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingDocId(doc.id);
+                            setDocForm({
+                              title: doc.title,
+                              contactName: doc.contactName || '',
+                              contactEmail: doc.contactEmail || '',
+                              valueDollars: String((doc.valueCents / 100).toFixed(2)),
+                              isTemplate: doc.isTemplate,
+                            });
+                            setDocModalOpen(true);
+                          }}
+                          className="p-1 rounded hover:bg-slate-100 text-slate-500 cursor-pointer"
+                          title={L('Editar', 'Editar', 'Edit')}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        {confirmDeleteKey === `doc:${doc.id}` ? (
+                          <span className="inline-flex items-center gap-1 ml-1">
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteDocument(doc.id)}
+                              className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                            >
+                              {L('Confirmar', 'Confirmar', 'Confirm')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteKey(null)}
+                              className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer"
+                            >
+                              {t.common.cancel}
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteKey(`doc:${doc.id}`)}
+                            className="p-1 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
+                            title={t.common.delete}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>
@@ -1002,6 +1177,33 @@ export function PaymentsModuleView({
                               {t.orders.refundBtn}
                             </button>
                           )}
+                          {confirmDeleteKey === `ord:${ord.id}` ? (
+                            <span className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteOrder(ord.id)}
+                                className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                              >
+                                {L('Confirmar', 'Confirmar', 'Confirm')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteKey(null)}
+                                className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer"
+                              >
+                                {t.common.cancel}
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteKey(`ord:${ord.id}`)}
+                              className="p-1 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 cursor-pointer"
+                              title={t.common.delete}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1040,7 +1242,9 @@ export function PaymentsModuleView({
                               : 'bg-amber-50 text-amber-700'
                           }`}
                         >
-                          {ab.recovered ? 'Recovered' : 'Abandoned'}
+                          {ab.recovered
+                            ? L('Recuperado', 'Recuperado', 'Recovered')
+                            : L('Abandonado', 'Abandonado', 'Abandoned')}
                         </span>
                       </td>
                       <td className="px-4 py-2.5 text-right">
@@ -1141,6 +1345,54 @@ export function PaymentsModuleView({
                           {t.subscriptions.cancelBtn}
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingSubId(sub.id);
+                          setSubForm({
+                            customerName: sub.customerName,
+                            customerEmail: sub.customerEmail || '',
+                            planName: sub.planName,
+                            amountDollars: String((sub.amountCents / 100).toFixed(2)),
+                            interval:
+                              sub.interval === 'quarterly' || sub.interval === 'yearly'
+                                ? sub.interval
+                                : 'monthly',
+                          });
+                          setSubModalOpen(true);
+                        }}
+                        className="p-1 rounded hover:bg-slate-100 text-slate-500 inline-flex align-middle cursor-pointer"
+                        title={L('Editar', 'Editar', 'Edit')}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      {confirmDeleteKey === `sub:${sub.id}` ? (
+                        <span className="inline-flex items-center gap-1 align-middle ml-1">
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteSubscription(sub.id)}
+                            className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                          >
+                            {L('Confirmar', 'Confirmar', 'Confirm')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteKey(null)}
+                            className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer"
+                          >
+                            {t.common.cancel}
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteKey(`sub:${sub.id}`)}
+                          className="p-1 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 inline-flex align-middle cursor-pointer"
+                          title={t.common.delete}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -1215,6 +1467,58 @@ export function PaymentsModuleView({
                         >
                           {t.paymentLinks.toggleActive}
                         </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingLinkId(lnk.id);
+                            setLinkForm({
+                              name: lnk.name,
+                              priceDollars: String((lnk.priceCents / 100).toFixed(2)),
+                              ctaLabel: lnk.ctaLabel,
+                              allowCoupon: lnk.allowCoupon,
+                              requirePhone: lnk.requirePhone,
+                            });
+                            setLinkModalOpen(true);
+                          }}
+                          className="p-1 rounded hover:bg-slate-100 text-slate-500 inline-flex align-middle cursor-pointer"
+                          title={L('Editar', 'Editar', 'Edit')}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        {confirmDeleteKey === `lnk:${lnk.id}` ? (
+                          <span
+                            className="inline-flex items-center gap-1 align-middle ml-1"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteLink(lnk.id)}
+                              className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                            >
+                              {L('Confirmar', 'Confirmar', 'Confirm')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteKey(null)}
+                              className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer"
+                            >
+                              {t.common.cancel}
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setConfirmDeleteKey(`lnk:${lnk.id}`);
+                            }}
+                            className="p-1 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 inline-flex align-middle cursor-pointer"
+                            title={t.common.delete}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -1407,8 +1711,17 @@ export function PaymentsModuleView({
             className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900">{t.invoices.newBtn}</h3>
-              <button type="button" onClick={() => setInvModalOpen(false)} className="text-slate-400 cursor-pointer">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {editingInvoiceId ? L('Editar Fatura / Orçamento', 'Editar Factura / Presupuesto', 'Edit Invoice / Estimate') : t.invoices.newBtn}
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setInvModalOpen(false);
+                  setEditingInvoiceId(null);
+                }}
+                className="text-slate-400 cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1499,8 +1812,17 @@ export function PaymentsModuleView({
             className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900">{t.documents.newBtn}</h3>
-              <button type="button" onClick={() => setDocModalOpen(false)} className="text-slate-400 cursor-pointer">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {editingDocId ? L('Editar Documento', 'Editar Documento', 'Edit Document') : t.documents.newBtn}
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setDocModalOpen(false);
+                  setEditingDocId(null);
+                }}
+                className="text-slate-400 cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1628,8 +1950,17 @@ export function PaymentsModuleView({
             className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900">{t.subscriptions.addBtn}</h3>
-              <button type="button" onClick={() => setSubModalOpen(false)} className="text-slate-400 cursor-pointer">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {editingSubId ? L('Editar Assinatura', 'Editar Suscripción', 'Edit Subscription') : t.subscriptions.addBtn}
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setSubModalOpen(false);
+                  setEditingSubId(null);
+                }}
+                className="text-slate-400 cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1672,9 +2003,9 @@ export function PaymentsModuleView({
                 }
                 className="px-2 py-2 text-xs rounded-lg border border-slate-200 bg-white"
               >
-                <option value="monthly">Monthly</option>
-                <option value="quarterly">Quarterly</option>
-                <option value="yearly">Yearly</option>
+                <option value="monthly">{L('Mensal', 'Mensual', 'Monthly')}</option>
+                <option value="quarterly">{L('Trimestral', 'Trimestral', 'Quarterly')}</option>
+                <option value="yearly">{L('Anual', 'Anual', 'Yearly')}</option>
               </select>
             </div>
             <div className="flex justify-end gap-2 pt-2">
@@ -1703,8 +2034,17 @@ export function PaymentsModuleView({
             className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900">{t.paymentLinks.createBtn}</h3>
-              <button type="button" onClick={() => setLinkModalOpen(false)} className="text-slate-400 cursor-pointer">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {editingLinkId ? L('Editar Link de Pagamento', 'Editar Enlace de Pago', 'Edit Payment Link') : t.paymentLinks.createBtn}
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setLinkModalOpen(false);
+                  setEditingLinkId(null);
+                }}
+                className="text-slate-400 cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>

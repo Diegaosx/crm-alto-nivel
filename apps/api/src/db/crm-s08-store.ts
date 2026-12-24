@@ -385,6 +385,16 @@ class CrmS08Store {
     return folder;
   }
 
+  public updateFolder(locationId: string, folderId: string, name: string): CrmWorkflowFolder | null {
+    this.ensureSeeded(locationId);
+    const folder = this.state.folders.find((f) => f.locationId === locationId && f.id === folderId);
+    if (!folder) return null;
+    const trimmed = name.trim();
+    if (trimmed) folder.name = trimmed;
+    this.flushSync();
+    return folder;
+  }
+
   public deleteFolder(locationId: string, folderId: string): boolean {
     this.ensureSeeded(locationId);
     const idx = this.state.folders.findIndex((f) => f.locationId === locationId && f.id === folderId);

@@ -11,10 +11,13 @@ import {
   Eye,
   Globe,
   Layers,
+  Pencil,
   Plus,
   Rocket,
   Send,
   Sparkles,
+  Trash2,
+  X,
 } from 'lucide-react';
 import { apiFetch } from '../../api';
 
@@ -34,6 +37,8 @@ const ASSET_TYPES: AiStudioAssetType[] = [
 
 export const AiStudioView: React.FC<AiStudioViewProps> = ({ token, locationId, locale }) => {
   const t = useMemo(() => getCrmS09Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [projects, setProjects] = useState<CrmAiStudioProject[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [prompt, setPrompt] = useState('');
@@ -42,6 +47,9 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ token, locationId, l
   const [instruction, setInstruction] = useState('');
   const [previewTab, setPreviewTab] = useState<'preview' | 'json'>('preview');
   const [creatingNew, setCreatingNew] = useState(false);
+  const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
@@ -99,7 +107,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ token, locationId, l
       });
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as { error?: string };
-        showToast('error', err.error || 'Generation failed');
+        showToast('error', err.error || L('Falha na geração.', 'Error en la generación.', 'Generation failed'));
         return;
       }
       const data = (await res.json()) as { project: CrmAiStudioProject };
@@ -155,6 +163,43 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ token, locationId, l
     }
   };
 
+  const handleRenameProject = async (projectId: string) => {
+    const clean = editingTitle.trim();
+    if (!clean) return;
+    const res = await apiFetch(`${apiBase}/projects/${encodeURIComponent(projectId)}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ title: clean }),
+    });
+    if (!res.ok) {
+      showToast('error', L('Falha ao renomear projeto.', 'Error al renombrar proyecto.', 'Failed to rename project.'));
+      return;
+    }
+    const data = (await res.json()) as { project: CrmAiStudioProject };
+    setProjects((prev) => prev.map((p) => (p.id === data.project.id ? data.project : p)));
+    setEditingProjectId(null);
+    setEditingTitle('');
+    showToast('ok', L('Projeto atualizado.', 'Proyecto actualizado.', 'Project updated.'));
+  };
+
+  const handleDeleteProject = async (projectId: string) => {
+    const res = await apiFetch(`${apiBase}/projects/${encodeURIComponent(projectId)}`, {
+      method: 'DELETE',
+      headers,
+    });
+    if (!res.ok) {
+      showToast('error', L('Falha ao excluir projeto.', 'Error al eliminar proyecto.', 'Failed to delete project.'));
+      return;
+    }
+    setProjects((prev) => {
+      const next = prev.filter((p) => p.id !== projectId);
+      setSelectedId((curr) => (curr === projectId ? next[0]?.id ?? null : curr));
+      return next;
+    });
+    setConfirmDeleteId(null);
+    showToast('ok', L('Projeto excluído.', 'Proyecto eliminado.', 'Project deleted.'));
+  };
+
   return (
     <div className="space-y-4">
       {toast && (
@@ -193,40 +238,117 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ token, locationId, l
         {/* Left project rail */}
         <aside className="lg:col-span-3 bg-white border border-slate-200 rounded-xl p-3 space-y-2 h-fit">
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-2 py-1">
-            Projects ({projects.length})
+            {L('Projetos', 'Proyectos', 'Projects')} ({projects.length})
           </div>
           {projects.map((p) => {
             const active = !creatingNew && p.id === activeProject?.id;
+            const isEditing = editingProjectId === p.id;
+            const isConfirming = confirmDeleteId === p.id;
             return (
-              <button
+              <div
                 key={p.id}
-                type="button"
-                onClick={() => {
-                  setCreatingNew(false);
-                  setSelectedId(p.id);
-                }}
-                className={`w-full text-left px-3 py-2.5 rounded-lg border transition cursor-pointer ${
+                className={`w-full text-left px-3 py-2.5 rounded-lg border transition ${
                   active
                     ? 'bg-blue-50 border-blue-200 text-blue-900'
                     : 'bg-white border-transparent hover:bg-slate-50 text-slate-700'
                 }`}
               >
-                <div className="text-xs font-semibold truncate">{p.title}</div>
-                <div className="flex items-center justify-between gap-2 mt-1">
-                  <span className="text-[10px] font-mono uppercase text-slate-500">
-                    {p.assetType}
-                  </span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
-                      p.status === 'published'
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-amber-50 text-amber-700'
-                    }`}
-                  >
-                    {p.status}
-                  </span>
-                </div>
-              </button>
+                {isEditing ? (
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={editingTitle}
+                      onChange={(e) => setEditingTitle(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') void handleRenameProject(p.id);
+                        if (e.key === 'Escape') setEditingProjectId(null);
+                      }}
+                      className="flex-1 min-w-0 px-2 py-1 rounded border border-slate-300 text-xs bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleRenameProject(p.id)}
+                      className="px-1.5 py-1 rounded bg-blue-600 text-white text-[10px] font-semibold cursor-pointer"
+                    >
+                      OK
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingProjectId(null)}
+                      className="p-1 rounded hover:bg-slate-200 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCreatingNew(false);
+                        setSelectedId(p.id);
+                      }}
+                      className="w-full text-left cursor-pointer"
+                    >
+                      <div className="text-xs font-semibold truncate">{p.title}</div>
+                      <div className="flex items-center justify-between gap-2 mt-1">
+                        <span className="text-[10px] font-mono uppercase text-slate-500">
+                          {p.assetType}
+                        </span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                            p.status === 'published'
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : 'bg-amber-50 text-amber-700'
+                          }`}
+                        >
+                          {p.status}
+                        </span>
+                      </div>
+                    </button>
+                    <div className="flex items-center justify-end gap-1 mt-1.5 pt-1.5 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingProjectId(p.id);
+                          setEditingTitle(p.title);
+                        }}
+                        className="p-1 rounded hover:bg-slate-200 text-slate-500 cursor-pointer"
+                        title={L('Renomear', 'Renombrar', 'Rename')}
+                      >
+                        <Pencil className="w-3 h-3" />
+                      </button>
+                      {isConfirming ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteProject(p.id)}
+                            className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                          >
+                            {L('Confirmar', 'Confirmar', 'Confirm')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="px-1.5 py-0.5 rounded border border-slate-300 bg-white text-slate-600 text-[10px] font-semibold cursor-pointer"
+                          >
+                            {t.common.cancel}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(p.id)}
+                          className="p-1 rounded hover:bg-rose-50 text-rose-500 cursor-pointer"
+                          title={L('Excluir', 'Eliminar', 'Delete')}
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
             );
           })}
         </aside>
@@ -385,7 +507,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ token, locationId, l
                     }`}
                   >
                     <Eye className="w-3.5 h-3.5" />
-                    Preview
+                    {L('Prévia', 'Vista previa', 'Preview')}
                   </button>
                   <button
                     type="button"
@@ -436,7 +558,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ token, locationId, l
                     <h2 className="text-xl font-bold mt-2">{activeProject.headline}</h2>
                     <p className="text-sm opacity-90 mt-2">{activeProject.subheadline}</p>
                     <div className="mt-4 inline-flex px-4 py-2 rounded-lg bg-white text-slate-900 text-xs font-bold shadow-sm">
-                      Get Started
+                      {L('Começar Agora', 'Comenzar Ahora', 'Get Started')}
                     </div>
                   </div>
                   <div className="p-4 space-y-3">

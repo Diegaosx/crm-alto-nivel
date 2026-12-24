@@ -21,8 +21,10 @@ import {
   Download,
   FileText,
   Image as ImageIcon,
+  Pencil,
   Search,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react';
 import { apiFetch } from '../../api';
@@ -74,7 +76,7 @@ export const AgentTemplatesTab: React.FC<
         { method: 'POST', headers }
       );
       if (!res.ok) {
-        showToast('error', 'Failed to install template');
+        showToast('error', L('Falha ao instalar modelo.', 'Error al instalar plantilla.', 'Failed to install template'));
         return;
       }
       showToast('ok', t.templates.installedMsg);
@@ -97,7 +99,11 @@ export const AgentTemplatesTab: React.FC<
                 kind === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
               }`}
             >
-              {k === 'all' ? 'All' : k === 'voice_ai' ? 'Voice AI' : 'Conversation AI'}
+              {k === 'all'
+                ? L('Todos', 'Todos', 'All')
+                : k === 'voice_ai'
+                  ? L('Voz IA', 'Voz IA', 'Voice AI')
+                  : L('Conversa IA', 'Conversación IA', 'Conversation AI')}
             </button>
           ))}
         </div>
@@ -152,7 +158,7 @@ export const AgentTemplatesTab: React.FC<
                 <span className="px-1.5 py-0.5 rounded bg-slate-100">{tpl.niche}</span>
                 <span className="px-1.5 py-0.5 rounded bg-slate-100">{tpl.useCase}</span>
                 <span className="px-1.5 py-0.5 rounded bg-slate-100">
-                  {tpl.installs.toLocaleString()} installs
+                  {tpl.installs.toLocaleString()} {L('instalações', 'instalaciones', 'installs')}
                 </span>
                 <span className="px-1.5 py-0.5 rounded bg-slate-100">
                   {tpl.rating.toFixed(1)} / 5
@@ -195,6 +201,9 @@ export const ContentAiTab: React.FC<
   const [genSource, setGenSource] = useState<Exclude<ContentAiSource, 'all'>>('social_planner');
   const [variations, setVariations] = useState(2);
   const [busy, setBusy] = useState(false);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editingContent, setEditingContent] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -207,15 +216,45 @@ export const ContentAiTab: React.FC<
         body: JSON.stringify({ kind, source: genSource, prompt: prompt.trim(), variations }),
       });
       if (!res.ok) {
-        showToast('error', 'Failed to generate content');
+        showToast('error', L('Falha ao gerar conteúdo.', 'Error al generar contenido.', 'Failed to generate content'));
         return;
       }
       setPrompt('');
-      showToast('ok', 'Content generated');
+      showToast('ok', L('Conteúdo gerado.', 'Contenido generado.', 'Content generated'));
       onRefresh(kind, source);
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleSaveItem = async (id: string) => {
+    const res = await apiFetch(`${apiBase}/content/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ content: editingContent }),
+    });
+    if (!res.ok) {
+      showToast('error', L('Falha ao atualizar item.', 'Error al actualizar elemento.', 'Failed to update item'));
+      return;
+    }
+    setEditingItemId(null);
+    setEditingContent('');
+    showToast('ok', L('Conteúdo atualizado.', 'Contenido actualizado.', 'Content updated'));
+    onRefresh(kind, source);
+  };
+
+  const handleDeleteItem = async (id: string) => {
+    const res = await apiFetch(`${apiBase}/content/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers,
+    });
+    if (!res.ok) {
+      showToast('error', L('Falha ao excluir item.', 'Error al eliminar elemento.', 'Failed to delete item'));
+      return;
+    }
+    setConfirmDeleteId(null);
+    showToast('ok', L('Conteúdo excluído.', 'Contenido eliminado.', 'Content deleted'));
+    onRefresh(kind, source);
   };
 
   return (
@@ -314,8 +353,8 @@ export const ContentAiTab: React.FC<
             onChange={(e) => setPrompt(e.target.value)}
             placeholder={
               kind === 'text'
-                ? 'Describe copy, tone and target audience...'
-                : 'Describe visual brief for Google Imagen 3...'
+                ? L('Descreva o texto, tom e público-alvo...', 'Describe el texto, tono y público...', 'Describe copy, tone and target audience...')
+                : L('Descreva o briefing visual para Google Imagen 3...', 'Describe el brief visual para Google Imagen 3...', 'Describe visual brief for Google Imagen 3...')
             }
             className="flex-1 min-w-[220px] px-3 py-2 rounded-lg border border-slate-200 text-xs"
           />
@@ -331,30 +370,99 @@ export const ContentAiTab: React.FC<
 
       <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
         {items.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-500">No items generated yet.</div>
+          <div className="p-8 text-center text-xs text-slate-500">
+            {L('Nenhum item gerado ainda.', 'Aún no hay elementos generados.', 'No items generated yet.')}
+          </div>
         ) : (
           items.map((item) => (
             <div key={item.id} className="p-4 flex items-start justify-between gap-4">
-              <div className="min-w-0 space-y-1">
+              <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center gap-2 text-[10px] font-semibold uppercase text-slate-500">
                   <span className="px-1.5 py-0.5 rounded bg-slate-100">{item.source}</span>
-                  <span>{item.wordCount} words</span>
+                  <span>{item.wordCount} {L('palavras', 'palabras', 'words')}</span>
                   <span>{new Date(item.createdAt).toLocaleString()}</span>
                 </div>
                 <div className="text-xs font-bold text-slate-900">{item.prompt}</div>
-                <p className="text-xs text-slate-600 whitespace-pre-wrap">{item.content}</p>
+                {editingItemId === item.id ? (
+                  <div className="space-y-2 pt-1">
+                    <textarea
+                      rows={3}
+                      value={editingContent}
+                      onChange={(e) => setEditingContent(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"
+                    />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveItem(item.id)}
+                        className="px-3 py-1 rounded bg-blue-600 text-white text-xs font-semibold cursor-pointer"
+                      >
+                        {t.common.save}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingItemId(null)}
+                        className="px-3 py-1 rounded border border-slate-200 text-xs cursor-pointer"
+                      >
+                        {t.common.cancel}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-600 whitespace-pre-wrap">{item.content}</p>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(item.content);
-                  showToast('ok', 'Copied');
-                }}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1 shrink-0 cursor-pointer"
-              >
-                <Copy className="w-3.5 h-3.5" />
-                {t.contentAi.copyBtn}
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(item.content);
+                    showToast('ok', L('Copiado', 'Copiado', 'Copied'));
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1 cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  {t.contentAi.copyBtn}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingItemId(item.id);
+                    setEditingContent(item.content);
+                  }}
+                  className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 cursor-pointer"
+                  title={L('Editar', 'Editar', 'Edit')}
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+                {confirmDeleteId === item.id ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteItem(item.id)}
+                      className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                    >
+                      {L('Confirmar', 'Confirmar', 'Confirm')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(null)}
+                      className="px-2 py-1 rounded border border-slate-200 text-[10px] font-semibold cursor-pointer"
+                    >
+                      {t.common.cancel}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteId(item.id)}
+                    className="p-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 cursor-pointer"
+                    title={L('Excluir', 'Eliminar', 'Delete')}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
           ))
         )}
@@ -463,9 +571,12 @@ export const AgentLogsTab: React.FC<{
         <div className="bg-white border border-slate-200 rounded-xl p-5 flex items-center gap-3 text-xs text-slate-700">
           <Activity className="w-5 h-5 text-emerald-600" />
           <div>
-            <div className="font-bold text-slate-900">Runtime Monitor Healthy</div>
+            <div className="font-bold text-slate-900">
+              {L('Monitor em Tempo Real Saudável', 'Monitor en Tiempo Real Saludable', 'Runtime Monitor Healthy')}
+            </div>
             <div className="text-slate-500 mt-0.5">
-              Active sessions monitored: {logs.length} | Error rate:{' '}
+              {L('Sessões monitoradas:', 'Sesiones monitoreadas:', 'Active sessions monitored:')} {logs.length} |{' '}
+              {L('Taxa de erro:', 'Tasa de error:', 'Error rate:')}{' '}
               {logs.length ? ((stats.errors / logs.length) * 100).toFixed(1) : '0.0'}%
             </div>
           </div>
@@ -641,19 +752,19 @@ export const AiUsageTab: React.FC<
       }),
     });
     if (!res.ok) {
-      showToast('error', 'Failed to update spending limit');
+      showToast('error', L('Falha ao atualizar limite de gastos.', 'Error al actualizar límite de gasto.', 'Failed to update spending limit'));
       return;
     }
     const data = (await res.json()) as { usage: CrmAiUsageOverview };
     onUpdated(data.usage);
     setEditingLimit(false);
-    showToast('ok', 'AI spending limit updated');
+    showToast('ok', L('Limite de gastos de IA atualizado.', 'Límite de gasto de IA actualizado.', 'AI spending limit updated'));
   };
 
   if (!usage) {
     return (
       <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
-        Loading AI Usage...
+        {L('Carregando uso de IA...', 'Cargando uso de IA...', 'Loading AI Usage...')}
       </div>
     );
   }
@@ -666,7 +777,9 @@ export const AiUsageTab: React.FC<
           <div className="text-lg font-bold text-slate-900 mt-1 uppercase">{usage.plan}</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs font-semibold text-slate-500">Wallet Balance</div>
+          <div className="text-xs font-semibold text-slate-500">
+            {L('Saldo da Carteira', 'Saldo de la Billetera', 'Wallet Balance')}
+          </div>
           <div className="text-2xl font-bold text-emerald-700 mt-1">
             ${(usage.balanceCents / 100).toFixed(2)}
           </div>
@@ -725,8 +838,8 @@ export const AiUsageTab: React.FC<
               onChange={(e) => setPlanDraft(e.target.value as 'pay_per_use' | 'unlimited')}
               className="px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
             >
-              <option value="pay_per_use">pay_per_use</option>
-              <option value="unlimited">unlimited</option>
+              <option value="pay_per_use">{L('Pagar por uso', 'Pago por uso', 'pay_per_use')}</option>
+              <option value="unlimited">{L('Ilimitado', 'Ilimitado', 'unlimited')}</option>
             </select>
           </div>
           <button
@@ -748,7 +861,7 @@ export const AiUsageTab: React.FC<
       <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-900">
-            {t.usage.setupTitle} ({usage.checklist.liveCount} of 3 live)
+            {t.usage.setupTitle} ({usage.checklist.liveCount} {L('de 3 ativos', 'de 3 activos', 'of 3 live')})
           </h3>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

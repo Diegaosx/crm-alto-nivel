@@ -20,6 +20,7 @@ import {
   Folder,
   FolderPlus,
   LayoutGrid,
+  Pencil,
   Plus,
   Save,
   Search,
@@ -52,6 +53,8 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
   activeSubPath,
 }) => {
   const t = useMemo(() => getCrmS08Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [activeTab, setActiveTab] = useState<AutomationTopTab>(() => resolveTab(activeSubPath));
   const [listTab, setListTab] = useState<WorkflowListTab>('all');
   const [selectedFolderId, setSelectedFolderId] = useState<string>('all');
@@ -73,6 +76,9 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
 
   const [folderModalOpen, setFolderModalOpen] = useState(false);
   const [folderNameInput, setFolderNameInput] = useState('');
+  const [editingFolderId, setEditingFolderId] = useState<string | null>(null);
+  const [editingFolderName, setEditingFolderName] = useState('');
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
 
   const [overviewRange, setOverviewRange] = useState<'7d' | '30d'>('7d');
   const [overview, setOverview] = useState<CrmAutomationOverview | null>(null);
@@ -144,7 +150,7 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
 
   const handleCreateWorkflow = async () => {
     if (!newName.trim() && createModal !== 'recipe') {
-      showToast('error', 'Workflow name is required.');
+      showToast('error', L('O nome do workflow é obrigatório.', 'El nombre del flujo es obligatorio.', 'Workflow name is required.'));
       return;
     }
     let body: Record<string, unknown> = {
@@ -171,7 +177,7 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
           nodes: Array.isArray(parsed.nodes) ? parsed.nodes : [],
         };
       } catch {
-        showToast('error', 'Invalid JSON format.');
+        showToast('error', L('Formato JSON inválido.', 'Formato JSON inválido.', 'Invalid JSON format.'));
         return;
       }
     }
@@ -183,7 +189,7 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
     });
     const data = (await res.json()) as { workflow?: CrmWorkflow; error?: string };
     if (!res.ok || !data.workflow) {
-      showToast('error', data.error || 'Failed to create workflow');
+      showToast('error', data.error || L('Falha ao criar workflow.', 'Error al crear flujo.', 'Failed to create workflow'));
       return;
     }
     setCreateModal(null);
@@ -206,8 +212,9 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
     });
     if (res.ok) {
       setSelectedIds([]);
+      setConfirmDeleteKey(null);
       await loadWorkflows();
-      showToast('ok', 'Bulk action completed.');
+      showToast('ok', L('Ação em massa concluída.', 'Acción masiva completada.', 'Bulk action completed.'));
     }
   };
 
@@ -222,6 +229,40 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
       setFolderModalOpen(false);
       setFolderNameInput('');
       await loadWorkflows();
+      showToast('ok', L('Pasta criada.', 'Carpeta creada.', 'Folder created.'));
+    }
+  };
+
+  const handleRenameFolder = async (folderId: string) => {
+    const clean = editingFolderName.trim();
+    if (!clean) return;
+    const res = await apiFetch(`${apiBase}/folders/${encodeURIComponent(folderId)}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ name: clean }),
+    });
+    if (res.ok) {
+      setEditingFolderId(null);
+      setEditingFolderName('');
+      await loadWorkflows();
+      showToast('ok', L('Pasta renomeada.', 'Carpeta renombrada.', 'Folder renamed.'));
+    } else {
+      showToast('error', L('Falha ao renomear pasta.', 'Error al renombrar carpeta.', 'Failed to rename folder.'));
+    }
+  };
+
+  const handleDeleteFolder = async (folderId: string) => {
+    const res = await apiFetch(`${apiBase}/folders/${encodeURIComponent(folderId)}`, {
+      method: 'DELETE',
+      headers,
+    });
+    if (res.ok) {
+      if (selectedFolderId === folderId) setSelectedFolderId('all');
+      setConfirmDeleteKey(null);
+      await loadWorkflows();
+      showToast('ok', L('Pasta excluída.', 'Carpeta eliminada.', 'Folder deleted.'));
+    } else {
+      showToast('error', L('Falha ao excluir pasta.', 'Error al eliminar carpeta.', 'Failed to delete folder.'));
     }
   };
 
@@ -232,7 +273,7 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
     });
     if (res.ok) {
       await loadWorkflows();
-      showToast('ok', 'Workflow cloned.');
+      showToast('ok', L('Workflow duplicado.', 'Flujo duplicado.', 'Workflow cloned.'));
     }
   };
 
@@ -242,8 +283,9 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
       headers,
     });
     if (res.ok) {
+      setConfirmDeleteKey(null);
       await loadWorkflows();
-      showToast('ok', 'Workflow deleted.');
+      showToast('ok', L('Workflow excluído.', 'Flujo eliminado.', 'Workflow deleted.'));
     }
   };
 
@@ -381,21 +423,100 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
               >
                 {t.list.allFolders}
               </button>
-              {folders.map((folder) => (
-                <button
-                  key={folder.id}
-                  type="button"
-                  onClick={() => setSelectedFolderId(folder.id)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${
-                    selectedFolderId === folder.id
-                      ? 'bg-slate-800 text-white'
-                      : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  <Folder className="w-3 h-3" />
-                  {folder.name} ({folder.workflowCount})
-                </button>
-              ))}
+              {folders.map((folder) => {
+                const isEditing = editingFolderId === folder.id;
+                const isConfirming = confirmDeleteKey === `folder:${folder.id}`;
+                return (
+                  <div
+                    key={folder.id}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+                      selectedFolderId === folder.id
+                        ? 'bg-slate-800 text-white'
+                        : 'bg-white border border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {isEditing ? (
+                      <>
+                        <input
+                          type="text"
+                          value={editingFolderName}
+                          onChange={(e) => setEditingFolderName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') void handleRenameFolder(folder.id);
+                            if (e.key === 'Escape') setEditingFolderId(null);
+                          }}
+                          className="w-24 px-1.5 py-0.5 rounded bg-white text-slate-900 border border-slate-300 text-[11px]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleRenameFolder(folder.id)}
+                          className="text-emerald-600 hover:text-emerald-700 cursor-pointer"
+                          title={t.common.save}
+                        >
+                          <Save className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingFolderId(null)}
+                          className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                          title={t.common.cancel}
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedFolderId(folder.id)}
+                          className="inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Folder className="w-3 h-3" />
+                          {folder.name} ({folder.workflowCount})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingFolderId(folder.id);
+                            setEditingFolderName(folder.name);
+                          }}
+                          className="opacity-70 hover:opacity-100 cursor-pointer ml-0.5"
+                          title={L('Renomear', 'Renombrar', 'Rename')}
+                        >
+                          <Pencil className="w-2.5 h-2.5" />
+                        </button>
+                        {isConfirming ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteFolder(folder.id)}
+                              className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] cursor-pointer"
+                            >
+                              {L('Confirmar', 'Confirmar', 'Confirm')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteKey(null)}
+                              className="px-1 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] cursor-pointer"
+                            >
+                              {t.common.cancel}
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteKey(`folder:${folder.id}`)}
+                            className="opacity-70 hover:text-rose-500 cursor-pointer"
+                            title={t.common.delete}
+                          >
+                            <Trash2 className="w-2.5 h-2.5" />
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             <div className="relative w-full sm:w-64">
@@ -412,7 +533,9 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
 
           {selectedIds.length > 0 && (
             <div className="px-4 py-2 bg-blue-50 border-b border-blue-200 flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-semibold text-blue-800">{selectedIds.length} selected:</span>
+              <span className="font-semibold text-blue-800">
+                {selectedIds.length} {L('selecionado(s):', 'seleccionado(s):', 'selected:')}
+              </span>
               <button
                 type="button"
                 onClick={() => void handleBulkAction('publish')}
@@ -444,13 +567,32 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
                   </option>
                 ))}
               </select>
-              <button
-                type="button"
-                onClick={() => void handleBulkAction('delete')}
-                className="px-2.5 py-1 rounded bg-rose-600 text-white font-semibold cursor-pointer"
-              >
-                {t.list.deleteBtn}
-              </button>
+              {confirmDeleteKey === 'bulk:workflows' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleBulkAction('delete')}
+                    className="px-2.5 py-1 rounded bg-rose-700 text-white font-semibold cursor-pointer"
+                  >
+                    {L('Confirmar exclusão', 'Confirmar eliminación', 'Confirm delete')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteKey(null)}
+                    className="px-2.5 py-1 rounded bg-white border border-slate-300 text-slate-700 font-semibold cursor-pointer"
+                  >
+                    {t.common.cancel}
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteKey('bulk:workflows')}
+                  className="px-2.5 py-1 rounded bg-rose-600 text-white font-semibold cursor-pointer"
+                >
+                  {t.list.deleteBtn}
+                </button>
+              )}
             </div>
           )}
 
@@ -509,7 +651,7 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
                             {wf.hasErrors && (
                               <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 text-[10px] font-semibold">
                                 <AlertTriangle className="w-3 h-3" />
-                                Review
+                                {L('Revisar', 'Revisar', 'Review')}
                               </span>
                             )}
                           </div>
@@ -556,14 +698,33 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
                         >
                           <Copy className="w-3.5 h-3.5" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteWorkflow(wf.id)}
-                          className="p-1 rounded border border-rose-200 hover:bg-rose-50 text-rose-600 cursor-pointer"
-                          title={t.common.delete}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {confirmDeleteKey === `wf:${wf.id}` ? (
+                          <span className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteWorkflow(wf.id)}
+                              className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                            >
+                              {L('Confirmar', 'Confirmar', 'Confirm')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteKey(null)}
+                              className="px-2 py-1 rounded border border-slate-300 bg-white text-slate-600 text-[10px] font-semibold cursor-pointer"
+                            >
+                              {t.common.cancel}
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteKey(`wf:${wf.id}`)}
+                            className="p-1 rounded border border-rose-200 hover:bg-rose-50 text-rose-600 cursor-pointer"
+                            title={t.common.delete}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -794,7 +955,7 @@ export const AutomationModuleView: React.FC<AutomationModuleViewProps> = ({
                 }}
                 className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold cursor-pointer"
               >
-                + Add
+                {L('+ Adicionar', '+ Agregar', '+ Add')}
               </button>
             </div>
           </div>
