@@ -55,6 +55,8 @@ import { createCrmS07Router, createPublicPaymentsRouter } from './routes/crm-s07
 import { crmS07Store } from './db/crm-s07-store';
 import { createCrmS08Router, createPublicWorkflowWebhookRouter } from './routes/crm-s08';
 import { crmS08Store } from './db/crm-s08-store';
+import { createCrmS09Router } from './routes/crm-s09';
+import { crmS09Store } from './db/crm-s09-store';
 import { queueCacheManager } from './infra/queue-cache';
 import { executeLlmPrompt } from './services/llm-gateway';
 import { mailService } from './services/mail-service';
@@ -3206,6 +3208,7 @@ async function startServer() {
   app.use('/api/v1', createCrmS06Router(requireAuth));
   app.use('/api/v1', createCrmS07Router(requireAuth));
   app.use('/api/v1', createCrmS08Router(requireAuth));
+  app.use('/api/v1', createCrmS09Router(requireAuth));
   app.use('/api/v1', createCrmFoundationRouter(requireAuth));
 
   app.use('/api', (_req: Request, res: Response) => {
@@ -3314,6 +3317,7 @@ async function startServer() {
     crmS06Store.flushSync();
     crmS07Store.flushSync();
     crmS08Store.flushSync();
+    crmS09Store.flushSync();
     server.close(() => {
       dbRepo.flushSync();
       crmStore.flushSync();
@@ -3321,6 +3325,7 @@ async function startServer() {
       crmS06Store.flushSync();
       crmS07Store.flushSync();
       crmS08Store.flushSync();
+      crmS09Store.flushSync();
       void Promise.all([pgDriver.close(), queueCacheManager.shutdown()]).finally(() => {
         process.exit(0);
       });
@@ -3332,6 +3337,7 @@ async function startServer() {
       crmS06Store.flushSync();
       crmS07Store.flushSync();
       crmS08Store.flushSync();
+      crmS09Store.flushSync();
       process.exit(1);
     }, 5000).unref();
   };

@@ -82,6 +82,14 @@ const AutomationModuleView = React.lazy(() =>
     default: m.AutomationModuleView,
   }))
 );
+const AiStudioView = React.lazy(() =>
+  import('../ai/AiStudioView').then((m) => ({ default: m.AiStudioView }))
+);
+const AiAgentsModuleView = React.lazy(() =>
+  import('../ai/AiAgentsModuleView').then((m) => ({
+    default: m.AiAgentsModuleView,
+  }))
+);
 
 const SIDEBAR_STORAGE_KEY = 'crm_alto_nivel_sidebar_collapsed';
 
@@ -648,6 +656,28 @@ export function GhlShellLayout({
     if (mode === 'sub_account' && activeSubModule === 'automation' && activeLocation?.id) {
       return (
         <AutomationModuleView
+          token={token}
+          locationId={activeLocation.id}
+          locale={locale}
+          activeSubPath={activeSubPath}
+          onNavigateSubPath={handleNavigateSubPath}
+        />
+      );
+    }
+
+    if (mode === 'sub_account' && activeSubModule === 'ai_studio' && activeLocation?.id) {
+      return (
+        <AiStudioView
+          token={token}
+          locationId={activeLocation.id}
+          locale={locale}
+        />
+      );
+    }
+
+    if (mode === 'sub_account' && activeSubModule === 'ai_agents' && activeLocation?.id) {
+      return (
+        <AiAgentsModuleView
           token={token}
           locationId={activeLocation.id}
           locale={locale}
