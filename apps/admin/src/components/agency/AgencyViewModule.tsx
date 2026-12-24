@@ -24,7 +24,7 @@ import {
   TemplateLibraryTabKey,
   getCrmS12Translations,
 } from '@kore-base/shared';
-import { Plus, Share2, ThumbsUp } from 'lucide-react';
+import { Check, Pencil, Plus, Share2, ThumbsUp, Trash2, X } from 'lucide-react';
 import { apiFetch } from '../../api';
 import { AgencyAskAiView } from './AgencyAskAiView';
 import { AgencyLaunchpadView } from './AgencyLaunchpadView';
@@ -70,10 +70,17 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
 
   const [newLocName, setNewLocName] = useState('');
   const [newLocEmail, setNewLocEmail] = useState('');
+  const [editingLocId, setEditingLocId] = useState<string | null>(null);
+  const [editingLocName, setEditingLocName] = useState('');
+  const [editingLocEmail, setEditingLocEmail] = useState('');
+  const [confirmDeleteLocId, setConfirmDeleteLocId] = useState<string | null>(null);
 
   const [snapTab, setSnapTab] = useState<SnapshotTabKey>('my_snapshots');
   const [snapshots, setSnapshots] = useState<CrmAgencySnapshotItem[]>([]);
   const [newSnapName, setNewSnapName] = useState('');
+  const [editingSnapId, setEditingSnapId] = useState<string | null>(null);
+  const [editingSnapName, setEditingSnapName] = useState('');
+  const [confirmDeleteSnapId, setConfirmDeleteSnapId] = useState<string | null>(null);
 
   const [resellTab, setResellTab] = useState<ResellingTabKey>('subscription');
   const [resellProducts, setResellProducts] = useState<CrmResellProduct[]>([]);
@@ -83,8 +90,17 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
   const [tplTab, setTplTab] = useState<TemplateLibraryTabKey>('all');
   const [templates, setTemplates] = useState<CrmTemplateLibraryItem[]>([]);
   const [newTplTitle, setNewTplTitle] = useState('');
+  const [editingTplId, setEditingTplId] = useState<string | null>(null);
+  const [editingTplTitle, setEditingTplTitle] = useState('');
+  const [editingTplStatus, setEditingTplStatus] = useState<'draft' | 'published' | 'hidden'>('published');
+  const [confirmDeleteTplId, setConfirmDeleteTplId] = useState<string | null>(null);
 
   const [ideas, setIdeas] = useState<CrmIdeaItem[]>([]);
+  const [newIdeaTitle, setNewIdeaTitle] = useState('');
+  const [newIdeaBoard, setNewIdeaBoard] = useState('CRM');
+  const [editingIdeaId, setEditingIdeaId] = useState<string | null>(null);
+  const [editingIdeaTitle, setEditingIdeaTitle] = useState('');
+  const [confirmDeleteIdeaId, setConfirmDeleteIdeaId] = useState<string | null>(null);
   const [desktop, setDesktop] = useState<CrmDesktopAppConfig | null>(null);
   const [mobile, setMobile] = useState<CrmMobileAppConfig | null>(null);
 
@@ -347,18 +363,117 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {(overview?.locations || []).map((loc) => (
-              <div key={loc.id} className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between">
-                <div>
-                  <div className="font-bold text-slate-900">{loc.friendlyName}</div>
-                  <div className="text-[11px] text-slate-500 font-mono">{loc.id}</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onSwitchToLocation(loc.id)}
-                  className="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer"
-                >
-                  {t.labels.switchToSubAccount}
-                </button>
+              <div key={loc.id} className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-2">
+                {editingLocId === loc.id ? (
+                  <div className="flex flex-wrap items-center gap-2 w-full">
+                    <input
+                      type="text"
+                      value={editingLocName}
+                      onChange={(e) => setEditingLocName(e.target.value)}
+                      className="flex-1 min-w-[120px] px-2 py-1 rounded border border-slate-300"
+                    />
+                    <input
+                      type="email"
+                      value={editingLocEmail}
+                      onChange={(e) => setEditingLocEmail(e.target.value)}
+                      className="flex-1 min-w-[120px] px-2 py-1 rounded border border-slate-300"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!editingLocName.trim()) return;
+                        const res = await apiFetch(`${apiBase}/sub-accounts/${loc.id}`, {
+                          method: 'PATCH',
+                          headers,
+                          body: JSON.stringify({ friendlyName: editingLocName.trim(), email: editingLocEmail.trim() }),
+                        });
+                        if (res.ok) {
+                          const d = (await res.json()) as { location: OverviewPayload['locations'][number] };
+                          setOverview((prev) =>
+                            prev ? { ...prev, locations: prev.locations.map((x) => (x.id === loc.id ? d.location : x)) } : prev
+                          );
+                          setEditingLocId(null);
+                          showToast('ok', L('Sub-conta atualizada', 'Subcuenta actualizada', 'Sub-account updated'));
+                        }
+                      }}
+                      className="p-1.5 rounded bg-emerald-600 text-white cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingLocId(null)}
+                      className="p-1.5 rounded border border-slate-200 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      <div className="font-bold text-slate-900">{loc.friendlyName}</div>
+                      <div className="text-[11px] text-slate-500 font-mono">{loc.id}</div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onSwitchToLocation(loc.id)}
+                        className="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer"
+                      >
+                        {t.labels.switchToSubAccount}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingLocId(loc.id);
+                          setEditingLocName(loc.friendlyName);
+                          setEditingLocEmail(loc.email || '');
+                        }}
+                        className="p-1.5 rounded border border-slate-200 text-slate-600 cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      {confirmDeleteLocId === loc.id ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await apiFetch(`${apiBase}/sub-accounts/${loc.id}`, {
+                                method: 'DELETE',
+                                headers,
+                              });
+                              if (res.ok) {
+                                setOverview((prev) =>
+                                  prev ? { ...prev, locations: prev.locations.filter((x) => x.id !== loc.id) } : prev
+                                );
+                                setConfirmDeleteLocId(null);
+                                showToast('ok', L('Sub-conta removida', 'Subcuenta eliminada', 'Sub-account removed'));
+                              }
+                            }}
+                            className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                          >
+                            {L('Confirmar', 'Confirmar', 'Confirm')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteLocId(null)}
+                            className="px-1.5 py-1 rounded border border-slate-200 text-[10px] cursor-pointer"
+                          >
+                            {L('Cancelar', 'Cancelar', 'Cancel')}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteLocId(loc.id)}
+                          className="p-1.5 rounded border border-slate-200 text-rose-600 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
               </div>
             ))}
           </div>
@@ -414,31 +529,117 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
             {snapshots
               .filter((s) => s.kind === snapTab)
               .map((s) => (
-                <div key={s.id} className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between">
-                  <div>
-                    <div className="font-bold text-slate-900">{s.name}</div>
-                    <div className="text-[11px] text-slate-500">
-                      v{s.version} | {s.assetGroups.length} asset groups | {s.includesTurboStatic ? 'Includes Turbo-Static Sites' : 'CRM Only'}
+                <div key={s.id} className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-2">
+                  {editingSnapId === s.id ? (
+                    <div className="flex items-center gap-2 flex-1">
+                      <input
+                        type="text"
+                        value={editingSnapName}
+                        onChange={(e) => setEditingSnapName(e.target.value)}
+                        className="flex-1 max-w-sm px-2.5 py-1 rounded border border-slate-300"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!editingSnapName.trim()) return;
+                          const res = await apiFetch(`${apiBase}/snapshots/${s.id}`, {
+                            method: 'PATCH',
+                            headers,
+                            body: JSON.stringify({ name: editingSnapName.trim() }),
+                          });
+                          if (res.ok) {
+                            const d = (await res.json()) as { snapshot: CrmAgencySnapshotItem };
+                            setSnapshots(snapshots.map((x) => (x.id === s.id ? d.snapshot : x)));
+                            setEditingSnapId(null);
+                            showToast('ok', L('Snapshot atualizado', 'Snapshot actualizado', 'Snapshot updated'));
+                          }
+                        }}
+                        className="p-1.5 rounded bg-emerald-600 text-white cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingSnapId(null)}
+                        className="p-1.5 rounded border border-slate-200 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
                     </div>
+                  ) : (
+                    <div>
+                      <div className="font-bold text-slate-900">{s.name}</div>
+                      <div className="text-[11px] text-slate-500">
+                        v{s.version} | {s.assetGroups.length} {L('grupos de ativos', 'grupos de activos', 'asset groups')} | {s.includesTurboStatic ? L('Inclui Sites Turbo-Static', 'Incluye Sitios Turbo-Static', 'Includes Turbo-Static Sites') : L('Somente CRM', 'Solo CRM', 'CRM Only')}
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await apiFetch(`${apiBase}/snapshots/${s.id}/share`, {
+                          method: 'POST',
+                          headers,
+                        });
+                        if (res.ok) {
+                          const d = (await res.json()) as { snapshot: CrmAgencySnapshotItem };
+                          setSnapshots(snapshots.map((x) => (x.id === s.id ? d.snapshot : x)));
+                          showToast('ok', `${L('Token de compartilhamento', 'Token para compartir', 'Share token')}: ${d.snapshot.shareToken}`);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 font-semibold cursor-pointer"
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                      {t.labels.shareSnapshot}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingSnapId(s.id);
+                        setEditingSnapName(s.name);
+                      }}
+                      className="p-1.5 rounded border border-slate-200 text-slate-600 cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    {confirmDeleteSnapId === s.id ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await apiFetch(`${apiBase}/snapshots/${s.id}`, {
+                              method: 'DELETE',
+                              headers,
+                            });
+                            if (res.ok) {
+                              setSnapshots(snapshots.filter((x) => x.id !== s.id));
+                              setConfirmDeleteSnapId(null);
+                              showToast('ok', L('Snapshot excluído', 'Snapshot eliminado', 'Snapshot deleted'));
+                            }
+                          }}
+                          className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                        >
+                          {L('Confirmar', 'Confirmar', 'Confirm')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteSnapId(null)}
+                          className="px-1.5 py-1 rounded border border-slate-200 text-[10px] cursor-pointer"
+                        >
+                          {L('Cancelar', 'Cancelar', 'Cancel')}
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteSnapId(s.id)}
+                        className="p-1.5 rounded border border-slate-200 text-rose-600 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const res = await apiFetch(`${apiBase}/snapshots/${s.id}/share`, {
-                        method: 'POST',
-                        headers,
-                      });
-                      if (res.ok) {
-                        const d = (await res.json()) as { snapshot: CrmAgencySnapshotItem };
-                        setSnapshots(snapshots.map((x) => (x.id === s.id ? d.snapshot : x)));
-                        showToast('ok', `Share token: ${d.snapshot.shareToken}`);
-                      }
-                    }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 font-semibold cursor-pointer"
-                  >
-                    <Share2 className="w-3.5 h-3.5" />
-                    {t.labels.shareSnapshot}
-                  </button>
                 </div>
               ))}
           </div>
@@ -549,15 +750,117 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {templates.map((tpl) => (
-              <div key={tpl.id} className="bg-white border border-slate-200 rounded-xl p-4 space-y-1.5">
-                <div className="font-bold text-slate-900">{tpl.title}</div>
-                <div className="text-[11px] text-slate-500">{tpl.category} | {tpl.type}</div>
-                <div className="flex items-center justify-between pt-2">
-                  <span className="text-[11px] font-mono text-slate-500">{tpl.clonesCount} clones</span>
-                  <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">
-                    {tpl.turboStaticSynced ? 'Turbo-Static' : 'Native'}
-                  </span>
-                </div>
+              <div key={tpl.id} className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
+                {editingTplId === tpl.id ? (
+                  <div className="space-y-2">
+                    <input
+                      type="text"
+                      value={editingTplTitle}
+                      onChange={(e) => setEditingTplTitle(e.target.value)}
+                      className="w-full px-2 py-1 rounded border border-slate-300"
+                    />
+                    <select
+                      value={editingTplStatus}
+                      onChange={(e) => setEditingTplStatus(e.target.value as 'draft' | 'published' | 'hidden')}
+                      className="w-full px-2 py-1 rounded border border-slate-300 bg-white"
+                    >
+                      <option value="published">{L('Publicado', 'Publicado', 'Published')}</option>
+                      <option value="draft">{L('Rascunho', 'Borrador', 'Draft')}</option>
+                      <option value="hidden">{L('Oculto', 'Oculto', 'Hidden')}</option>
+                    </select>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!editingTplTitle.trim()) return;
+                          const res = await apiFetch(`${apiBase}/templates/${tpl.id}`, {
+                            method: 'PATCH',
+                            headers,
+                            body: JSON.stringify({ title: editingTplTitle.trim(), status: editingTplStatus }),
+                          });
+                          if (res.ok) {
+                            const d = (await res.json()) as { template: CrmTemplateLibraryItem };
+                            setTemplates(templates.map((x) => (x.id === tpl.id ? d.template : x)));
+                            setEditingTplId(null);
+                            showToast('ok', L('Modelo atualizado', 'Plantilla actualizada', 'Template updated'));
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold cursor-pointer"
+                      >
+                        {L('Salvar', 'Guardar', 'Save')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingTplId(null)}
+                        className="px-2.5 py-1 rounded border border-slate-200 cursor-pointer"
+                      >
+                        {L('Cancelar', 'Cancelar', 'Cancel')}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="font-bold text-slate-900">{tpl.title}</div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingTplId(tpl.id);
+                            setEditingTplTitle(tpl.title);
+                            setEditingTplStatus((tpl.status as 'draft' | 'published' | 'hidden') || 'published');
+                          }}
+                          className="p-1 rounded border border-slate-200 text-slate-600 cursor-pointer"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                        {confirmDeleteTplId === tpl.id ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await apiFetch(`${apiBase}/templates/${tpl.id}`, {
+                                  method: 'DELETE',
+                                  headers,
+                                });
+                                if (res.ok) {
+                                  setTemplates(templates.filter((x) => x.id !== tpl.id));
+                                  setConfirmDeleteTplId(null);
+                                  showToast('ok', L('Modelo excluído', 'Plantilla eliminada', 'Template deleted'));
+                                }
+                              }}
+                              className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                            >
+                              {L('Confirmar', 'Confirmar', 'Confirm')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteTplId(null)}
+                              className="px-1.5 py-0.5 rounded border border-slate-200 text-[10px] cursor-pointer"
+                            >
+                              {L('Cancelar', 'Cancelar', 'Cancel')}
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteTplId(tpl.id)}
+                            className="p-1 rounded border border-slate-200 text-rose-600 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="text-[11px] text-slate-500">{tpl.category} | {tpl.type}</div>
+                    <div className="flex items-center justify-between pt-2">
+                      <span className="text-[11px] font-mono text-slate-500">{tpl.clonesCount} clones</span>
+                      <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">
+                        {tpl.turboStaticSynced ? 'Turbo-Static' : L('Nativo', 'Nativo', 'Native')}
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
             ))}
           </div>
@@ -565,34 +868,159 @@ export const AgencyViewModule: React.FC<AgencyViewModuleProps> = ({
       )}
 
       {moduleKey === 'ideas' && (
-        <div className="space-y-2">
-          {ideas.map((idea) => (
-            <div key={idea.id} className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between">
-              <div>
-                <div className="font-bold text-slate-900">{idea.title}</div>
-                <div className="text-[11px] text-slate-500">{idea.board} | {idea.status}</div>
+        <div className="space-y-3">
+          <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-2">
+            <input
+              type="text"
+              placeholder={L('Título da ideia', 'Título de la idea', 'Idea title')}
+              value={newIdeaTitle}
+              onChange={(e) => setNewIdeaTitle(e.target.value)}
+              className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg border border-slate-200"
+            />
+            <input
+              type="text"
+              placeholder={L('Quadro', 'Tablero', 'Board')}
+              value={newIdeaBoard}
+              onChange={(e) => setNewIdeaBoard(e.target.value)}
+              className="w-32 px-3 py-1.5 rounded-lg border border-slate-200"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                if (!newIdeaTitle.trim()) return;
+                const res = await apiFetch(`${apiBase}/ideas`, {
+                  method: 'POST',
+                  headers,
+                  body: JSON.stringify({ title: newIdeaTitle.trim(), board: newIdeaBoard.trim() || 'CRM' }),
+                });
+                if (res.ok) {
+                  const d = (await res.json()) as { idea: CrmIdeaItem };
+                  setIdeas([d.idea, ...ideas]);
+                  setNewIdeaTitle('');
+                  showToast('ok', L('Ideia enviada', 'Idea enviada', 'Idea submitted'));
+                }
+              }}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              {L('Nova Ideia', 'Nueva Idea', 'New Idea')}
+            </button>
+          </div>
+          <div className="space-y-2">
+            {ideas.map((idea) => (
+              <div key={idea.id} className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-2">
+                {editingIdeaId === idea.id ? (
+                  <div className="flex items-center gap-2 flex-1">
+                    <input
+                      type="text"
+                      value={editingIdeaTitle}
+                      onChange={(e) => setEditingIdeaTitle(e.target.value)}
+                      className="flex-1 px-2.5 py-1 rounded border border-slate-300"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!editingIdeaTitle.trim()) return;
+                        const res = await apiFetch(`${apiBase}/ideas/${idea.id}`, {
+                          method: 'PATCH',
+                          headers,
+                          body: JSON.stringify({ title: editingIdeaTitle.trim() }),
+                        });
+                        if (res.ok) {
+                          const d = (await res.json()) as { idea: CrmIdeaItem };
+                          setIdeas(ideas.map((x) => (x.id === idea.id ? d.idea : x)));
+                          setEditingIdeaId(null);
+                          showToast('ok', L('Ideia atualizada', 'Idea actualizada', 'Idea updated'));
+                        }
+                      }}
+                      className="p-1.5 rounded bg-emerald-600 text-white cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingIdeaId(null)}
+                      className="p-1.5 rounded border border-slate-200 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="font-bold text-slate-900">{idea.title}</div>
+                    <div className="text-[11px] text-slate-500">{idea.board} | {idea.status}</div>
+                  </div>
+                )}
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await apiFetch(`${apiBase}/ideas/${idea.id}/vote`, {
+                        method: 'POST',
+                        headers,
+                      });
+                      if (res.ok) {
+                        const d = (await res.json()) as { idea: CrmIdeaItem };
+                        setIdeas(ideas.map((x) => (x.id === idea.id ? d.idea : x)));
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border font-semibold cursor-pointer ${
+                      idea.voted ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-200'
+                    }`}
+                  >
+                    <ThumbsUp className="w-3.5 h-3.5" />
+                    {idea.votes}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingIdeaId(idea.id);
+                      setEditingIdeaTitle(idea.title);
+                    }}
+                    className="p-1.5 rounded border border-slate-200 text-slate-600 cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  {confirmDeleteIdeaId === idea.id ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await apiFetch(`${apiBase}/ideas/${idea.id}`, {
+                            method: 'DELETE',
+                            headers,
+                          });
+                          if (res.ok) {
+                            setIdeas(ideas.filter((x) => x.id !== idea.id));
+                            setConfirmDeleteIdeaId(null);
+                            showToast('ok', L('Ideia excluída', 'Idea eliminada', 'Idea deleted'));
+                          }
+                        }}
+                        className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                      >
+                        {L('Confirmar', 'Confirmar', 'Confirm')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteIdeaId(null)}
+                        className="px-1.5 py-1 rounded border border-slate-200 text-[10px] cursor-pointer"
+                      >
+                        {L('Cancelar', 'Cancelar', 'Cancel')}
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteIdeaId(idea.id)}
+                      className="p-1.5 rounded border border-slate-200 text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  const res = await apiFetch(`${apiBase}/ideas/${idea.id}/vote`, {
-                    method: 'POST',
-                    headers,
-                  });
-                  if (res.ok) {
-                    const d = (await res.json()) as { idea: CrmIdeaItem };
-                    setIdeas(ideas.map((x) => (x.id === idea.id ? d.idea : x)));
-                  }
-                }}
-                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border font-semibold cursor-pointer ${
-                  idea.voted ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-200'
-                }`}
-              >
-                <ThumbsUp className="w-3.5 h-3.5" />
-                {idea.votes}
-              </button>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
 

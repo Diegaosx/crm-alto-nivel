@@ -103,6 +103,38 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
     }
   );
 
+  router.patch(
+    '/locations/:locationId/settings-v2/objects/:id',
+    requireLocationAccess('settings', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const object = crmS12Store.updateCustomObject(req.crmLocation!.id, req.params.id, req.body || {});
+      if (!object) {
+        res.status(404).json({ error: 'Custom object not found' });
+        return;
+      }
+      auditS12(req, start, 'CUSTOM_OBJECT_UPDATED', req.originalUrl, { objectId: object.id });
+      res.json({ object });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/settings-v2/objects/:id',
+    requireLocationAccess('settings', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const result = crmS12Store.deleteCustomObject(req.crmLocation!.id, req.params.id);
+      if (!result.deleted) {
+        res.status(result.reason === 'standard' ? 400 : 404).json({
+          error: result.reason === 'standard' ? 'Cannot delete standard object' : 'Custom object not found',
+        });
+        return;
+      }
+      auditS12(req, start, 'CUSTOM_OBJECT_DELETED', req.originalUrl, { objectId: req.params.id });
+      res.json({ deleted: true });
+    }
+  );
+
   router.get(
     '/locations/:locationId/settings-v2/custom-fields',
     requireLocationAccess('settings', 'read'),
@@ -132,6 +164,35 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
     }
   );
 
+  router.patch(
+    '/locations/:locationId/settings-v2/custom-fields/:id',
+    requireLocationAccess('settings', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const field = crmS12Store.updateCustomField(req.crmLocation!.id, req.params.id, req.body || {});
+      if (!field) {
+        res.status(404).json({ error: 'Custom field not found' });
+        return;
+      }
+      auditS12(req, start, 'CUSTOM_FIELD_UPDATED', req.originalUrl, { fieldId: field.id });
+      res.json({ field });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/settings-v2/custom-fields/:id',
+    requireLocationAccess('settings', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS12Store.deleteCustomField(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Custom field not found' });
+        return;
+      }
+      auditS12(req, start, 'CUSTOM_FIELD_DELETED', req.originalUrl, { fieldId: req.params.id });
+      res.json({ deleted: true });
+    }
+  );
+
   router.get(
     '/locations/:locationId/settings-v2/custom-values',
     requireLocationAccess('settings', 'read'),
@@ -156,6 +217,35 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
           value: String(req.body?.value ?? ''),
         }),
       });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/settings-v2/custom-values/:id',
+    requireLocationAccess('settings', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const value = crmS12Store.updateCustomValue(req.crmLocation!.id, req.params.id, req.body || {});
+      if (!value) {
+        res.status(404).json({ error: 'Custom value not found' });
+        return;
+      }
+      auditS12(req, start, 'CUSTOM_VALUE_UPDATED', req.originalUrl, { valueId: value.id });
+      res.json({ value });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/settings-v2/custom-values/:id',
+    requireLocationAccess('settings', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS12Store.deleteCustomValue(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Custom value not found' });
+        return;
+      }
+      auditS12(req, start, 'CUSTOM_VALUE_DELETED', req.originalUrl, { valueId: req.params.id });
+      res.json({ deleted: true });
     }
   );
 
@@ -209,6 +299,36 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
     }
   );
 
+  router.patch(
+    '/locations/:locationId/settings-v2/scoring/rules/:id',
+    requireLocationAccess('settings', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const profile = crmS12Store.updateScoringRule(req.crmLocation!.id, req.params.id, req.body || {});
+      if (!profile) {
+        res.status(404).json({ error: 'Scoring rule not found' });
+        return;
+      }
+      auditS12(req, start, 'SCORING_RULE_UPDATED', req.originalUrl, { ruleId: req.params.id });
+      res.json({ profile });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/settings-v2/scoring/rules/:id',
+    requireLocationAccess('settings', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const profile = crmS12Store.deleteScoringRule(req.crmLocation!.id, req.params.id);
+      if (!profile) {
+        res.status(404).json({ error: 'Scoring rule not found' });
+        return;
+      }
+      auditS12(req, start, 'SCORING_RULE_DELETED', req.originalUrl, { ruleId: req.params.id });
+      res.json({ profile, deleted: true });
+    }
+  );
+
   router.get(
     '/locations/:locationId/settings-v2/tags',
     requireLocationAccess('settings', 'read'),
@@ -233,6 +353,35 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
           category: req.body?.category,
         }),
       });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/settings-v2/tags/:id',
+    requireLocationAccess('settings', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const tag = crmS12Store.updateTag(req.crmLocation!.id, req.params.id, req.body || {});
+      if (!tag) {
+        res.status(404).json({ error: 'Tag not found' });
+        return;
+      }
+      auditS12(req, start, 'TAG_UPDATED', req.originalUrl, { tagId: tag.id });
+      res.json({ tag });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/settings-v2/tags/:id',
+    requireLocationAccess('settings', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS12Store.deleteTag(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Tag not found' });
+        return;
+      }
+      auditS12(req, start, 'TAG_DELETED', req.originalUrl, { tagId: req.params.id });
+      res.json({ deleted: true });
     }
   );
 
@@ -274,6 +423,17 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
       res.json({
         integrations: crmS12Store.connectIntegration(req.crmLocation!.id, req.params.id, secret),
       });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/settings-v2/integrations/:id',
+    requireLocationAccess('settings', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const integrations = crmS12Store.disconnectIntegration(req.crmLocation!.id, req.params.id);
+      auditS12(req, start, 'INTEGRATION_DISCONNECTED', req.originalUrl, { integrationId: req.params.id });
+      res.json({ integrations, disconnected: true });
     }
   );
 
@@ -319,6 +479,21 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
       });
       auditS12(req, start, 'PRIVATE_TOKEN_CREATED', req.originalUrl, { tokenId: created.token.id });
       res.status(201).json(created);
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/settings-v2/private-tokens/:id',
+    requireLocationAccess('settings', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const token = crmS12Store.updatePrivateToken(req.crmLocation!.id, req.params.id, req.body || {});
+      if (!token) {
+        res.status(404).json({ error: 'Token not found' });
+        return;
+      }
+      auditS12(req, start, 'PRIVATE_TOKEN_UPDATED', req.originalUrl, { tokenId: token.id });
+      res.json({ token });
     }
   );
 
@@ -433,6 +608,39 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
     }
   );
 
+  router.patch(
+    '/agencies/:agencyId/settings/custom-menu-links/:id',
+    requireAgencyAccess({ requireAdmin: true }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const result = crmS12Store.updateAgencyCustomMenuLink(req.crmAgency!.id, req.params.id, req.body || {});
+      if (result.error === 'invalid_url') {
+        res.status(400).json({ error: 'Valid http(s) URL is required' });
+        return;
+      }
+      if (!result.link) {
+        res.status(404).json({ error: 'Custom menu link not found' });
+        return;
+      }
+      auditS12(req, start, 'AGENCY_MENU_LINK_UPDATED', req.originalUrl, { linkId: result.link.id });
+      res.json({ link: result.link });
+    }
+  );
+
+  router.delete(
+    '/agencies/:agencyId/settings/custom-menu-links/:id',
+    requireAgencyAccess({ requireAdmin: true }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS12Store.deleteAgencyCustomMenuLink(req.crmAgency!.id, req.params.id)) {
+        res.status(404).json({ error: 'Custom menu link not found' });
+        return;
+      }
+      auditS12(req, start, 'AGENCY_MENU_LINK_DELETED', req.originalUrl, { linkId: req.params.id });
+      res.json({ deleted: true });
+    }
+  );
+
   router.post(
     '/agencies/:agencyId/settings/announcements',
     requireAgencyAccess({ requireAdmin: true }),
@@ -449,6 +657,35 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
         placement: ['banner', 'popup', 'changelog'].includes(req.body?.placement) ? req.body.placement : 'changelog',
       });
       res.status(201).json({ announcement });
+    }
+  );
+
+  router.patch(
+    '/agencies/:agencyId/settings/announcements/:id',
+    requireAgencyAccess({ requireAdmin: true }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const announcement = crmS12Store.updateAgencyAnnouncement(req.crmAgency!.id, req.params.id, req.body || {});
+      if (!announcement) {
+        res.status(404).json({ error: 'Announcement not found' });
+        return;
+      }
+      auditS12(req, start, 'AGENCY_ANNOUNCEMENT_UPDATED', req.originalUrl, { announcementId: announcement.id });
+      res.json({ announcement });
+    }
+  );
+
+  router.delete(
+    '/agencies/:agencyId/settings/announcements/:id',
+    requireAgencyAccess({ requireAdmin: true }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS12Store.deleteAgencyAnnouncement(req.crmAgency!.id, req.params.id)) {
+        res.status(404).json({ error: 'Announcement not found' });
+        return;
+      }
+      auditS12(req, start, 'AGENCY_ANNOUNCEMENT_DELETED', req.originalUrl, { announcementId: req.params.id });
+      res.json({ deleted: true });
     }
   );
 
@@ -474,6 +711,35 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
       const created = crmS12Store.createAgencyPrivateToken(req.crmAgency!.id, { name, scopes });
       auditS12(req, start, 'AGENCY_PRIVATE_TOKEN_CREATED', req.originalUrl, { tokenId: created.token.id });
       res.status(201).json(created);
+    }
+  );
+
+  router.patch(
+    '/agencies/:agencyId/settings/private-tokens/:id',
+    requireAgencyAccess({ requireAdmin: true }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const token = crmS12Store.updateAgencyPrivateToken(req.crmAgency!.id, req.params.id, req.body || {});
+      if (!token) {
+        res.status(404).json({ error: 'Token not found' });
+        return;
+      }
+      auditS12(req, start, 'AGENCY_PRIVATE_TOKEN_UPDATED', req.originalUrl, { tokenId: token.id });
+      res.json({ token });
+    }
+  );
+
+  router.delete(
+    '/agencies/:agencyId/settings/private-tokens/:id',
+    requireAgencyAccess({ requireAdmin: true }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS12Store.revokeAgencyPrivateToken(req.crmAgency!.id, req.params.id)) {
+        res.status(404).json({ error: 'Token not found' });
+        return;
+      }
+      auditS12(req, start, 'AGENCY_PRIVATE_TOKEN_REVOKED', req.originalUrl, { tokenId: req.params.id });
+      res.json({ revoked: true });
     }
   );
 
@@ -532,6 +798,45 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
     }
   );
 
+  router.patch(
+    '/agencies/:agencyId/sub-accounts/:locationId',
+    requireAgencyAccess({ requireAdmin: true }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const existing = crmStore.getLocationById(req.params.locationId);
+      if (!existing || existing.agencyId !== req.crmAgency!.id || existing.status === 'deleted') {
+        res.status(404).json({ error: 'Sub-account not found' });
+        return;
+      }
+      const location = crmStore.updateLocation(existing.id, {
+        friendlyName: typeof req.body?.friendlyName === 'string' ? req.body.friendlyName : undefined,
+        email: typeof req.body?.email === 'string' ? req.body.email : undefined,
+        niche: typeof req.body?.niche === 'string' ? req.body.niche : undefined,
+        timezone: typeof req.body?.timezone === 'string' ? req.body.timezone : undefined,
+        currency: typeof req.body?.currency === 'string' ? req.body.currency : undefined,
+        status: ['active', 'paused'].includes(req.body?.status) ? req.body.status : undefined,
+      });
+      auditS12(req, start, 'SUB_ACCOUNT_UPDATED', req.originalUrl, { locationId: existing.id });
+      res.json({ location });
+    }
+  );
+
+  router.delete(
+    '/agencies/:agencyId/sub-accounts/:locationId',
+    requireAgencyAccess({ requireAdmin: true }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const existing = crmStore.getLocationById(req.params.locationId);
+      if (!existing || existing.agencyId !== req.crmAgency!.id || existing.status === 'deleted') {
+        res.status(404).json({ error: 'Sub-account not found' });
+        return;
+      }
+      crmStore.softDeleteLocation(existing.id);
+      auditS12(req, start, 'SUB_ACCOUNT_DELETED', req.originalUrl, { locationId: existing.id });
+      res.json({ deleted: true });
+    }
+  );
+
   router.get(
     '/agencies/:agencyId/snapshots',
     requireAgencyAccess({ requireAdmin: false }),
@@ -577,6 +882,35 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
         return;
       }
       res.json({ snapshot });
+    }
+  );
+
+  router.patch(
+    '/agencies/:agencyId/snapshots/:snapshotId',
+    requireAgencyAccess({ requireAdmin: true }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const snapshot = crmS12Store.updateSnapshot(req.crmAgency!.id, req.params.snapshotId, req.body || {});
+      if (!snapshot) {
+        res.status(404).json({ error: 'Snapshot not found' });
+        return;
+      }
+      auditS12(req, start, 'SNAPSHOT_UPDATED', req.originalUrl, { snapshotId: snapshot.id });
+      res.json({ snapshot });
+    }
+  );
+
+  router.delete(
+    '/agencies/:agencyId/snapshots/:snapshotId',
+    requireAgencyAccess({ requireAdmin: true }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS12Store.deleteSnapshot(req.crmAgency!.id, req.params.snapshotId)) {
+        res.status(404).json({ error: 'Snapshot not found' });
+        return;
+      }
+      auditS12(req, start, 'SNAPSHOT_DELETED', req.originalUrl, { snapshotId: req.params.snapshotId });
+      res.json({ deleted: true });
     }
   );
 
@@ -644,11 +978,89 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
     }
   );
 
+  router.patch(
+    '/agencies/:agencyId/templates/:id',
+    requireAgencyAccess({ requireAdmin: true }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const template = crmS12Store.updateTemplate(req.crmAgency!.id, req.params.id, req.body || {});
+      if (!template) {
+        res.status(404).json({ error: 'Template not found' });
+        return;
+      }
+      auditS12(req, start, 'TEMPLATE_UPDATED', req.originalUrl, { templateId: template.id });
+      res.json({ template });
+    }
+  );
+
+  router.delete(
+    '/agencies/:agencyId/templates/:id',
+    requireAgencyAccess({ requireAdmin: true }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS12Store.deleteTemplate(req.crmAgency!.id, req.params.id)) {
+        res.status(404).json({ error: 'Template not found' });
+        return;
+      }
+      auditS12(req, start, 'TEMPLATE_DELETED', req.originalUrl, { templateId: req.params.id });
+      res.json({ deleted: true });
+    }
+  );
+
   router.get(
     '/agencies/:agencyId/ideas',
     requireAgencyAccess({ requireAdmin: false }),
     (req: CrmAuthenticatedRequest, res: Response) => {
       res.json({ ideas: crmS12Store.listIdeas(req.crmAgency!.id) });
+    }
+  );
+
+  router.post(
+    '/agencies/:agencyId/ideas',
+    requireAgencyAccess({ requireAdmin: false }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const title = String(req.body?.title || '').trim();
+      if (!title) {
+        res.status(400).json({ error: 'title is required' });
+        return;
+      }
+      const idea = crmS12Store.createIdea(req.crmAgency!.id, {
+        board: String(req.body?.board || 'General'),
+        title,
+        status: req.body?.status,
+      });
+      auditS12(req, start, 'IDEA_CREATED', req.originalUrl, { ideaId: idea.id });
+      res.status(201).json({ idea });
+    }
+  );
+
+  router.patch(
+    '/agencies/:agencyId/ideas/:id',
+    requireAgencyAccess({ requireAdmin: true }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const idea = crmS12Store.updateIdea(req.crmAgency!.id, req.params.id, req.body || {});
+      if (!idea) {
+        res.status(404).json({ error: 'Idea not found' });
+        return;
+      }
+      auditS12(req, start, 'IDEA_UPDATED', req.originalUrl, { ideaId: idea.id });
+      res.json({ idea });
+    }
+  );
+
+  router.delete(
+    '/agencies/:agencyId/ideas/:id',
+    requireAgencyAccess({ requireAdmin: true }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS12Store.deleteIdea(req.crmAgency!.id, req.params.id)) {
+        res.status(404).json({ error: 'Idea not found' });
+        return;
+      }
+      auditS12(req, start, 'IDEA_DELETED', req.originalUrl, { ideaId: req.params.id });
+      res.json({ deleted: true });
     }
   );
 

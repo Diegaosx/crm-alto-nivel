@@ -6,7 +6,7 @@ import {
   Locale,
   getCrmS12Translations,
 } from '@kore-base/shared';
-import { Download, KeyRound, Plus, ShieldCheck } from 'lucide-react';
+import { Check, Download, KeyRound, Pencil, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
 import { apiFetch } from '../../api';
 
 interface AgencySettingsModuleViewProps {
@@ -29,10 +29,21 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
   const [stripeKey, setStripeKey] = useState('');
   const [linkTitle, setLinkTitle] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
+  const [editingLinkId, setEditingLinkId] = useState<string | null>(null);
+  const [editingLinkTitle, setEditingLinkTitle] = useState('');
+  const [editingLinkUrl, setEditingLinkUrl] = useState('');
+  const [confirmDeleteLinkId, setConfirmDeleteLinkId] = useState<string | null>(null);
   const [annTitle, setAnnTitle] = useState('');
   const [annBody, setAnnBody] = useState('');
+  const [editingAnnId, setEditingAnnId] = useState<string | null>(null);
+  const [editingAnnTitle, setEditingAnnTitle] = useState('');
+  const [editingAnnBody, setEditingAnnBody] = useState('');
+  const [confirmDeleteAnnId, setConfirmDeleteAnnId] = useState<string | null>(null);
   const [tokens, setTokens] = useState<CrmPrivateTokenView[]>([]);
   const [newTokenName, setNewTokenName] = useState('');
+  const [editingTokenId, setEditingTokenId] = useState<string | null>(null);
+  const [editingTokenName, setEditingTokenName] = useState('');
+  const [confirmRevokeTokenId, setConfirmRevokeTokenId] = useState<string | null>(null);
   const [revealedSecret, setRevealedSecret] = useState<string | null>(null);
   const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
@@ -69,7 +80,7 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
     });
     if (res.ok) {
       setSettings(((await res.json()) as { settings: CrmAgencySettingsState }).settings);
-      showToast('ok', 'Agency settings saved');
+      showToast('ok', L('Configurações da agência salvas', 'Ajustes de la agencia guardados', 'Agency settings saved'));
     }
   };
 
@@ -226,12 +237,112 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
           </div>
           <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
             {settings.customMenuLinks.map((l) => (
-              <div key={l.id} className="px-4 py-3 flex items-center justify-between">
-                <div>
-                  <div className="font-semibold text-slate-900">{l.title}</div>
-                  <div className="font-mono text-[11px] text-blue-600">{l.url}</div>
+              <div key={l.id} className="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                {editingLinkId === l.id ? (
+                  <div className="flex flex-wrap items-center gap-2 flex-1">
+                    <input
+                      type="text"
+                      value={editingLinkTitle}
+                      onChange={(e) => setEditingLinkTitle(e.target.value)}
+                      className="px-2 py-1 rounded border border-slate-300"
+                    />
+                    <input
+                      type="text"
+                      value={editingLinkUrl}
+                      onChange={(e) => setEditingLinkUrl(e.target.value)}
+                      className="flex-1 min-w-[160px] px-2 py-1 rounded border border-slate-300 font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await apiFetch(`${apiBase}/custom-menu-links/${l.id}`, {
+                          method: 'PATCH',
+                          headers,
+                          body: JSON.stringify({ title: editingLinkTitle.trim(), url: editingLinkUrl.trim() }),
+                        });
+                        if (res.ok) {
+                          const d = (await res.json()) as { link: CrmAgencySettingsState['customMenuLinks'][number] };
+                          setSettings({
+                            ...settings,
+                            customMenuLinks: settings.customMenuLinks.map((x) => (x.id === l.id ? d.link : x)),
+                          });
+                          setEditingLinkId(null);
+                          showToast('ok', L('Link atualizado', 'Enlace actualizado', 'Link updated'));
+                        } else {
+                          showToast('error', L('URL http(s) inválida', 'URL http(s) inválida', 'Invalid http(s) URL'));
+                        }
+                      }}
+                      className="p-1.5 rounded bg-emerald-600 text-white cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingLinkId(null)}
+                      className="p-1.5 rounded border border-slate-200 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="font-semibold text-slate-900">{l.title}</div>
+                    <div className="font-mono text-[11px] text-blue-600">{l.url}</div>
+                  </div>
+                )}
+                <div className="flex items-center gap-1.5">
+                  <span className="px-2 py-0.5 rounded bg-slate-100">{l.openMode}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingLinkId(l.id);
+                      setEditingLinkTitle(l.title);
+                      setEditingLinkUrl(l.url);
+                    }}
+                    className="p-1 rounded border border-slate-200 text-slate-600 cursor-pointer"
+                  >
+                    <Pencil className="w-3 h-3" />
+                  </button>
+                  {confirmDeleteLinkId === l.id ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await apiFetch(`${apiBase}/custom-menu-links/${l.id}`, {
+                            method: 'DELETE',
+                            headers,
+                          });
+                          if (res.ok) {
+                            setSettings({
+                              ...settings,
+                              customMenuLinks: settings.customMenuLinks.filter((x) => x.id !== l.id),
+                            });
+                            setConfirmDeleteLinkId(null);
+                            showToast('ok', L('Link excluído', 'Enlace eliminado', 'Link deleted'));
+                          }
+                        }}
+                        className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                      >
+                        {L('Confirmar', 'Confirmar', 'Confirm')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteLinkId(null)}
+                        className="px-1.5 py-0.5 rounded border border-slate-200 text-[10px] cursor-pointer"
+                      >
+                        {L('Cancelar', 'Cancelar', 'Cancel')}
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteLinkId(l.id)}
+                      className="p-1 rounded border border-slate-200 text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  )}
                 </div>
-                <span className="px-2 py-0.5 rounded bg-slate-100">{l.openMode}</span>
               </div>
             ))}
           </div>
@@ -279,9 +390,114 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
           </div>
           <div className="space-y-2">
             {settings.announcements.map((a) => (
-              <div key={a.id} className="bg-white border border-slate-200 rounded-xl p-4">
-                <div className="font-bold text-slate-900">{a.title}</div>
-                <p className="text-slate-600 mt-1">{a.body}</p>
+              <div key={a.id} className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
+                {editingAnnId === a.id ? (
+                  <div className="space-y-2">
+                    <input
+                      type="text"
+                      value={editingAnnTitle}
+                      onChange={(e) => setEditingAnnTitle(e.target.value)}
+                      className="w-full px-2.5 py-1 rounded border border-slate-300"
+                    />
+                    <textarea
+                      rows={2}
+                      value={editingAnnBody}
+                      onChange={(e) => setEditingAnnBody(e.target.value)}
+                      className="w-full px-2.5 py-1 rounded border border-slate-300"
+                    />
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!editingAnnTitle.trim()) return;
+                          const res = await apiFetch(`${apiBase}/announcements/${a.id}`, {
+                            method: 'PATCH',
+                            headers,
+                            body: JSON.stringify({ title: editingAnnTitle.trim(), body: editingAnnBody.trim() }),
+                          });
+                          if (res.ok) {
+                            const d = (await res.json()) as { announcement: CrmAgencySettingsState['announcements'][number] };
+                            setSettings({
+                              ...settings,
+                              announcements: settings.announcements.map((x) => (x.id === a.id ? d.announcement : x)),
+                            });
+                            setEditingAnnId(null);
+                            showToast('ok', L('Anúncio atualizado', 'Anuncio actualizado', 'Announcement updated'));
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold cursor-pointer"
+                      >
+                        {L('Salvar', 'Guardar', 'Save')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingAnnId(null)}
+                        className="px-2.5 py-1 rounded border border-slate-200 cursor-pointer"
+                      >
+                        {L('Cancelar', 'Cancelar', 'Cancel')}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-bold text-slate-900">{a.title}</div>
+                      <p className="text-slate-600 mt-1">{a.body}</p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingAnnId(a.id);
+                          setEditingAnnTitle(a.title);
+                          setEditingAnnBody(a.body);
+                        }}
+                        className="p-1 rounded border border-slate-200 text-slate-600 cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3" />
+                      </button>
+                      {confirmDeleteAnnId === a.id ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await apiFetch(`${apiBase}/announcements/${a.id}`, {
+                                method: 'DELETE',
+                                headers,
+                              });
+                              if (res.ok) {
+                                setSettings({
+                                  ...settings,
+                                  announcements: settings.announcements.filter((x) => x.id !== a.id),
+                                });
+                                setConfirmDeleteAnnId(null);
+                                showToast('ok', L('Anúncio excluído', 'Anuncio eliminado', 'Announcement deleted'));
+                              }
+                            }}
+                            className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                          >
+                            {L('Confirmar', 'Confirmar', 'Confirm')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteAnnId(null)}
+                            className="px-1.5 py-0.5 rounded border border-slate-200 text-[10px] cursor-pointer"
+                          >
+                            {L('Cancelar', 'Cancelar', 'Cancel')}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteAnnId(a.id)}
+                          className="p-1 rounded border border-slate-200 text-rose-600 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -326,9 +542,101 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
           )}
           <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
             {tokens.map((tk) => (
-              <div key={tk.id} className="px-4 py-3 flex items-center justify-between">
-                <span className="font-semibold text-slate-900">{tk.name}</span>
-                <span className="font-mono text-slate-500">{tk.prefix}...</span>
+              <div key={tk.id} className="px-4 py-3 flex items-center justify-between gap-2">
+                {editingTokenId === tk.id ? (
+                  <div className="flex items-center gap-2 flex-1">
+                    <input
+                      type="text"
+                      value={editingTokenName}
+                      onChange={(e) => setEditingTokenName(e.target.value)}
+                      className="flex-1 max-w-xs px-2 py-1 rounded border border-slate-300"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!editingTokenName.trim()) return;
+                        const res = await apiFetch(`${apiBase}/private-tokens/${tk.id}`, {
+                          method: 'PATCH',
+                          headers,
+                          body: JSON.stringify({ name: editingTokenName.trim() }),
+                        });
+                        if (res.ok) {
+                          const d = (await res.json()) as { token: CrmPrivateTokenView };
+                          setTokens(tokens.map((x) => (x.id === tk.id ? d.token : x)));
+                          setEditingTokenId(null);
+                          showToast('ok', L('Chave atualizada', 'Clave actualizada', 'Key updated'));
+                        }
+                      }}
+                      className="p-1 rounded bg-emerald-600 text-white cursor-pointer"
+                    >
+                      <Check className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingTokenId(null)}
+                      className="p-1 rounded border border-slate-200 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ) : (
+                  <div>
+                    <span className="font-semibold text-slate-900">{tk.name}</span>
+                    <span className="ml-2 font-mono text-slate-500">{tk.prefix}...</span>
+                  </div>
+                )}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {!tk.revoked && editingTokenId !== tk.id && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingTokenId(tk.id);
+                        setEditingTokenName(tk.name);
+                      }}
+                      className="p-1 rounded border border-slate-200 text-slate-600 cursor-pointer"
+                    >
+                      <Pencil className="w-3 h-3" />
+                    </button>
+                  )}
+                  {tk.revoked ? (
+                    <span className="text-rose-600 font-semibold">{L('Revogado', 'Revocado', 'Revoked')}</span>
+                  ) : confirmRevokeTokenId === tk.id ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await apiFetch(`${apiBase}/private-tokens/${tk.id}`, {
+                            method: 'DELETE',
+                            headers,
+                          });
+                          if (res.ok) {
+                            setTokens(tokens.map((x) => (x.id === tk.id ? { ...x, revoked: true } : x)));
+                            setConfirmRevokeTokenId(null);
+                            showToast('ok', L('Chave revogada', 'Clave revocada', 'Key revoked'));
+                          }
+                        }}
+                        className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                      >
+                        {L('Confirmar', 'Confirmar', 'Confirm')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRevokeTokenId(null)}
+                        className="px-1.5 py-0.5 rounded border border-slate-200 text-[10px] cursor-pointer"
+                      >
+                        {L('Cancelar', 'Cancelar', 'Cancel')}
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRevokeTokenId(tk.id)}
+                      className="text-rose-600 font-semibold hover:underline cursor-pointer"
+                    >
+                      {t.labels.revoke}
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>

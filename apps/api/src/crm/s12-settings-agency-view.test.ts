@@ -23,6 +23,7 @@ import {
 import { env } from '../config/env';
 import { crmS12Store, isSafeHttpUrl, sanitizeCsvCell } from '../db/crm-s12-store';
 import { crmStore } from '../db/crm-store';
+import { dbRepo } from '../db/repository';
 import { createCrmS12Router } from '../routes/crm-s12';
 import { signJwt, verifyJwt } from '../security/crypto-shield';
 
@@ -459,6 +460,341 @@ describe('S12-SETTINGS-AGENCY-VIEW — Sub-Account Settings (22), Agency View (2
         body: JSON.stringify({ appName: 'Acme Mobile' }),
       });
       assert.equal(mobRes.status, 200);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('QA-07: verifies full PATCH/DELETE CRUD, standard object guard, URL guard, sync reset and audit logs across S12', async () => {
+    const { server, baseUrl } = await startTestApp();
+    try {
+      const agency = crmStore.createAgency({
+        name: 'QA07 S12 Agency',
+        slug: 'qa07-s12-agency',
+        ownerUserId: 'usr-qa07-owner',
+      });
+      const loc = crmStore.createLocation({
+        agencyId: agency.id,
+        ownerUserId: 'usr-qa07-owner',
+        friendlyName: 'QA07 S12 Loc',
+        timezone: 'UTC',
+      });
+      const token = makeToken('usr-qa07-owner', 'owner@qa07.test', UserRole.CLIENT);
+      const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+
+      // 1. Custom Objects CRUD + standard object delete protection
+      const objsRes = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/settings-v2/objects`, { headers });
+      const { objects } = (await objsRes.json()) as { objects: Array<{ id: string; standard?: boolean }> };
+      const standardObj = objects.find((o) => o.standard);
+      assert.ok(standardObj, 'Expected at least one standard object');
+      const delStdRes = await fetch(
+        `${baseUrl}/api/v1/locations/${loc.id}/settings-v2/objects/${standardObj.id}`,
+        { method: 'DELETE', headers }
+      );
+      assert.equal(delStdRes.status, 400);
+
+      const oCreate = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/settings-v2/objects`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ singularLabel: 'Vehicle', pluralLabel: 'Vehicles' }),
+      });
+      const { object } = (await oCreate.json()) as { object: { id: string } };
+      const oPatch = await fetch(
+        `${baseUrl}/api/v1/locations/${loc.id}/settings-v2/objects/${object.id}`,
+        { method: 'PATCH', headers, body: JSON.stringify({ singularLabel: 'Car', pluralLabel: 'Cars' }) }
+      );
+      assert.equal(oPatch.status, 200);
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/locations/${loc.id}/settings-v2/objects/${object.id}`, { method: 'DELETE', headers })).status,
+        200
+      );
+
+      // 2. Custom Fields CRUD
+      const fCreate = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/settings-v2/custom-fields`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ scope: 'contact', name: 'CPF', fieldType: 'text' }),
+      });
+      const { field } = (await fCreate.json()) as { field: { id: string } };
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/locations/${loc.id}/settings-v2/custom-fields/${field.id}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ name: 'CPF/CNPJ' }),
+        })).status,
+        200
+      );
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/locations/${loc.id}/settings-v2/custom-fields/${field.id}`, { method: 'DELETE', headers })).status,
+        200
+      );
+
+      // 3. Custom Values CRUD + syncedToTurboStatic reset on value change
+      const vCreate = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/settings-v2/custom-values`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: 'Brand Slogan', value: 'V1' }),
+      });
+      const { value: cv } = (await vCreate.json()) as { value: { id: string } };
+      await fetch(`${baseUrl}/api/v1/locations/${loc.id}/settings-v2/custom-values/sync-turbo-static`, {
+        method: 'POST',
+        headers,
+      });
+      const vPatch = await fetch(
+        `${baseUrl}/api/v1/locations/${loc.id}/settings-v2/custom-values/${cv.id}`,
+        { method: 'PATCH', headers, body: JSON.stringify({ value: 'V2' }) }
+      );
+      assert.equal(vPatch.status, 200);
+      assert.equal(((await vPatch.json()) as { value: { syncedToTurboStatic: boolean } }).value.syncedToTurboStatic, false);
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/locations/${loc.id}/settings-v2/custom-values/${cv.id}`, { method: 'DELETE', headers })).status,
+        200
+      );
+
+      // 4. Scoring Rules CRUD
+      const scCreate = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/settings-v2/scoring/rules`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ action: 'Clicked link', calculation: 'add', points: 5 }),
+      });
+      const scJson = (await scCreate.json()) as { profile: { rules: Array<{ id: string }> } };
+      const ruleId = scJson.profile.rules[scJson.profile.rules.length - 1].id;
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/locations/${loc.id}/settings-v2/scoring/rules/${ruleId}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ points: 15 }),
+        })).status,
+        200
+      );
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/locations/${loc.id}/settings-v2/scoring/rules/${ruleId}`, { method: 'DELETE', headers })).status,
+        200
+      );
+
+      // 5. Tags CRUD
+      const tgCreate = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/settings-v2/tags`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: 'lead-quente' }),
+      });
+      const { tag } = (await tgCreate.json()) as { tag: { id: string } };
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/locations/${loc.id}/settings-v2/tags/${tag.id}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ name: 'cliente-vip' }),
+        })).status,
+        200
+      );
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/locations/${loc.id}/settings-v2/tags/${tag.id}`, { method: 'DELETE', headers })).status,
+        200
+      );
+
+      // 6. Integrations Disconnect
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/locations/${loc.id}/settings-v2/integrations/stripe`, { method: 'DELETE', headers })).status,
+        200
+      );
+
+      // 7. Sub-account Private Token PATCH
+      const tkCreate = await fetch(`${baseUrl}/api/v1/locations/${loc.id}/settings-v2/private-tokens`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: 'Sync V1', scopes: ['contacts.readonly'] }),
+      });
+      const { token: locTok } = (await tkCreate.json()) as { token: { id: string } };
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/locations/${loc.id}/settings-v2/private-tokens/${locTok.id}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ name: 'Sync V2' }),
+        })).status,
+        200
+      );
+
+      // 8. Agency Custom Menu Links CRUD + safe URL guard on PATCH
+      const mlCreate = await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/settings/custom-menu-links`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ title: 'Docs', url: 'https://docs.example.com' }),
+      });
+      const { link } = (await mlCreate.json()) as { link: { id: string } };
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/settings/custom-menu-links/${link.id}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ url: 'javascript:alert(1)' }),
+        })).status,
+        400
+      );
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/settings/custom-menu-links/${link.id}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ title: 'Help Docs' }),
+        })).status,
+        200
+      );
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/settings/custom-menu-links/${link.id}`, { method: 'DELETE', headers })).status,
+        200
+      );
+
+      // 9. Agency Announcements CRUD
+      const anCreate = await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/settings/announcements`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ title: 'Notice V1', body: 'Hello', placement: 'banner' }),
+      });
+      const { announcement } = (await anCreate.json()) as { announcement: { id: string } };
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/settings/announcements/${announcement.id}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ title: 'Notice V2' }),
+        })).status,
+        200
+      );
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/settings/announcements/${announcement.id}`, { method: 'DELETE', headers })).status,
+        200
+      );
+
+      // 10. Agency Private Tokens PATCH + DELETE (revoke)
+      const atkCreate = await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/settings/private-tokens`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: 'Agency Tok V1', scopes: ['locations.readonly'] }),
+      });
+      const { token: agTok } = (await atkCreate.json()) as { token: { id: string } };
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/settings/private-tokens/${agTok.id}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ name: 'Agency Tok V2' }),
+        })).status,
+        200
+      );
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/settings/private-tokens/${agTok.id}`, { method: 'DELETE', headers })).status,
+        200
+      );
+
+      // 11. Sub-Accounts PATCH + DELETE
+      const saCreate = await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/sub-accounts`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ friendlyName: 'Client A' }),
+      });
+      const { location: createdSub } = (await saCreate.json()) as { location: { id: string } };
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/sub-accounts/${createdSub.id}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ friendlyName: 'Client A Renamed', status: 'paused' }),
+        })).status,
+        200
+      );
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/sub-accounts/${createdSub.id}`, { method: 'DELETE', headers })).status,
+        200
+      );
+
+      // 12. Snapshots PATCH + DELETE
+      const snCreate = await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/snapshots`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: 'Snap V1', kind: 'own' }),
+      });
+      const { snapshot } = (await snCreate.json()) as { snapshot: { id: string; version: number } };
+      const snPatch = await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/snapshots/${snapshot.id}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ name: 'Snap V2' }),
+      });
+      assert.equal(snPatch.status, 200);
+      assert.equal(((await snPatch.json()) as { snapshot: { version: number } }).snapshot.version, snapshot.version + 1);
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/snapshots/${snapshot.id}`, { method: 'DELETE', headers })).status,
+        200
+      );
+
+      // 13. Templates PATCH + DELETE
+      const tpCreate = await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/templates`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ title: 'Tpl V1', category: 'Health & Wellness', type: 'Funnel' }),
+      });
+      const { template } = (await tpCreate.json()) as { template: { id: string } };
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/templates/${template.id}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ title: 'Tpl V2' }),
+        })).status,
+        200
+      );
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/templates/${template.id}`, { method: 'DELETE', headers })).status,
+        200
+      );
+
+      // 14. Ideas POST + PATCH + DELETE
+      const idCreate = await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/ideas`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ board: 'CRM', title: 'Idea V1' }),
+      });
+      assert.equal(idCreate.status, 201);
+      const { idea } = (await idCreate.json()) as { idea: { id: string } };
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/ideas/${idea.id}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ title: 'Idea V2', status: 'planned' }),
+        })).status,
+        200
+      );
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/agencies/${agency.id}/ideas/${idea.id}`, { method: 'DELETE', headers })).status,
+        200
+      );
+
+      // Audit logs recorded for QA-07 S12 mutations
+      const auditActions = new Set(dbRepo.listAuditLogs({ limit: 150 }).map((l) => l.action));
+      for (const expected of [
+        'CUSTOM_OBJECT_UPDATED',
+        'CUSTOM_OBJECT_DELETED',
+        'CUSTOM_FIELD_UPDATED',
+        'CUSTOM_FIELD_DELETED',
+        'CUSTOM_VALUE_UPDATED',
+        'CUSTOM_VALUE_DELETED',
+        'SCORING_RULE_UPDATED',
+        'SCORING_RULE_DELETED',
+        'TAG_UPDATED',
+        'TAG_DELETED',
+        'INTEGRATION_DISCONNECTED',
+        'PRIVATE_TOKEN_UPDATED',
+        'AGENCY_MENU_LINK_UPDATED',
+        'AGENCY_MENU_LINK_DELETED',
+        'AGENCY_ANNOUNCEMENT_UPDATED',
+        'AGENCY_ANNOUNCEMENT_DELETED',
+        'AGENCY_PRIVATE_TOKEN_UPDATED',
+        'AGENCY_PRIVATE_TOKEN_REVOKED',
+        'SUB_ACCOUNT_UPDATED',
+        'SUB_ACCOUNT_DELETED',
+        'SNAPSHOT_UPDATED',
+        'SNAPSHOT_DELETED',
+        'TEMPLATE_UPDATED',
+        'TEMPLATE_DELETED',
+        'IDEA_CREATED',
+        'IDEA_UPDATED',
+        'IDEA_DELETED',
+      ]) {
+        assert.ok(auditActions.has(expected), `Missing audit log action: ${expected}`);
+      }
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }

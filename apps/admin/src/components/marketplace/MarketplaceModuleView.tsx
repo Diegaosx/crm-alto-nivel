@@ -9,7 +9,7 @@ import {
   MarketplaceTabKey,
   getCrmS11Translations,
 } from '@kore-base/shared';
-import { CheckCircle2, ChevronDown, ChevronRight, ShieldCheck, Star } from 'lucide-react';
+import { Check, CheckCircle2, ChevronDown, ChevronRight, Pencil, ShieldCheck, Star, Trash2, X } from 'lucide-react';
 import { apiFetch } from '../../api';
 
 interface MarketplaceModuleViewProps {
@@ -69,6 +69,11 @@ export const MarketplaceModuleView: React.FC<MarketplaceModuleViewProps> = ({
   });
   const [ticketAppName, setTicketAppName] = useState('');
   const [ticketSubject, setTicketSubject] = useState('');
+  const [editingTicketId, setEditingTicketId] = useState<string | null>(null);
+  const [editingTicketSubject, setEditingTicketSubject] = useState('');
+  const [editingTicketStatus, setEditingTicketStatus] = useState<'open' | 'resolved'>('open');
+  const [confirmDeleteTicketId, setConfirmDeleteTicketId] = useState<string | null>(null);
+  const [confirmRevokeAppId, setConfirmRevokeAppId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   const apiBase = `/api/v1/locations/${encodeURIComponent(locationId)}/marketplace`;
@@ -119,9 +124,9 @@ export const MarketplaceModuleView: React.FC<MarketplaceModuleViewProps> = ({
     if (res.ok) {
       const d = (await res.json()) as { installed: CrmInstalledApp; pkce?: { codeChallenge: string } };
       setInstalled((prev) => [d.installed, ...prev.filter((x) => x.appId !== app.id)]);
-      showToast('ok', `Installed ${app.name} (PKCE ${d.pkce?.codeChallenge.slice(0, 8)}...)`);
+      showToast('ok', L(`Instalado ${app.name} (PKCE ${d.pkce?.codeChallenge.slice(0, 8)}...)`, `Instalado ${app.name} (PKCE ${d.pkce?.codeChallenge.slice(0, 8)}...)`, `Installed ${app.name} (PKCE ${d.pkce?.codeChallenge.slice(0, 8)}...)`));
     } else {
-      showToast('error', 'Failed to install app');
+      showToast('error', L('Falha ao instalar aplicativo', 'Error al instalar la aplicación', 'Failed to install app'));
     }
   };
 
@@ -129,7 +134,8 @@ export const MarketplaceModuleView: React.FC<MarketplaceModuleViewProps> = ({
     const res = await apiFetch(`${apiBase}/apps/${appId}`, { method: 'DELETE', headers });
     if (res.ok) {
       setInstalled((prev) => prev.filter((x) => x.appId !== appId));
-      showToast('ok', 'App revoked and PKCE secret purged');
+      setConfirmRevokeAppId(null);
+      showToast('ok', L('Aplicativo revogado e segredo PKCE removido', 'Aplicación revocada y secreto PKCE eliminado', 'App revoked and PKCE secret purged'));
     }
   };
 
@@ -317,13 +323,32 @@ export const MarketplaceModuleView: React.FC<MarketplaceModuleViewProps> = ({
                     <td className="px-4 py-2 font-mono text-[11px]">{inst.scopes.join(', ')}</td>
                     <td className="px-4 py-2 font-mono">{inst.resellMarkupPercent}%</td>
                     <td className="px-4 py-2">
-                      <button
-                        type="button"
-                        onClick={() => void handleRevoke(inst.appId)}
-                        className="text-rose-600 font-semibold hover:underline cursor-pointer"
-                      >
-                        {t.labels.uninstallApp}
-                      </button>
+                      {confirmRevokeAppId === inst.appId ? (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => void handleRevoke(inst.appId)}
+                            className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                          >
+                            {L('Confirmar', 'Confirmar', 'Confirm')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmRevokeAppId(null)}
+                            className="px-1.5 py-0.5 rounded border border-slate-200 text-[10px] cursor-pointer"
+                          >
+                            {L('Cancelar', 'Cancelar', 'Cancel')}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRevokeAppId(inst.appId)}
+                          className="text-rose-600 font-semibold hover:underline cursor-pointer"
+                        >
+                          {t.labels.uninstallApp}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -394,14 +419,14 @@ export const MarketplaceModuleView: React.FC<MarketplaceModuleViewProps> = ({
           <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-2 items-center">
             <input
               type="text"
-              placeholder="App name"
+              placeholder={L('Nome do aplicativo', 'Nombre de la aplicación', 'App name')}
               value={ticketAppName}
               onChange={(e) => setTicketAppName(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200"
             />
             <input
               type="text"
-              placeholder="Ticket subject"
+              placeholder={L('Assunto do chamado', 'Asunto del ticket', 'Ticket subject')}
               value={ticketSubject}
               onChange={(e) => setTicketSubject(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200 w-72"
@@ -420,12 +445,12 @@ export const MarketplaceModuleView: React.FC<MarketplaceModuleViewProps> = ({
                   setTickets([d.ticket, ...tickets]);
                   setTicketAppName('');
                   setTicketSubject('');
-                  showToast('ok', 'Support ticket opened');
+                  showToast('ok', L('Chamado de suporte aberto', 'Ticket de soporte abierto', 'Support ticket opened'));
                 }
               }}
               className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
             >
-              Open Ticket
+              {L('Abrir Chamado', 'Abrir Ticket', 'Open Ticket')}
             </button>
           </div>
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -436,20 +461,133 @@ export const MarketplaceModuleView: React.FC<MarketplaceModuleViewProps> = ({
                   <th className="px-4 py-2">{L('Assunto', 'Asunto', 'Subject')}</th>
                   <th className="px-4 py-2">{L('Status', 'Estado', 'Status')}</th>
                   <th className="px-4 py-2">{L('Criado em', 'Creado el', 'Created')}</th>
+                  <th className="px-4 py-2 text-right">{L('Ações', 'Acciones', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {tickets.map((tk) => (
                   <tr key={tk.id}>
                     <td className="px-4 py-2 font-semibold text-slate-900">{tk.appName}</td>
-                    <td className="px-4 py-2">{tk.subject}</td>
                     <td className="px-4 py-2">
-                      <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold">
-                        {tk.status}
-                      </span>
+                      {editingTicketId === tk.id ? (
+                        <input
+                          type="text"
+                          value={editingTicketSubject}
+                          onChange={(e) => setEditingTicketSubject(e.target.value)}
+                          className="w-full px-2 py-1 rounded border border-slate-300"
+                        />
+                      ) : (
+                        tk.subject
+                      )}
+                    </td>
+                    <td className="px-4 py-2">
+                      {editingTicketId === tk.id ? (
+                        <select
+                          value={editingTicketStatus}
+                          onChange={(e) => setEditingTicketStatus(e.target.value as 'open' | 'resolved')}
+                          className="px-2 py-1 rounded border border-slate-300 bg-white"
+                        >
+                          <option value="open">{L('Aberto', 'Abierto', 'Open')}</option>
+                          <option value="resolved">{L('Resolvido', 'Resuelto', 'Resolved')}</option>
+                        </select>
+                      ) : (
+                        <span
+                          className={`px-2 py-0.5 rounded-full font-semibold ${
+                            tk.status === 'resolved' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                          }`}
+                        >
+                          {tk.status}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-2 text-slate-500">
                       {new Date(tk.createdAt).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-2 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        {editingTicketId === tk.id ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!editingTicketSubject.trim()) return;
+                                const res = await apiFetch(`${apiBase}/tickets/${tk.id}`, {
+                                  method: 'PATCH',
+                                  headers,
+                                  body: JSON.stringify({
+                                    subject: editingTicketSubject.trim(),
+                                    status: editingTicketStatus,
+                                  }),
+                                });
+                                if (res.ok) {
+                                  const d = (await res.json()) as { ticket: CrmMarketplaceTicket };
+                                  setTickets(tickets.map((x) => (x.id === tk.id ? d.ticket : x)));
+                                  setEditingTicketId(null);
+                                  showToast('ok', L('Chamado atualizado', 'Ticket actualizado', 'Ticket updated'));
+                                }
+                              }}
+                              className="p-1 rounded bg-emerald-600 text-white cursor-pointer"
+                            >
+                              <Check className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingTicketId(null)}
+                              className="p-1 rounded border border-slate-200 cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingTicketId(tk.id);
+                              setEditingTicketSubject(tk.subject);
+                              setEditingTicketStatus(tk.status);
+                            }}
+                            className="p-1 rounded border border-slate-200 text-slate-600 cursor-pointer"
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                        )}
+                        {confirmDeleteTicketId === tk.id ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await apiFetch(`${apiBase}/tickets/${tk.id}`, {
+                                  method: 'DELETE',
+                                  headers,
+                                });
+                                if (res.ok) {
+                                  setTickets(tickets.filter((x) => x.id !== tk.id));
+                                  setConfirmDeleteTicketId(null);
+                                  showToast('ok', L('Chamado excluído', 'Ticket eliminado', 'Ticket deleted'));
+                                }
+                              }}
+                              className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                            >
+                              {L('Confirmar', 'Confirmar', 'Confirm')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteTicketId(null)}
+                              className="px-1.5 py-0.5 rounded border border-slate-200 text-[10px] cursor-pointer"
+                            >
+                              {L('Cancelar', 'Cancelar', 'Cancel')}
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteTicketId(tk.id)}
+                            className="p-1 rounded border border-slate-200 text-rose-600 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

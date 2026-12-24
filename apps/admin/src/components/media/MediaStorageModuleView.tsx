@@ -8,6 +8,7 @@ import {
   getCrmS11Translations,
 } from '@kore-base/shared';
 import {
+  Check,
   CheckCircle2,
   Copy,
   FileText,
@@ -17,10 +18,12 @@ import {
   Image,
   List,
   Music,
+  Pencil,
   RotateCcw,
   Trash2,
   Upload,
   Video,
+  X,
 } from 'lucide-react';
 import { apiFetch } from '../../api';
 
@@ -43,6 +46,8 @@ export const MediaStorageModuleView: React.FC<MediaStorageModuleViewProps> = ({
   locale,
 }) => {
   const t = useMemo(() => getCrmS11Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [folders, setFolders] = useState<CrmMediaFolder[]>([]);
   const [assets, setAssets] = useState<CrmMediaAsset[]>([]);
   const [quota, setQuota] = useState<CrmMediaQuota>({ usedBytes: 0, limitBytes: 1, fileCount: 0 });
@@ -52,6 +57,13 @@ export const MediaStorageModuleView: React.FC<MediaStorageModuleViewProps> = ({
   const [search, setSearch] = useState('');
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
   const [newFolderName, setNewFolderName] = useState('');
+  const [editingFolderId, setEditingFolderId] = useState<string | null>(null);
+  const [editingFolderName, setEditingFolderName] = useState('');
+  const [confirmDeleteFolderId, setConfirmDeleteFolderId] = useState<string | null>(null);
+  const [editingAssetId, setEditingAssetId] = useState<string | null>(null);
+  const [editingAssetName, setEditingAssetName] = useState('');
+  const [editingAssetFolderId, setEditingAssetFolderId] = useState<string>('');
+  const [confirmPermanentDeleteId, setConfirmPermanentDeleteId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   const apiBase = `/api/v1/locations/${encodeURIComponent(locationId)}/media-storage`;
@@ -107,11 +119,11 @@ export const MediaStorageModuleView: React.FC<MediaStorageModuleViewProps> = ({
         }),
       });
       if (res.ok) {
-        showToast('ok', 'File uploaded and verified');
+        showToast('ok', L('Arquivo enviado e verificado', 'Archivo subido y verificado', 'File uploaded and verified'));
         void load();
       } else {
         const err = (await res.json().catch(() => ({}))) as { error?: string };
-        showToast('error', err.error || 'Upload rejected');
+        showToast('error', err.error || L('Envio rejeitado', 'Subida rechazada', 'Upload rejected'));
       }
     };
     reader.readAsDataURL(file);
@@ -214,7 +226,7 @@ export const MediaStorageModuleView: React.FC<MediaStorageModuleViewProps> = ({
       <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1.5">
         <div className="flex justify-between text-[11px]">
           <span className="font-semibold text-slate-700">
-            Storage Quota ({quota.fileCount} files)
+            {L('Cota de Armazenamento', 'Cuota de Almacenamiento', 'Storage Quota')} ({quota.fileCount} {L('arquivos', 'archivos', 'files')})
           </span>
           <span className="font-mono text-slate-500">
             {formatBytes(quota.usedBytes)} / {formatBytes(quota.limitBytes)} ({quotaPct}%)
@@ -235,21 +247,109 @@ export const MediaStorageModuleView: React.FC<MediaStorageModuleViewProps> = ({
               activeFolderId === null ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200'
             }`}
           >
-            All Files
+            {L('Todos os Arquivos', 'Todos los Archivos', 'All Files')}
           </button>
-          {folders.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setActiveFolderId(f.id)}
-              className={`px-3 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 cursor-pointer ${
-                activeFolderId === f.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200'
-              }`}
-            >
-              <Folder className="w-3.5 h-3.5" />
-              {f.name}
-            </button>
-          ))}
+          {folders.map((f) =>
+            editingFolderId === f.id ? (
+              <div key={f.id} className="flex items-center gap-1 bg-white border border-slate-300 rounded-lg px-2 py-1">
+                <input
+                  type="text"
+                  value={editingFolderName}
+                  onChange={(e) => setEditingFolderName(e.target.value)}
+                  className="w-28 text-xs outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!editingFolderName.trim()) return;
+                    const res = await apiFetch(`${apiBase}/folders/${f.id}`, {
+                      method: 'PATCH',
+                      headers,
+                      body: JSON.stringify({ name: editingFolderName.trim() }),
+                    });
+                    if (res.ok) {
+                      const d = (await res.json()) as { folder: CrmMediaFolder };
+                      setFolders(folders.map((x) => (x.id === f.id ? d.folder : x)));
+                      setEditingFolderId(null);
+                      showToast('ok', L('Pasta renomeada', 'Carpeta renombrada', 'Folder renamed'));
+                    }
+                  }}
+                  className="p-0.5 text-emerald-600 cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingFolderId(null)}
+                  className="p-0.5 text-slate-400 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <div
+                key={f.id}
+                className={`flex items-center rounded-lg border overflow-hidden ${
+                  activeFolderId === f.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setActiveFolderId(f.id)}
+                  className="px-3 py-1.5 font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Folder className="w-3.5 h-3.5" />
+                  {f.name}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingFolderId(f.id);
+                    setEditingFolderName(f.name);
+                  }}
+                  className={`p-1.5 cursor-pointer ${activeFolderId === f.id ? 'text-slate-300 hover:text-white' : 'text-slate-400 hover:text-slate-700'}`}
+                  aria-label={L('Renomear pasta', 'Renombrar carpeta', 'Rename folder')}
+                >
+                  <Pencil className="w-3 h-3" />
+                </button>
+                {confirmDeleteFolderId === f.id ? (
+                  <div className="flex items-center gap-1 pr-1.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await apiFetch(`${apiBase}/folders/${f.id}`, { method: 'DELETE', headers });
+                        if (res.ok) {
+                          if (activeFolderId === f.id) setActiveFolderId(null);
+                          setConfirmDeleteFolderId(null);
+                          showToast('ok', L('Pasta excluída', 'Carpeta eliminada', 'Folder deleted'));
+                          void load();
+                        }
+                      }}
+                      className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                    >
+                      {L('Confirmar', 'Confirmar', 'Confirm')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteFolderId(null)}
+                      className="p-0.5 text-slate-400 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteFolderId(f.id)}
+                    className={`pr-2 pl-0.5 py-1.5 cursor-pointer ${activeFolderId === f.id ? 'text-rose-300 hover:text-rose-100' : 'text-rose-500 hover:text-rose-700'}`}
+                    aria-label={L('Excluir pasta', 'Eliminar carpeta', 'Delete folder')}
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            )
+          )}
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -261,7 +361,7 @@ export const MediaStorageModuleView: React.FC<MediaStorageModuleViewProps> = ({
               });
               if (res.ok) {
                 setNewFolderName('');
-                showToast('ok', 'Folder created');
+                showToast('ok', L('Pasta criada', 'Carpeta creada', 'Folder created'));
                 void load();
               }
             }}
@@ -288,7 +388,9 @@ export const MediaStorageModuleView: React.FC<MediaStorageModuleViewProps> = ({
       {/* Assets */}
       {filteredAssets.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-slate-500">
-          {showTrash ? 'Trash is empty.' : 'No media assets match your filters.'}
+          {showTrash
+            ? L('A lixeira está vazia.', 'La papelera está vacía.', 'Trash is empty.')
+            : L('Nenhum arquivo corresponde aos filtros.', 'Ningún archivo coincide con los filtros.', 'No media assets match your filters.')}
         </div>
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -297,12 +399,67 @@ export const MediaStorageModuleView: React.FC<MediaStorageModuleViewProps> = ({
               <div className="h-20 rounded-lg bg-slate-50 flex items-center justify-center">
                 {renderIcon(a.kind)}
               </div>
-              <div>
-                <div className="font-bold text-slate-900 truncate">{a.name}</div>
-                <div className="text-[11px] text-slate-500">
-                  {formatBytes(a.sizeBytes)} | {a.mimeType}
+              {editingAssetId === a.id ? (
+                <div className="space-y-1.5">
+                  <input
+                    type="text"
+                    value={editingAssetName}
+                    onChange={(e) => setEditingAssetName(e.target.value)}
+                    className="w-full px-2 py-1 rounded border border-slate-300"
+                  />
+                  <select
+                    value={editingAssetFolderId}
+                    onChange={(e) => setEditingAssetFolderId(e.target.value)}
+                    className="w-full px-2 py-1 rounded border border-slate-300 bg-white"
+                  >
+                    <option value="">{L('Sem pasta', 'Sin carpeta', 'No folder')}</option>
+                    {folders.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!editingAssetName.trim()) return;
+                        const res = await apiFetch(`${apiBase}/${a.id}`, {
+                          method: 'PATCH',
+                          headers,
+                          body: JSON.stringify({
+                            name: editingAssetName.trim(),
+                            folderId: editingAssetFolderId || null,
+                          }),
+                        });
+                        if (res.ok) {
+                          const d = (await res.json()) as { asset: CrmMediaAsset };
+                          setAssets(assets.map((x) => (x.id === a.id ? d.asset : x)));
+                          setEditingAssetId(null);
+                          showToast('ok', L('Arquivo atualizado', 'Archivo actualizado', 'Asset updated'));
+                        }
+                      }}
+                      className="flex-1 py-1 rounded bg-emerald-600 text-white font-semibold cursor-pointer"
+                    >
+                      {L('Salvar', 'Guardar', 'Save')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingAssetId(null)}
+                      className="px-2 py-1 rounded border border-slate-200 cursor-pointer"
+                    >
+                      {L('Cancelar', 'Cancelar', 'Cancel')}
+                    </button>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div>
+                  <div className="font-bold text-slate-900 truncate">{a.name}</div>
+                  <div className="text-[11px] text-slate-500">
+                    {formatBytes(a.sizeBytes)} | {a.mimeType}
+                  </div>
+                </div>
+              )}
               <div className="flex gap-1.5">
                 {!showTrash ? (
                   <>
@@ -310,11 +467,112 @@ export const MediaStorageModuleView: React.FC<MediaStorageModuleViewProps> = ({
                       type="button"
                       onClick={() => {
                         void navigator.clipboard?.writeText(a.cdnUrl);
-                        showToast('ok', 'CDN link copied');
+                        showToast('ok', L('Link CDN copiado', 'Enlace CDN copiado', 'CDN link copied'));
                       }}
                       className="flex-1 py-1 rounded border border-slate-200 font-semibold flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <Copy className="w-3 h-3" />
+                      {t.labels.getLink}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingAssetId(a.id);
+                        setEditingAssetName(a.name);
+                        setEditingAssetFolderId(a.folderId || '');
+                      }}
+                      className="p-1.5 rounded border border-slate-200 text-slate-600 cursor-pointer"
+                      aria-label={L('Renomear ou mover', 'Renombrar o mover', 'Rename or move')}
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await apiFetch(`${apiBase}/${a.id}/trash`, { method: 'POST', headers });
+                        showToast('ok', L('Movido para a lixeira', 'Movido a la papelera', 'Moved to trash'));
+                        void load();
+                      }}
+                      className="p-1.5 rounded border border-slate-200 text-rose-600 cursor-pointer"
+                      aria-label={L('Mover para lixeira', 'Mover a la papelera', 'Move to trash')}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                ) : (
+                  <div className="flex w-full gap-1.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await apiFetch(`${apiBase}/${a.id}/restore`, { method: 'POST', headers });
+                        showToast('ok', L('Arquivo restaurado', 'Archivo restaurado', 'Asset restored'));
+                        void load();
+                      }}
+                      className="flex-1 py-1 rounded bg-emerald-600 text-white font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      {t.labels.restore}
+                    </button>
+                    {confirmPermanentDeleteId === a.id ? (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await apiFetch(`${apiBase}/${a.id}`, { method: 'DELETE', headers });
+                            if (res.ok) {
+                              setConfirmPermanentDeleteId(null);
+                              showToast('ok', L('Excluído permanentemente', 'Eliminado permanentemente', 'Permanently deleted'));
+                              void load();
+                            }
+                          }}
+                          className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                        >
+                          {L('Confirmar', 'Confirmar', 'Confirm')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmPermanentDeleteId(null)}
+                          className="px-1.5 py-1 rounded border border-slate-200 text-[10px] cursor-pointer"
+                        >
+                          {L('Cancelar', 'Cancelar', 'Cancel')}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmPermanentDeleteId(a.id)}
+                        className="p-1.5 rounded border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        aria-label={L('Excluir permanentemente', 'Eliminar permanentemente', 'Delete permanently')}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+          {filteredAssets.map((a) => (
+            <div key={a.id} className="px-4 py-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                {renderIcon(a.kind)}
+                <span className="font-semibold text-slate-900 truncate">{a.name}</span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="font-mono text-slate-500">{formatBytes(a.sizeBytes)}</span>
+                {!showTrash ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(a.cdnUrl);
+                        showToast('ok', L('Link CDN copiado', 'Enlace CDN copiado', 'CDN link copied'));
+                      }}
+                      className="px-2.5 py-1 rounded border border-slate-200 font-semibold cursor-pointer"
+                    >
                       {t.labels.getLink}
                     </button>
                     <button
@@ -333,39 +591,13 @@ export const MediaStorageModuleView: React.FC<MediaStorageModuleViewProps> = ({
                     type="button"
                     onClick={async () => {
                       await apiFetch(`${apiBase}/${a.id}/restore`, { method: 'POST', headers });
-                      showToast('ok', 'Asset restored');
                       void load();
                     }}
-                    className="flex-1 py-1 rounded bg-emerald-600 text-white font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold cursor-pointer"
                   >
-                    <RotateCcw className="w-3 h-3" />
                     {t.labels.restore}
                   </button>
                 )}
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
-          {filteredAssets.map((a) => (
-            <div key={a.id} className="px-4 py-3 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                {renderIcon(a.kind)}
-                <span className="font-semibold text-slate-900 truncate">{a.name}</span>
-              </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <span className="font-mono text-slate-500">{formatBytes(a.sizeBytes)}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(a.cdnUrl);
-                    showToast('ok', 'CDN link copied');
-                  }}
-                  className="px-2.5 py-1 rounded border border-slate-200 font-semibold cursor-pointer"
-                >
-                  {t.labels.getLink}
-                </button>
               </div>
             </div>
           ))}

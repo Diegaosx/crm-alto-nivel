@@ -517,6 +517,32 @@ class CrmS12Store {
     return obj;
   }
 
+  public updateCustomObject(
+    locationId: string,
+    id: string,
+    patch: Partial<Pick<CrmCustomObjectDef, 'singularLabel' | 'pluralLabel'>>
+  ): CrmCustomObjectDef | null {
+    const obj = this.state.customObjects.find((o) => o.locationId === locationId && o.id === id);
+    if (!obj) return null;
+    if (typeof patch.singularLabel === 'string' && patch.singularLabel.trim()) {
+      obj.singularLabel = patch.singularLabel.trim();
+    }
+    if (typeof patch.pluralLabel === 'string' && patch.pluralLabel.trim()) {
+      obj.pluralLabel = patch.pluralLabel.trim();
+    }
+    this.flushSync();
+    return obj;
+  }
+
+  public deleteCustomObject(locationId: string, id: string): { deleted: boolean; reason?: 'not_found' | 'standard' } {
+    const idx = this.state.customObjects.findIndex((o) => o.locationId === locationId && o.id === id);
+    if (idx < 0) return { deleted: false, reason: 'not_found' };
+    if (this.state.customObjects[idx].standard) return { deleted: false, reason: 'standard' };
+    this.state.customObjects.splice(idx, 1);
+    this.flushSync();
+    return { deleted: true };
+  }
+
   public listCustomFields(locationId: string) {
     this.ensureLocationSeeded(locationId);
     const fields = this.state.customFields.filter((f) => f.locationId === locationId);
@@ -549,6 +575,28 @@ class CrmS12Store {
     return field;
   }
 
+  public updateCustomField(
+    locationId: string,
+    id: string,
+    patch: Partial<Pick<CrmCustomFieldDef, 'name' | 'folder' | 'fieldType'>>
+  ): CrmCustomFieldDef | null {
+    const field = this.state.customFields.find((f) => f.locationId === locationId && f.id === id);
+    if (!field) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) field.name = patch.name.trim();
+    if (typeof patch.folder === 'string' && patch.folder.trim()) field.folder = patch.folder.trim();
+    if (typeof patch.fieldType === 'string' && patch.fieldType.trim()) field.fieldType = patch.fieldType.trim();
+    this.flushSync();
+    return field;
+  }
+
+  public deleteCustomField(locationId: string, id: string): boolean {
+    const idx = this.state.customFields.findIndex((f) => f.locationId === locationId && f.id === id);
+    if (idx < 0) return false;
+    this.state.customFields.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
   public listCustomValues(locationId: string): CrmCustomValueDef[] {
     this.ensureLocationSeeded(locationId);
     return this.state.customValues.filter((v) => v.locationId === locationId);
@@ -570,6 +618,32 @@ class CrmS12Store {
     this.state.customValues.unshift(cv);
     this.flushSync();
     return cv;
+  }
+
+  public updateCustomValue(
+    locationId: string,
+    id: string,
+    patch: Partial<Pick<CrmCustomValueDef, 'name' | 'folder' | 'value'>>
+  ): CrmCustomValueDef | null {
+    const cv = this.state.customValues.find((v) => v.locationId === locationId && v.id === id);
+    if (!cv) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) cv.name = patch.name.trim();
+    if (typeof patch.folder === 'string' && patch.folder.trim()) cv.folder = patch.folder.trim();
+    if (typeof patch.value === 'string') {
+      cv.value = patch.value;
+      cv.syncedToTurboStatic = false;
+    }
+    cv.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return cv;
+  }
+
+  public deleteCustomValue(locationId: string, id: string): boolean {
+    const idx = this.state.customValues.findIndex((v) => v.locationId === locationId && v.id === id);
+    if (idx < 0) return false;
+    this.state.customValues.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public markCustomValuesSynced(locationId: string): void {
@@ -601,6 +675,38 @@ class CrmS12Store {
     return profile;
   }
 
+  public updateScoringRule(
+    locationId: string,
+    ruleId: string,
+    patch: Partial<{ action: string; calculation: 'add' | 'subtract'; points: number }>
+  ): CrmScoringProfile | null {
+    this.ensureLocationSeeded(locationId);
+    const profile = this.state.scoringProfiles.find((s) => s.locationId === locationId);
+    if (!profile) return null;
+    const rule = profile.rules.find((r) => r.id === ruleId);
+    if (!rule) return null;
+    if (typeof patch.action === 'string' && patch.action.trim()) rule.action = patch.action.trim();
+    if (patch.calculation === 'add' || patch.calculation === 'subtract') rule.calculation = patch.calculation;
+    if (typeof patch.points === 'number' && Number.isFinite(patch.points)) {
+      rule.points = Math.max(1, Math.min(100, Math.round(patch.points)));
+    }
+    profile.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return profile;
+  }
+
+  public deleteScoringRule(locationId: string, ruleId: string): CrmScoringProfile | null {
+    this.ensureLocationSeeded(locationId);
+    const profile = this.state.scoringProfiles.find((s) => s.locationId === locationId);
+    if (!profile) return null;
+    const idx = profile.rules.findIndex((r) => r.id === ruleId);
+    if (idx < 0) return null;
+    profile.rules.splice(idx, 1);
+    profile.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return profile;
+  }
+
   public listTags(locationId: string) {
     this.ensureLocationSeeded(locationId);
     return {
@@ -624,6 +730,29 @@ class CrmS12Store {
     this.state.tags.unshift(tag);
     this.flushSync();
     return tag;
+  }
+
+  public updateTag(
+    locationId: string,
+    id: string,
+    patch: Partial<Pick<CrmTagDef, 'name' | 'description' | 'category'>>
+  ): CrmTagDef | null {
+    const tag = this.state.tags.find((t) => t.locationId === locationId && t.id === id);
+    if (!tag) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) tag.name = patch.name.trim();
+    if (typeof patch.description === 'string') tag.description = patch.description.trim();
+    if (typeof patch.category === 'string' && patch.category.trim()) tag.category = patch.category.trim();
+    tag.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return tag;
+  }
+
+  public deleteTag(locationId: string, id: string): boolean {
+    const idx = this.state.tags.findIndex((t) => t.locationId === locationId && t.id === id);
+    if (idx < 0) return false;
+    this.state.tags.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public getExternalTracking(locationId: string): CrmExternalTrackingConfig {
@@ -665,6 +794,15 @@ class CrmS12Store {
       maskedHint: secret ? `***${secret.slice(-4)}` : 'Connected',
     };
     this.flushSync();
+    return this.listIntegrations(locationId);
+  }
+
+  public disconnectIntegration(locationId: string, id: string): CrmIntegrationItem[] {
+    this.ensureLocationSeeded(locationId);
+    if (this.state.integrations[locationId]?.[id]) {
+      delete this.state.integrations[locationId][id];
+      this.flushSync();
+    }
     return this.listIntegrations(locationId);
   }
 
@@ -715,6 +853,21 @@ class CrmS12Store {
     return true;
   }
 
+  public updatePrivateToken(
+    locationId: string,
+    id: string,
+    patch: Partial<{ name: string; description: string; scopes: string[] }>
+  ): CrmPrivateTokenView | null {
+    const rec = (this.state.privateTokens[locationId] || []).find((t) => t.id === id);
+    if (!rec) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) rec.name = patch.name.trim();
+    if (typeof patch.description === 'string') rec.description = patch.description.trim();
+    if (Array.isArray(patch.scopes)) rec.scopes = patch.scopes.map(String);
+    this.flushSync();
+    const { tokenHash: _h, ...view } = rec;
+    return view;
+  }
+
   // ---- Agency View & Settings Methods ----
   public getAgencySettings(agencyId: string): CrmAgencySettingsState {
     this.ensureAgencySeeded(agencyId);
@@ -758,6 +911,40 @@ class CrmS12Store {
     return link;
   }
 
+  public updateAgencyCustomMenuLink(
+    agencyId: string,
+    id: string,
+    patch: Partial<Pick<CrmCustomMenuLink, 'title' | 'url' | 'openMode' | 'visibility' | 'enabled'>>
+  ): { link?: CrmCustomMenuLink; error?: 'not_found' | 'invalid_url' } {
+    this.ensureAgencySeeded(agencyId);
+    const link = this.state.agencySettings[agencyId].customMenuLinks.find((l) => l.id === id);
+    if (!link) return { error: 'not_found' };
+    if (typeof patch.url === 'string') {
+      if (!isSafeHttpUrl(patch.url)) return { error: 'invalid_url' };
+      link.url = patch.url.trim();
+    }
+    if (typeof patch.title === 'string' && patch.title.trim()) link.title = patch.title.trim();
+    if (patch.openMode && ['iframe', 'new_tab', 'current'].includes(patch.openMode)) {
+      link.openMode = patch.openMode;
+    }
+    if (patch.visibility && ['agency_only', 'all'].includes(patch.visibility)) {
+      link.visibility = patch.visibility;
+    }
+    if (typeof patch.enabled === 'boolean') link.enabled = patch.enabled;
+    this.flushSync();
+    return { link };
+  }
+
+  public deleteAgencyCustomMenuLink(agencyId: string, id: string): boolean {
+    this.ensureAgencySeeded(agencyId);
+    const list = this.state.agencySettings[agencyId].customMenuLinks;
+    const idx = list.findIndex((l) => l.id === id);
+    if (idx < 0) return false;
+    list.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
   public addAgencyAnnouncement(agencyId: string, input: { title: string; body: string; placement: CrmAgencyAnnouncement['placement'] }): CrmAgencyAnnouncement {
     this.ensureAgencySeeded(agencyId);
     const ann: CrmAgencyAnnouncement = {
@@ -770,6 +957,33 @@ class CrmS12Store {
     this.state.agencySettings[agencyId].announcements.unshift(ann);
     this.flushSync();
     return ann;
+  }
+
+  public updateAgencyAnnouncement(
+    agencyId: string,
+    id: string,
+    patch: Partial<Pick<CrmAgencyAnnouncement, 'title' | 'body' | 'placement'>>
+  ): CrmAgencyAnnouncement | null {
+    this.ensureAgencySeeded(agencyId);
+    const ann = this.state.agencySettings[agencyId].announcements.find((a) => a.id === id);
+    if (!ann) return null;
+    if (typeof patch.title === 'string' && patch.title.trim()) ann.title = patch.title.trim();
+    if (typeof patch.body === 'string' && patch.body.trim()) ann.body = patch.body.trim();
+    if (patch.placement && ['banner', 'popup', 'changelog'].includes(patch.placement)) {
+      ann.placement = patch.placement;
+    }
+    this.flushSync();
+    return ann;
+  }
+
+  public deleteAgencyAnnouncement(agencyId: string, id: string): boolean {
+    this.ensureAgencySeeded(agencyId);
+    const list = this.state.agencySettings[agencyId].announcements;
+    const idx = list.findIndex((a) => a.id === id);
+    if (idx < 0) return false;
+    list.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public listAgencyPrivateTokens(agencyId: string): CrmPrivateTokenView[] {
@@ -796,6 +1010,28 @@ class CrmS12Store {
     this.flushSync();
     const { tokenHash: _h, ...view } = rec;
     return { token: view, rawSecret };
+  }
+
+  public updateAgencyPrivateToken(
+    agencyId: string,
+    id: string,
+    patch: Partial<{ name: string; scopes: string[] }>
+  ): CrmPrivateTokenView | null {
+    const rec = (this.state.agencyPrivateTokens[agencyId] || []).find((t) => t.id === id);
+    if (!rec) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) rec.name = patch.name.trim();
+    if (Array.isArray(patch.scopes)) rec.scopes = patch.scopes.map(String);
+    this.flushSync();
+    const { tokenHash: _h, ...view } = rec;
+    return view;
+  }
+
+  public revokeAgencyPrivateToken(agencyId: string, id: string): boolean {
+    const rec = (this.state.agencyPrivateTokens[agencyId] || []).find((t) => t.id === id);
+    if (!rec) return false;
+    rec.revoked = true;
+    this.flushSync();
+    return true;
   }
 
   public getAiSuiteDefaultLimit(agencyId: string): number {
@@ -843,6 +1079,33 @@ class CrmS12Store {
     return snap;
   }
 
+  public updateSnapshot(
+    agencyId: string,
+    snapshotId: string,
+    patch: Partial<Pick<CrmAgencySnapshotItem, 'name' | 'assetGroups' | 'kind'>>
+  ): CrmAgencySnapshotItem | null {
+    const snap = this.state.agencySnapshots.find((s) => s.agencyId === agencyId && s.id === snapshotId);
+    if (!snap) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) snap.name = patch.name.trim();
+    if (Array.isArray(patch.assetGroups) && patch.assetGroups.length > 0) {
+      snap.assetGroups = patch.assetGroups;
+      snap.includesTurboStatic = patch.assetGroups.includes('funnels_websites');
+    }
+    if (patch.kind) snap.kind = patch.kind;
+    snap.version += 1;
+    snap.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return snap;
+  }
+
+  public deleteSnapshot(agencyId: string, snapshotId: string): boolean {
+    const idx = this.state.agencySnapshots.findIndex((s) => s.agencyId === agencyId && s.id === snapshotId);
+    if (idx < 0) return false;
+    this.state.agencySnapshots.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
   public listResellProducts(agencyId: string): CrmResellProduct[] {
     this.ensureAgencySeeded(agencyId);
     return this.state.agencyResellProducts[agencyId] || [];
@@ -883,9 +1146,77 @@ class CrmS12Store {
     return tpl;
   }
 
+  public updateTemplate(
+    agencyId: string,
+    id: string,
+    patch: Partial<Pick<CrmTemplateLibraryItem, 'title' | 'category' | 'type' | 'status' | 'scope'>>
+  ): CrmTemplateLibraryItem | null {
+    const tpl = this.state.agencyTemplates.find((t) => t.agencyId === agencyId && t.id === id);
+    if (!tpl) return null;
+    if (typeof patch.title === 'string' && patch.title.trim()) tpl.title = patch.title.trim();
+    if (typeof patch.category === 'string' && patch.category.trim()) tpl.category = patch.category.trim();
+    if (patch.type) tpl.type = patch.type;
+    if (patch.status && ['draft', 'published', 'hidden'].includes(patch.status)) tpl.status = patch.status;
+    if (patch.scope && ['all', 'mine', 'shared', 'marketplace'].includes(patch.scope)) tpl.scope = patch.scope;
+    tpl.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return tpl;
+  }
+
+  public deleteTemplate(agencyId: string, id: string): boolean {
+    const idx = this.state.agencyTemplates.findIndex((t) => t.agencyId === agencyId && t.id === id);
+    if (idx < 0) return false;
+    this.state.agencyTemplates.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
   public listIdeas(agencyId: string): CrmIdeaItem[] {
     this.ensureAgencySeeded(agencyId);
     return this.state.agencyIdeas[agencyId] || [];
+  }
+
+  public createIdea(agencyId: string, input: { board: string; title: string; status?: CrmIdeaItem['status'] }): CrmIdeaItem {
+    this.ensureAgencySeeded(agencyId);
+    const idea: CrmIdeaItem = {
+      id: makeId('ida'),
+      board: (input.board || 'General').trim(),
+      title: input.title.trim(),
+      status: input.status || 'planned',
+      votes: 1,
+      voted: true,
+    };
+    if (!this.state.agencyIdeas[agencyId]) this.state.agencyIdeas[agencyId] = [];
+    this.state.agencyIdeas[agencyId].unshift(idea);
+    this.flushSync();
+    return idea;
+  }
+
+  public updateIdea(
+    agencyId: string,
+    id: string,
+    patch: Partial<Pick<CrmIdeaItem, 'board' | 'title' | 'status'>>
+  ): CrmIdeaItem | null {
+    this.ensureAgencySeeded(agencyId);
+    const idea = (this.state.agencyIdeas[agencyId] || []).find((i) => i.id === id);
+    if (!idea) return null;
+    if (typeof patch.board === 'string' && patch.board.trim()) idea.board = patch.board.trim();
+    if (typeof patch.title === 'string' && patch.title.trim()) idea.title = patch.title.trim();
+    if (patch.status && ['planned', 'in_progress', 'complete'].includes(patch.status)) {
+      idea.status = patch.status;
+    }
+    this.flushSync();
+    return idea;
+  }
+
+  public deleteIdea(agencyId: string, id: string): boolean {
+    this.ensureAgencySeeded(agencyId);
+    const list = this.state.agencyIdeas[agencyId] || [];
+    const idx = list.findIndex((i) => i.id === id);
+    if (idx < 0) return false;
+    list.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public toggleIdeaVote(agencyId: string, id: string): CrmIdeaItem | null {

@@ -140,6 +140,35 @@ export function createCrmS11Router(requireAuth: RequestHandler): Router {
     }
   );
 
+  router.patch(
+    '/locations/:locationId/memberships/courses/:id',
+    requireLocationAccess('memberships', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const course = crmS11Store.updateCourse(req.crmLocation!.id, req.params.id, req.body || {});
+      if (!course) {
+        res.status(404).json({ error: 'Course not found' });
+        return;
+      }
+      auditS11(req, start, 'COURSE_UPDATED', req.originalUrl, { courseId: course.id });
+      res.json({ course });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/memberships/courses/:id',
+    requireLocationAccess('memberships', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS11Store.deleteCourse(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Course not found' });
+        return;
+      }
+      auditS11(req, start, 'COURSE_DELETED', req.originalUrl, { courseId: req.params.id });
+      res.json({ deleted: true });
+    }
+  );
+
   router.get(
     '/locations/:locationId/memberships/communities',
     requireLocationAccess('memberships', 'read'),
@@ -162,6 +191,35 @@ export function createCrmS11Router(requireAuth: RequestHandler): Router {
         privacy: req.body?.privacy,
       });
       res.status(201).json({ group });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/memberships/communities/:id',
+    requireLocationAccess('memberships', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const group = crmS11Store.updateCommunity(req.crmLocation!.id, req.params.id, req.body || {});
+      if (!group) {
+        res.status(404).json({ error: 'Community not found' });
+        return;
+      }
+      auditS11(req, start, 'COMMUNITY_UPDATED', req.originalUrl, { groupId: group.id });
+      res.json({ group });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/memberships/communities/:id',
+    requireLocationAccess('memberships', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS11Store.deleteCommunity(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Community not found' });
+        return;
+      }
+      auditS11(req, start, 'COMMUNITY_DELETED', req.originalUrl, { groupId: req.params.id });
+      res.json({ deleted: true });
     }
   );
 
@@ -193,6 +251,35 @@ export function createCrmS11Router(requireAuth: RequestHandler): Router {
         courseTitle: courseTitle || title,
       });
       res.status(201).json({ credential });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/memberships/credentials/:id',
+    requireLocationAccess('memberships', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const credential = crmS11Store.updateCredential(req.crmLocation!.id, req.params.id, req.body || {});
+      if (!credential) {
+        res.status(404).json({ error: 'Credential not found' });
+        return;
+      }
+      auditS11(req, start, 'CREDENTIAL_UPDATED', req.originalUrl, { credentialId: credential.id });
+      res.json({ credential });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/memberships/credentials/:id',
+    requireLocationAccess('memberships', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS11Store.deleteCredential(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Credential not found' });
+        return;
+      }
+      auditS11(req, start, 'CREDENTIAL_DELETED', req.originalUrl, { credentialId: req.params.id });
+      res.json({ deleted: true });
     }
   );
 
@@ -231,6 +318,56 @@ export function createCrmS11Router(requireAuth: RequestHandler): Router {
         typeof req.body?.parentId === 'string' ? req.body.parentId : null
       );
       res.status(201).json({ folder });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/media-storage/folders/:id',
+    requireLocationAccess('media_storage', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const folder = crmS11Store.updateMediaFolder(req.crmLocation!.id, req.params.id, {
+        name: typeof req.body?.name === 'string' ? req.body.name : undefined,
+        parentId: req.body?.parentId !== undefined ? (req.body.parentId || null) : undefined,
+      });
+      if (!folder) {
+        res.status(404).json({ error: 'Folder not found' });
+        return;
+      }
+      auditS11(req, start, 'MEDIA_FOLDER_UPDATED', req.originalUrl, { folderId: folder.id });
+      res.json({ folder });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/media-storage/folders/:id',
+    requireLocationAccess('media_storage', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS11Store.deleteMediaFolder(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Folder not found' });
+        return;
+      }
+      auditS11(req, start, 'MEDIA_FOLDER_DELETED', req.originalUrl, { folderId: req.params.id });
+      res.json({ deleted: true });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/media-storage/:assetId',
+    requireLocationAccess('media_storage', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const asset = crmS11Store.updateMediaAsset(req.crmLocation!.id, req.params.assetId, {
+        name: typeof req.body?.name === 'string' ? req.body.name : undefined,
+        folderId: req.body?.folderId !== undefined ? (req.body.folderId || null) : undefined,
+      });
+      if (!asset) {
+        res.status(404).json({ error: 'Asset not found' });
+        return;
+      }
+      auditS11(req, start, 'MEDIA_ASSET_UPDATED', req.originalUrl, { assetId: asset.id });
+      res.json({ asset });
     }
   );
 
@@ -363,6 +500,35 @@ export function createCrmS11Router(requireAuth: RequestHandler): Router {
     }
   );
 
+  router.patch(
+    '/locations/:locationId/reputation/requests/:id',
+    requireLocationAccess('reputation', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const request = crmS11Store.updateReviewRequest(req.crmLocation!.id, req.params.id, req.body || {});
+      if (!request) {
+        res.status(404).json({ error: 'Review request not found' });
+        return;
+      }
+      auditS11(req, start, 'REVIEW_REQUEST_UPDATED', req.originalUrl, { requestId: request.id });
+      res.json({ request });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/reputation/requests/:id',
+    requireLocationAccess('reputation', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS11Store.deleteReviewRequest(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Review request not found' });
+        return;
+      }
+      auditS11(req, start, 'REVIEW_REQUEST_DELETED', req.originalUrl, { requestId: req.params.id });
+      res.json({ deleted: true });
+    }
+  );
+
   router.get(
     '/locations/:locationId/reputation/reviews',
     requireLocationAccess('reputation', 'read'),
@@ -397,6 +563,41 @@ export function createCrmS11Router(requireAuth: RequestHandler): Router {
     }
   );
 
+  router.patch(
+    '/locations/:locationId/reputation/reviews/:reviewId/reply',
+    requireLocationAccess('reputation', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const replyText = String(req.body?.replyText || '').trim();
+      if (!replyText) {
+        res.status(400).json({ error: 'replyText is required' });
+        return;
+      }
+      const review = crmS11Store.replyToReview(req.crmLocation!.id, req.params.reviewId, replyText);
+      if (!review) {
+        res.status(404).json({ error: 'Review not found' });
+        return;
+      }
+      auditS11(req, start, 'REVIEW_REPLY_UPDATED', req.originalUrl, { reviewId: review.id });
+      res.json({ review });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/reputation/reviews/:reviewId/reply',
+    requireLocationAccess('reputation', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const review = crmS11Store.deleteReviewReply(req.crmLocation!.id, req.params.reviewId);
+      if (!review) {
+        res.status(404).json({ error: 'Review not found' });
+        return;
+      }
+      auditS11(req, start, 'REVIEW_REPLY_DELETED', req.originalUrl, { reviewId: review.id });
+      res.json({ review, deleted: true });
+    }
+  );
+
   router.get(
     '/locations/:locationId/reputation/video-testimonials',
     requireLocationAccess('reputation', 'read'),
@@ -425,17 +626,41 @@ export function createCrmS11Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/reputation/video-testimonials/:id',
     requireLocationAccess('reputation', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
       const status = req.body?.status;
-      if (!['pending', 'approved', 'rejected'].includes(status)) {
+      if (status !== undefined && !['pending', 'approved', 'rejected'].includes(status)) {
         res.status(400).json({ error: 'Invalid status' });
         return;
       }
-      const testimonial = crmS11Store.updateVideoTestimonialStatus(req.crmLocation!.id, req.params.id, status);
+      const testimonial = crmS11Store.updateVideoTestimonialStatus(
+        req.crmLocation!.id,
+        req.params.id,
+        status,
+        {
+          title: typeof req.body?.title === 'string' ? req.body.title : undefined,
+          submitterName: typeof req.body?.submitterName === 'string' ? req.body.submitterName : undefined,
+        }
+      );
       if (!testimonial) {
         res.status(404).json({ error: 'Video testimonial not found' });
         return;
       }
+      auditS11(req, start, 'VIDEO_TESTIMONIAL_UPDATED', req.originalUrl, { testimonialId: testimonial.id });
       res.json({ testimonial });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/reputation/video-testimonials/:id',
+    requireLocationAccess('reputation', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS11Store.deleteVideoTestimonial(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Video testimonial not found' });
+        return;
+      }
+      auditS11(req, start, 'VIDEO_TESTIMONIAL_DELETED', req.originalUrl, { testimonialId: req.params.id });
+      res.json({ deleted: true });
     }
   );
 
@@ -464,6 +689,45 @@ export function createCrmS11Router(requireAuth: RequestHandler): Router {
         accentColor: req.body?.accentColor,
       });
       res.status(201).json({ widget });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/reputation/widgets/:id',
+    requireLocationAccess('reputation', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const layout = req.body?.layout as ReputationWidgetLayout | undefined;
+      if (layout !== undefined && !REPUTATION_WIDGET_LAYOUTS.includes(layout)) {
+        res.status(400).json({ error: 'Invalid layout' });
+        return;
+      }
+      const widget = crmS11Store.updateReviewWidget(req.crmLocation!.id, req.params.id, {
+        name: typeof req.body?.name === 'string' ? req.body.name : undefined,
+        layout,
+        minRating: req.body?.minRating !== undefined ? Number(req.body.minRating) : undefined,
+        accentColor: typeof req.body?.accentColor === 'string' ? req.body.accentColor : undefined,
+      });
+      if (!widget) {
+        res.status(404).json({ error: 'Widget not found' });
+        return;
+      }
+      auditS11(req, start, 'REVIEW_WIDGET_UPDATED', req.originalUrl, { widgetId: widget.id });
+      res.json({ widget });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/reputation/widgets/:id',
+    requireLocationAccess('reputation', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS11Store.deleteReviewWidget(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Widget not found' });
+        return;
+      }
+      auditS11(req, start, 'REVIEW_WIDGET_DELETED', req.originalUrl, { widgetId: req.params.id });
+      res.json({ deleted: true });
     }
   );
 
@@ -538,6 +802,35 @@ export function createCrmS11Router(requireAuth: RequestHandler): Router {
       res.status(201).json({
         report: crmS11Store.createCustomReport(req.crmLocation!.id, { name, schedule: req.body?.schedule }),
       });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/reporting/custom-reports/:id',
+    requireLocationAccess('reporting', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const report = crmS11Store.updateCustomReport(req.crmLocation!.id, req.params.id, req.body || {});
+      if (!report) {
+        res.status(404).json({ error: 'Report not found' });
+        return;
+      }
+      auditS11(req, start, 'CUSTOM_REPORT_UPDATED', req.originalUrl, { reportId: report.id });
+      res.json({ report });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/reporting/custom-reports/:id',
+    requireLocationAccess('reporting', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS11Store.deleteCustomReport(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Report not found' });
+        return;
+      }
+      auditS11(req, start, 'CUSTOM_REPORT_DELETED', req.originalUrl, { reportId: req.params.id });
+      res.json({ deleted: true });
     }
   );
 
@@ -669,6 +962,35 @@ export function createCrmS11Router(requireAuth: RequestHandler): Router {
       res.status(201).json({
         ticket: crmS11Store.createMarketplaceTicket(req.crmLocation!.id, { appName, subject }),
       });
+    }
+  );
+
+  router.patch(
+    '/locations/:locationId/marketplace/tickets/:id',
+    requireLocationAccess('app_marketplace', 'write'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const ticket = crmS11Store.updateMarketplaceTicket(req.crmLocation!.id, req.params.id, req.body || {});
+      if (!ticket) {
+        res.status(404).json({ error: 'Ticket not found' });
+        return;
+      }
+      auditS11(req, start, 'MARKETPLACE_TICKET_UPDATED', req.originalUrl, { ticketId: ticket.id });
+      res.json({ ticket });
+    }
+  );
+
+  router.delete(
+    '/locations/:locationId/marketplace/tickets/:id',
+    requireLocationAccess('app_marketplace', 'delete'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      if (!crmS11Store.deleteMarketplaceTicket(req.crmLocation!.id, req.params.id)) {
+        res.status(404).json({ error: 'Ticket not found' });
+        return;
+      }
+      auditS11(req, start, 'MARKETPLACE_TICKET_DELETED', req.originalUrl, { ticketId: req.params.id });
+      res.json({ deleted: true });
     }
   );
 

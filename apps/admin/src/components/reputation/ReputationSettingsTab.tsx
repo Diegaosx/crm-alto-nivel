@@ -46,9 +46,9 @@ export const ReputationSettingsTab: React.FC<ReputationSettingsTabProps> = ({
     if (res.ok) {
       const d = (await res.json()) as { settings: CrmReputationSettings };
       onUpdated(d.settings);
-      showToast('ok', 'Reputation settings saved');
+      showToast('ok', L('Configurações de reputação salvas', 'Ajustes de reputación guardados', 'Reputation settings saved'));
     } else {
-      showToast('error', 'Failed to save settings');
+      showToast('error', L('Falha ao salvar configurações', 'Error al guardar ajustes', 'Failed to save settings'));
     }
   };
 
@@ -91,7 +91,7 @@ export const ReputationSettingsTab: React.FC<ReputationSettingsTabProps> = ({
             </div>
             <div className="flex flex-wrap gap-4 items-center">
               <label className="space-y-1">
-                <span className="font-semibold text-slate-700">Wait time (mins)</span>
+                <span className="font-semibold text-slate-700">{L('Tempo de espera (min)', 'Tiempo de espera (min)', 'Wait time (mins)')}</span>
                 <input
                   type="number"
                   value={draft.waitTimeMinutes}

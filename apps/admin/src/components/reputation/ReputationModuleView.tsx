@@ -14,7 +14,7 @@ import {
   ReputationWidgetLayout,
   getCrmS11Translations,
 } from '@kore-base/shared';
-import { CheckCircle2, Copy, Send, Sparkles, Star, Video } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Pencil, Send, Sparkles, Star, Trash2, Video, X } from 'lucide-react';
 import { apiFetch } from '../../api';
 import { ReputationSettingsTab } from './ReputationSettingsTab';
 
@@ -77,20 +77,35 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
   const [reqEmail, setReqEmail] = useState('');
   const [reqPhone, setReqPhone] = useState('');
   const [reqChannel, setReqChannel] = useState<'sms' | 'email' | 'whatsapp'>('sms');
+  const [editingReqId, setEditingReqId] = useState<string | null>(null);
+  const [editingReqStatus, setEditingReqStatus] = useState<CrmReviewRequest['status']>('sent');
+  const [confirmDeleteReqId, setConfirmDeleteReqId] = useState<string | null>(null);
 
   const [reviews, setReviews] = useState<CrmReviewItem[]>([]);
   const [aiSummary, setAiSummary] = useState<{ summary: string; avgRating: number; count: number } | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [editingReplyId, setEditingReplyId] = useState<string | null>(null);
+  const [editingReplyText, setEditingReplyText] = useState('');
+  const [confirmDeleteReplyId, setConfirmDeleteReplyId] = useState<string | null>(null);
 
   const [testimonials, setTestimonials] = useState<CrmVideoTestimonial[]>([]);
   const [vtTitle, setVtTitle] = useState('');
   const [vtSubmitter, setVtSubmitter] = useState('');
+  const [editingVtId, setEditingVtId] = useState<string | null>(null);
+  const [editingVtTitle, setEditingVtTitle] = useState('');
+  const [editingVtSubmitter, setEditingVtSubmitter] = useState('');
+  const [confirmDeleteVtId, setConfirmDeleteVtId] = useState<string | null>(null);
 
   const [widgets, setWidgets] = useState<CrmReviewWidget[]>([]);
   const [widgetName, setWidgetName] = useState('');
   const [widgetLayout, setWidgetLayout] = useState<ReputationWidgetLayout>('masonry');
   const [widgetColor, setWidgetColor] = useState('#2563eb');
   const [widgetMinRating, setWidgetMinRating] = useState(4);
+  const [editingWidgetId, setEditingWidgetId] = useState<string | null>(null);
+  const [editingWidgetName, setEditingWidgetName] = useState('');
+  const [editingWidgetLayout, setEditingWidgetLayout] = useState<ReputationWidgetLayout>('masonry');
+  const [editingWidgetMinRating, setEditingWidgetMinRating] = useState(4);
+  const [confirmDeleteWidgetId, setConfirmDeleteWidgetId] = useState<string | null>(null);
 
   const [listings, setListings] = useState<CrmListingItem[]>([]);
   const [gbpChecklist, setGbpChecklist] = useState<CrmGbpChecklistItem[]>([]);
@@ -318,7 +333,7 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
                   setReqName('');
                   setReqEmail('');
                   setReqPhone('');
-                  showToast('ok', 'Review request sent');
+                  showToast('ok', L('Solicitação enviada', 'Solicitud enviada', 'Review request sent'));
                 }
               }}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
@@ -336,6 +351,7 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
                   <th className="px-4 py-2">{L('Canal', 'Canal', 'Channel')}</th>
                   <th className="px-4 py-2">{L('Status', 'Estado', 'Status')}</th>
                   <th className="px-4 py-2">{L('Enviado em', 'Enviado el', 'Sent')}</th>
+                  <th className="px-4 py-2 text-right">{L('Ações', 'Acciones', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -347,12 +363,107 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
                     </td>
                     <td className="px-4 py-2 uppercase font-mono">{r.channel}</td>
                     <td className="px-4 py-2">
-                      <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold">
-                        {r.status}
-                      </span>
+                      {editingReqId === r.id ? (
+                        <select
+                          value={editingReqStatus}
+                          onChange={(e) => setEditingReqStatus(e.target.value as CrmReviewRequest['status'])}
+                          className="px-2 py-1 rounded border border-slate-300 bg-white"
+                        >
+                          {(['sent', 'opened', 'clicked', 'reviewed', 'failed'] as const).map((st) => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold">
+                          {r.status}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-2 text-slate-500">
                       {new Date(r.sentAt).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-2 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        {editingReqId === r.id ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await apiFetch(`${apiBase}/requests/${r.id}`, {
+                                  method: 'PATCH',
+                                  headers,
+                                  body: JSON.stringify({ status: editingReqStatus }),
+                                });
+                                if (res.ok) {
+                                  const d = (await res.json()) as { request: CrmReviewRequest };
+                                  setRequests(requests.map((x) => (x.id === r.id ? d.request : x)));
+                                  setEditingReqId(null);
+                                  showToast('ok', L('Solicitação atualizada', 'Solicitud actualizada', 'Request updated'));
+                                }
+                              }}
+                              className="p-1 rounded bg-emerald-600 text-white cursor-pointer"
+                            >
+                              <Check className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingReqId(null)}
+                              className="p-1 rounded border border-slate-200 cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingReqId(r.id);
+                              setEditingReqStatus(r.status);
+                            }}
+                            className="p-1 rounded border border-slate-200 text-slate-600 cursor-pointer"
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                        )}
+                        {confirmDeleteReqId === r.id ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await apiFetch(`${apiBase}/requests/${r.id}`, {
+                                  method: 'DELETE',
+                                  headers,
+                                });
+                                if (res.ok) {
+                                  setRequests(requests.filter((x) => x.id !== r.id));
+                                  setConfirmDeleteReqId(null);
+                                  showToast('ok', L('Solicitação excluída', 'Solicitud eliminada', 'Request deleted'));
+                                }
+                              }}
+                              className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                            >
+                              {L('Confirmar', 'Confirmar', 'Confirm')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteReqId(null)}
+                              className="px-1.5 py-0.5 rounded border border-slate-200 text-[10px] cursor-pointer"
+                            >
+                              {L('Cancelar', 'Cancelar', 'Cancel')}
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteReqId(r.id)}
+                            className="p-1 rounded border border-slate-200 text-rose-600 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -390,7 +501,7 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
           {aiSummary && (
             <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-blue-900">
               <div className="font-bold mb-1">
-                AI Summary ({aiSummary.avgRating}/5 across {aiSummary.count} reviews)
+                {L('Resumo IA', 'Resumen IA', 'AI Summary')} ({aiSummary.avgRating}/5 — {aiSummary.count} {L('avaliações', 'reseñas', 'reviews')})
               </div>
               <p>{aiSummary.summary}</p>
             </div>
@@ -424,10 +535,99 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
                 </div>
                 <p className="text-slate-700">{rev.comment}</p>
                 {rev.replyText ? (
-                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-600">
-                    <span className="font-semibold text-slate-800">{L('Resposta do proprietário: ', 'Respuesta del propietario: ', 'Owner reply: ')}</span>
-                    {rev.replyText}
-                  </div>
+                  editingReplyId === rev.id ? (
+                    <div className="flex gap-2 pt-1">
+                      <input
+                        type="text"
+                        value={editingReplyText}
+                        onChange={(e) => setEditingReplyText(e.target.value)}
+                        className="flex-1 px-3 py-1.5 rounded-lg border border-slate-300"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!editingReplyText.trim()) return;
+                          const res = await apiFetch(`${apiBase}/reviews/${rev.id}/reply`, {
+                            method: 'PATCH',
+                            headers,
+                            body: JSON.stringify({ replyText: editingReplyText.trim() }),
+                          });
+                          if (res.ok) {
+                            const d = (await res.json()) as { review: CrmReviewItem };
+                            setReviews(reviews.map((x) => (x.id === rev.id ? d.review : x)));
+                            setEditingReplyId(null);
+                            showToast('ok', L('Resposta atualizada', 'Respuesta actualizada', 'Reply updated'));
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer"
+                      >
+                        {L('Salvar', 'Guardar', 'Save')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingReplyId(null)}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 cursor-pointer"
+                      >
+                        {L('Cancelar', 'Cancelar', 'Cancel')}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-600 flex items-center justify-between gap-2">
+                      <div>
+                        <span className="font-semibold text-slate-800">{L('Resposta do proprietário: ', 'Respuesta del propietario: ', 'Owner reply: ')}</span>
+                        {rev.replyText}
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingReplyId(rev.id);
+                            setEditingReplyText(rev.replyText || '');
+                          }}
+                          className="p-1 rounded border border-slate-200 bg-white text-slate-600 cursor-pointer"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                        {confirmDeleteReplyId === rev.id ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await apiFetch(`${apiBase}/reviews/${rev.id}/reply`, {
+                                  method: 'DELETE',
+                                  headers,
+                                });
+                                if (res.ok) {
+                                  const d = (await res.json()) as { review: CrmReviewItem };
+                                  setReviews(reviews.map((x) => (x.id === rev.id ? d.review : x)));
+                                  setConfirmDeleteReplyId(null);
+                                  showToast('ok', L('Resposta excluída', 'Respuesta eliminada', 'Reply deleted'));
+                                }
+                              }}
+                              className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                            >
+                              {L('Confirmar', 'Confirmar', 'Confirm')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteReplyId(null)}
+                              className="px-1.5 py-0.5 rounded border border-slate-200 bg-white text-[10px] cursor-pointer"
+                            >
+                              {L('Cancelar', 'Cancelar', 'Cancel')}
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteReplyId(rev.id)}
+                            className="p-1 rounded border border-slate-200 bg-white text-rose-600 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )
                 ) : (
                   <div className="flex gap-2 pt-1">
                     <input
@@ -452,12 +652,12 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
                         if (res.ok) {
                           const d = (await res.json()) as { review: CrmReviewItem };
                           setReviews(reviews.map((x) => (x.id === rev.id ? d.review : x)));
-                          showToast('ok', 'Reply posted');
+                          showToast('ok', L('Resposta publicada', 'Respuesta publicada', 'Reply posted'));
                         }
                       }}
                       className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
                     >
-                      Reply
+                      {L('Responder', 'Responder', 'Reply')}
                     </button>
                   </div>
                 )}
@@ -473,14 +673,14 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
           <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-2 items-center">
             <input
               type="text"
-              placeholder="Testimonial title"
+              placeholder={L('Título do depoimento', 'Título del testimonio', 'Testimonial title')}
               value={vtTitle}
               onChange={(e) => setVtTitle(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200"
             />
             <input
               type="text"
-              placeholder="Customer name"
+              placeholder={L('Nome do cliente', 'Nombre del cliente', 'Customer name')}
               value={vtSubmitter}
               onChange={(e) => setVtSubmitter(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200"
@@ -492,32 +692,124 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
                 const res = await apiFetch(`${apiBase}/video-testimonials`, {
                   method: 'POST',
                   headers,
-                  body: JSON.stringify({ title: vtTitle, submitterName: vtSubmitter || 'Customer' }),
+                  body: JSON.stringify({ title: vtTitle, submitterName: vtSubmitter || L('Cliente', 'Cliente', 'Customer') }),
                 });
                 if (res.ok) {
                   const d = (await res.json()) as { testimonial: CrmVideoTestimonial };
                   setTestimonials([d.testimonial, ...testimonials]);
                   setVtTitle('');
                   setVtSubmitter('');
-                  showToast('ok', 'Video testimonial created');
+                  showToast('ok', L('Depoimento criado', 'Testimonio creado', 'Video testimonial created'));
                 }
               }}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
             >
               <Video className="w-3.5 h-3.5" />
-              Create Collector Link
+              {L('Criar Link Coletor', 'Crear Enlace Colector', 'Create Collector Link')}
             </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {testimonials.map((vt) => (
               <div key={vt.id} className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-900">{vt.title}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 capitalize">
-                    {vt.status}
-                  </span>
-                </div>
+                {editingVtId === vt.id ? (
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      type="text"
+                      value={editingVtTitle}
+                      onChange={(e) => setEditingVtTitle(e.target.value)}
+                      className="flex-1 px-2.5 py-1 rounded border border-slate-300"
+                    />
+                    <input
+                      type="text"
+                      value={editingVtSubmitter}
+                      onChange={(e) => setEditingVtSubmitter(e.target.value)}
+                      className="flex-1 px-2.5 py-1 rounded border border-slate-300"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await apiFetch(`${apiBase}/video-testimonials/${vt.id}`, {
+                          method: 'PATCH',
+                          headers,
+                          body: JSON.stringify({ title: editingVtTitle.trim(), submitterName: editingVtSubmitter.trim() }),
+                        });
+                        if (res.ok) {
+                          const d = (await res.json()) as { testimonial: CrmVideoTestimonial };
+                          setTestimonials(testimonials.map((x) => (x.id === vt.id ? d.testimonial : x)));
+                          setEditingVtId(null);
+                          showToast('ok', L('Depoimento atualizado', 'Testimonio actualizado', 'Testimonial updated'));
+                        }
+                      }}
+                      className="p-1.5 rounded bg-emerald-600 text-white cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingVtId(null)}
+                      className="p-1.5 rounded border border-slate-200 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-900">{vt.title}</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 capitalize">
+                        {vt.status}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingVtId(vt.id);
+                          setEditingVtTitle(vt.title);
+                          setEditingVtSubmitter(vt.submitterName);
+                        }}
+                        className="p-1 rounded border border-slate-200 text-slate-600 cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3" />
+                      </button>
+                      {confirmDeleteVtId === vt.id ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await apiFetch(`${apiBase}/video-testimonials/${vt.id}`, {
+                                method: 'DELETE',
+                                headers,
+                              });
+                              if (res.ok) {
+                                setTestimonials(testimonials.filter((x) => x.id !== vt.id));
+                                setConfirmDeleteVtId(null);
+                                showToast('ok', L('Depoimento excluído', 'Testimonio eliminado', 'Testimonial deleted'));
+                              }
+                            }}
+                            className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                          >
+                            {L('Confirmar', 'Confirmar', 'Confirm')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteVtId(null)}
+                            className="px-1.5 py-0.5 rounded border border-slate-200 text-[10px] cursor-pointer"
+                          >
+                            {L('Cancelar', 'Cancelar', 'Cancel')}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteVtId(vt.id)}
+                          className="p-1 rounded border border-slate-200 text-rose-600 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
                 <div className="text-slate-500">
                   {vt.submitterName} | {vt.durationSec}s
                 </div>
@@ -562,7 +854,7 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
           <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-2 items-center">
             <input
               type="text"
-              placeholder="Widget name"
+              placeholder={L('Nome do widget', 'Nombre del widget', 'Widget name')}
               value={widgetName}
               onChange={(e) => setWidgetName(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200"
@@ -610,38 +902,149 @@ export const ReputationModuleView: React.FC<ReputationModuleViewProps> = ({
                   const d = (await res.json()) as { widget: CrmReviewWidget };
                   setWidgets([d.widget, ...widgets]);
                   setWidgetName('');
-                  showToast('ok', 'Review widget created');
+                  showToast('ok', L('Widget de avaliações criado', 'Widget de reseñas creado', 'Review widget created'));
                 }
               }}
               className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
             >
-              Create Widget
+              {L('Criar Widget', 'Crear Widget', 'Create Widget')}
             </button>
           </div>
 
           <div className="space-y-3">
             {widgets.map((w) => (
               <div key={w.id} className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-slate-900">{w.name}</span>
-                    <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono">
-                      {w.layout}
-                    </span>
-                    <span className="text-slate-500">min {w.minRating}+ stars</span>
+                {editingWidgetId === w.id ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={editingWidgetName}
+                      onChange={(e) => setEditingWidgetName(e.target.value)}
+                      className="flex-1 min-w-[140px] px-2.5 py-1 rounded border border-slate-300"
+                    />
+                    <select
+                      value={editingWidgetLayout}
+                      onChange={(e) => setEditingWidgetLayout(e.target.value as ReputationWidgetLayout)}
+                      className="px-2 py-1 rounded border border-slate-300 bg-white"
+                    >
+                      {REPUTATION_WIDGET_LAYOUTS.map((l) => (
+                        <option key={l} value={l}>
+                          {l.replace('_', ' ')}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="number"
+                      min={1}
+                      max={5}
+                      value={editingWidgetMinRating}
+                      onChange={(e) => setEditingWidgetMinRating(Number(e.target.value) || 4)}
+                      className="w-16 px-2 py-1 rounded border border-slate-300"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!editingWidgetName.trim()) return;
+                        const res = await apiFetch(`${apiBase}/widgets/${w.id}`, {
+                          method: 'PATCH',
+                          headers,
+                          body: JSON.stringify({
+                            name: editingWidgetName.trim(),
+                            layout: editingWidgetLayout,
+                            minRating: editingWidgetMinRating,
+                          }),
+                        });
+                        if (res.ok) {
+                          const d = (await res.json()) as { widget: CrmReviewWidget };
+                          setWidgets(widgets.map((x) => (x.id === w.id ? d.widget : x)));
+                          setEditingWidgetId(null);
+                          showToast('ok', L('Widget atualizado', 'Widget actualizado', 'Widget updated'));
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold cursor-pointer"
+                    >
+                      {L('Salvar', 'Guardar', 'Save')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingWidgetId(null)}
+                      className="px-2 py-1 rounded border border-slate-200 cursor-pointer"
+                    >
+                      {L('Cancelar', 'Cancelar', 'Cancel')}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(w.embedSnippet);
-                      showToast('ok', 'Embed snippet copied');
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 cursor-pointer"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    Copy
-                  </button>
-                </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-slate-900">{w.name}</span>
+                      <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono">
+                        {w.layout}
+                      </span>
+                      <span className="text-slate-500">min {w.minRating}+ ★</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(w.embedSnippet);
+                          showToast('ok', L('Código copiado', 'Código copiado', 'Embed snippet copied'));
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 cursor-pointer"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        {L('Copiar', 'Copiar', 'Copy')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingWidgetId(w.id);
+                          setEditingWidgetName(w.name);
+                          setEditingWidgetLayout(w.layout);
+                          setEditingWidgetMinRating(w.minRating);
+                        }}
+                        className="p-1.5 rounded border border-slate-200 text-slate-600 cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      {confirmDeleteWidgetId === w.id ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await apiFetch(`${apiBase}/widgets/${w.id}`, {
+                                method: 'DELETE',
+                                headers,
+                              });
+                              if (res.ok) {
+                                setWidgets(widgets.filter((x) => x.id !== w.id));
+                                setConfirmDeleteWidgetId(null);
+                                showToast('ok', L('Widget excluído', 'Widget eliminado', 'Widget deleted'));
+                              }
+                            }}
+                            className="px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                          >
+                            {L('Confirmar', 'Confirmar', 'Confirm')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteWidgetId(null)}
+                            className="px-1.5 py-1 rounded border border-slate-200 text-[10px] cursor-pointer"
+                          >
+                            {L('Cancelar', 'Cancelar', 'Cancel')}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteWidgetId(w.id)}
+                          className="p-1.5 rounded border border-slate-200 text-rose-600 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
                 <pre className="bg-slate-900 text-slate-100 p-3 rounded-lg overflow-x-auto text-[11px]">
                   {w.embedSnippet}
                 </pre>

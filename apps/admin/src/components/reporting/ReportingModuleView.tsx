@@ -10,7 +10,7 @@ import {
   ReportingTabKey,
   getCrmS11Translations,
 } from '@kore-base/shared';
-import { BarChart3, Download, Plus } from 'lucide-react';
+import { BarChart3, Check, Download, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { apiFetch } from '../../api';
 
 interface ReportingModuleViewProps {
@@ -92,6 +92,10 @@ export const ReportingModuleView: React.FC<ReportingModuleViewProps> = ({
   const [reports, setReports] = useState<CrmCustomReport[]>([]);
   const [newReportName, setNewReportName] = useState('');
   const [newReportSchedule, setNewReportSchedule] = useState<CrmCustomReport['schedule']>('weekly');
+  const [editingReportId, setEditingReportId] = useState<string | null>(null);
+  const [editingReportName, setEditingReportName] = useState('');
+  const [editingReportSchedule, setEditingReportSchedule] = useState<CrmCustomReport['schedule']>('weekly');
+  const [confirmDeleteReportId, setConfirmDeleteReportId] = useState<string | null>(null);
 
   const [adsReport, setAdsReport] = useState<CrmAdsReportMetrics | null>(null);
   const [attrModel, setAttrModel] = useState<'first' | 'last'>('last');
@@ -161,7 +165,7 @@ export const ReportingModuleView: React.FC<ReportingModuleViewProps> = ({
           <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-2 items-center">
             <input
               type="text"
-              placeholder="Report name"
+              placeholder={L('Nome do relatório', 'Nombre del informe', 'Report name')}
               value={newReportName}
               onChange={(e) => setNewReportName(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200"
@@ -171,10 +175,10 @@ export const ReportingModuleView: React.FC<ReportingModuleViewProps> = ({
               onChange={(e) => setNewReportSchedule(e.target.value as CrmCustomReport['schedule'])}
               className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white"
             >
-              <option value="none">No schedule</option>
-              <option value="daily">Daily</option>
-              <option value="weekly">Weekly</option>
-              <option value="monthly">Monthly</option>
+              <option value="none">{L('Sem agendamento', 'Sin programación', 'No schedule')}</option>
+              <option value="daily">{L('Diário', 'Diario', 'Daily')}</option>
+              <option value="weekly">{L('Semanal', 'Semanal', 'Weekly')}</option>
+              <option value="monthly">{L('Mensal', 'Mensual', 'Monthly')}</option>
             </select>
             <button
               type="button"
@@ -194,24 +198,119 @@ export const ReportingModuleView: React.FC<ReportingModuleViewProps> = ({
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              Create Report
+              {L('Criar Relatório', 'Crear Informe', 'Create Report')}
             </button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {reports.map((r) => (
-              <div key={r.id} className="bg-white border border-slate-200 rounded-xl p-4 space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-900 flex items-center gap-1.5">
-                    <BarChart3 className="w-4 h-4 text-blue-600" />
-                    {r.name}
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 capitalize">
-                    {r.schedule}
-                  </span>
-                </div>
+              <div key={r.id} className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
+                {editingReportId === r.id ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={editingReportName}
+                      onChange={(e) => setEditingReportName(e.target.value)}
+                      className="flex-1 min-w-[140px] px-2.5 py-1 rounded border border-slate-300"
+                    />
+                    <select
+                      value={editingReportSchedule}
+                      onChange={(e) => setEditingReportSchedule(e.target.value as CrmCustomReport['schedule'])}
+                      className="px-2 py-1 rounded border border-slate-300 bg-white"
+                    >
+                      <option value="none">{L('Sem agendamento', 'Sin programación', 'No schedule')}</option>
+                      <option value="daily">{L('Diário', 'Diario', 'Daily')}</option>
+                      <option value="weekly">{L('Semanal', 'Semanal', 'Weekly')}</option>
+                      <option value="monthly">{L('Mensal', 'Mensual', 'Monthly')}</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!editingReportName.trim()) return;
+                        const res = await apiFetch(`${apiBase}/custom-reports/${r.id}`, {
+                          method: 'PATCH',
+                          headers,
+                          body: JSON.stringify({ name: editingReportName.trim(), schedule: editingReportSchedule }),
+                        });
+                        if (res.ok) {
+                          const d = (await res.json()) as { report: CrmCustomReport };
+                          setReports(reports.map((x) => (x.id === r.id ? d.report : x)));
+                          setEditingReportId(null);
+                        }
+                      }}
+                      className="p-1.5 rounded bg-emerald-600 text-white cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingReportId(null)}
+                      className="p-1.5 rounded border border-slate-200 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                      <BarChart3 className="w-4 h-4 text-blue-600" />
+                      {r.name}
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 capitalize">
+                        {r.schedule}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingReportId(r.id);
+                          setEditingReportName(r.name);
+                          setEditingReportSchedule(r.schedule);
+                        }}
+                        className="p-1 rounded border border-slate-200 text-slate-600 cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3" />
+                      </button>
+                      {confirmDeleteReportId === r.id ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await apiFetch(`${apiBase}/custom-reports/${r.id}`, {
+                                method: 'DELETE',
+                                headers,
+                              });
+                              if (res.ok) {
+                                setReports(reports.filter((x) => x.id !== r.id));
+                                setConfirmDeleteReportId(null);
+                              }
+                            }}
+                            className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                          >
+                            {L('Confirmar', 'Confirmar', 'Confirm')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteReportId(null)}
+                            className="px-1.5 py-0.5 rounded border border-slate-200 text-[10px] cursor-pointer"
+                          >
+                            {L('Cancelar', 'Cancelar', 'Cancel')}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteReportId(r.id)}
+                          className="p-1 rounded border border-slate-200 text-rose-600 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
                 <div className="text-slate-500">
-                  {r.widgetsCount} widgets | Last sent:{' '}
-                  {r.lastSentAt ? new Date(r.lastSentAt).toLocaleDateString() : 'Never'}
+                  {r.widgetsCount} widgets | {L('Último envio', 'Último envío', 'Last sent')}:{' '}
+                  {r.lastSentAt ? new Date(r.lastSentAt).toLocaleDateString() : L('Nunca', 'Nunca', 'Never')}
                 </div>
               </div>
             ))}
@@ -224,19 +323,19 @@ export const ReportingModuleView: React.FC<ReportingModuleViewProps> = ({
         <div className="space-y-4 text-xs">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <div className="text-slate-500">Impressions</div>
+              <div className="text-slate-500">{L('Impressões', 'Impresiones', 'Impressions')}</div>
               <div className="text-xl font-bold text-slate-900 mt-1">
                 {adsReport.impressions.toLocaleString()}
               </div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <div className="text-slate-500">Clicks (CTR {adsReport.ctr}%)</div>
+              <div className="text-slate-500">{L('Cliques', 'Clics', 'Clicks')} (CTR {adsReport.ctr}%)</div>
               <div className="text-xl font-bold text-slate-900 mt-1">
                 {adsReport.clicks.toLocaleString()}
               </div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <div className="text-slate-500">Spend (CPL {money(adsReport.cplCents)})</div>
+              <div className="text-slate-500">{L('Investimento', 'Gasto', 'Spend')} (CPL {money(adsReport.cplCents)})</div>
               <div className="text-xl font-bold text-slate-900 mt-1">{money(adsReport.spendCents)}</div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-4">
@@ -249,12 +348,12 @@ export const ReportingModuleView: React.FC<ReportingModuleViewProps> = ({
             <table className="w-full text-left">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                 <tr>
-                  <th className="px-4 py-2">Campaign</th>
-                  <th className="px-4 py-2">Group</th>
-                  <th className="px-4 py-2">Impressions</th>
-                  <th className="px-4 py-2">Clicks</th>
-                  <th className="px-4 py-2">Conversions</th>
-                  <th className="px-4 py-2">Spend</th>
+                  <th className="px-4 py-2">{L('Campanha', 'Campaña', 'Campaign')}</th>
+                  <th className="px-4 py-2">{L('Grupo', 'Grupo', 'Group')}</th>
+                  <th className="px-4 py-2">{L('Impressões', 'Impresiones', 'Impressions')}</th>
+                  <th className="px-4 py-2">{L('Cliques', 'Clics', 'Clicks')}</th>
+                  <th className="px-4 py-2">{L('Conversões', 'Conversiones', 'Conversions')}</th>
+                  <th className="px-4 py-2">{L('Investimento', 'Gasto', 'Spend')}</th>
                   <th className="px-4 py-2">ROAS</th>
                 </tr>
               </thead>
@@ -461,11 +560,11 @@ export const ReportingModuleView: React.FC<ReportingModuleViewProps> = ({
       {/* LOCAL MARKETING AUDIT */}
       {activeTab === 'local_audit' && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 text-xs">
-          <div className="font-bold text-sm text-slate-900">Local Marketing Audit</div>
+          <div className="font-bold text-sm text-slate-900">{L('Auditoria de Marketing Local', 'Auditoría de Marketing Local', 'Local Marketing Audit')}</div>
           <div className="flex flex-wrap gap-2">
             <input
               type="text"
-              placeholder="business-domain.com"
+              placeholder={L('dominio-da-empresa.com', 'dominio-empresa.com', 'business-domain.com')}
               value={auditDomain}
               onChange={(e) => setAuditDomain(e.target.value)}
               className="px-3 py-1.5 rounded-lg border border-slate-200 w-72"
@@ -475,7 +574,7 @@ export const ReportingModuleView: React.FC<ReportingModuleViewProps> = ({
               onClick={() => setAuditScore(auditDomain.trim() ? 78 : null)}
               className="px-4 py-1.5 rounded-lg bg-blue-600 text-white font-semibold cursor-pointer"
             >
-              Run Instant Audit
+              {L('Executar Auditoria Instantânea', 'Ejecutar Auditoría Instantánea', 'Run Instant Audit')}
             </button>
           </div>
           {auditScore !== null && (

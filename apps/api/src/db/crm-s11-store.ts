@@ -703,6 +703,35 @@ export class CrmS11Store {
     return course;
   }
 
+  public updateCourse(
+    locationId: string,
+    id: string,
+    patch: Partial<Pick<CrmCourseProduct, 'title' | 'theme' | 'status' | 'modulesCount' | 'lessonsCount'>>
+  ): CrmCourseProduct | null {
+    const course = this.state.courses.find((c) => c.locationId === locationId && c.id === id);
+    if (!course) return null;
+    if (typeof patch.title === 'string' && patch.title.trim()) course.title = patch.title.trim();
+    if (patch.theme && ['neo', 'classic', 'marathon'].includes(patch.theme)) course.theme = patch.theme;
+    if (patch.status && ['draft', 'published'].includes(patch.status)) course.status = patch.status;
+    if (typeof patch.modulesCount === 'number' && Number.isFinite(patch.modulesCount)) {
+      course.modulesCount = Math.max(0, Math.round(patch.modulesCount));
+    }
+    if (typeof patch.lessonsCount === 'number' && Number.isFinite(patch.lessonsCount)) {
+      course.lessonsCount = Math.max(0, Math.round(patch.lessonsCount));
+    }
+    course.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return course;
+  }
+
+  public deleteCourse(locationId: string, id: string): boolean {
+    const idx = this.state.courses.findIndex((c) => c.locationId === locationId && c.id === id);
+    if (idx < 0) return false;
+    this.state.courses.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
   public clearSampleCourses(locationId: string): { removed: number } {
     this.ensureSeeded(locationId);
     const before = this.state.courses.length;
@@ -735,6 +764,30 @@ export class CrmS11Store {
     return group;
   }
 
+  public updateCommunity(
+    locationId: string,
+    id: string,
+    patch: Partial<Pick<CrmCommunityGroup, 'name' | 'privacy' | 'channels'>>
+  ): CrmCommunityGroup | null {
+    const grp = this.state.communities.find((g) => g.locationId === locationId && g.id === id);
+    if (!grp) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) grp.name = patch.name.trim();
+    if (patch.privacy && ['public', 'private', 'paid'].includes(patch.privacy)) grp.privacy = patch.privacy;
+    if (Array.isArray(patch.channels)) {
+      grp.channels = patch.channels.map((ch) => String(ch).trim()).filter(Boolean);
+    }
+    this.flushSync();
+    return grp;
+  }
+
+  public deleteCommunity(locationId: string, id: string): boolean {
+    const idx = this.state.communities.findIndex((g) => g.locationId === locationId && g.id === id);
+    if (idx < 0) return false;
+    this.state.communities.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
   public listCredentials(locationId: string): CrmCredentialRecord[] {
     this.ensureSeeded(locationId);
     return this.state.credentials.filter((c) => c.locationId === locationId);
@@ -763,6 +816,36 @@ export class CrmS11Store {
 
   public verifyCredentialPublic(code: string): CrmCredentialRecord | null {
     return this.state.credentials.find((c) => c.verificationCode.toUpperCase() === code.trim().toUpperCase()) ?? null;
+  }
+
+  public updateCredential(
+    locationId: string,
+    id: string,
+    patch: Partial<Pick<CrmCredentialRecord, 'kind' | 'title' | 'recipientName' | 'recipientEmail' | 'courseTitle'>>
+  ): CrmCredentialRecord | null {
+    const rec = this.state.credentials.find((c) => c.locationId === locationId && c.id === id);
+    if (!rec) return null;
+    if (patch.kind === 'certificate' || patch.kind === 'badge') rec.kind = patch.kind;
+    if (typeof patch.title === 'string' && patch.title.trim()) rec.title = patch.title.trim();
+    if (typeof patch.recipientName === 'string' && patch.recipientName.trim()) {
+      rec.recipientName = patch.recipientName.trim();
+    }
+    if (typeof patch.recipientEmail === 'string' && patch.recipientEmail.trim()) {
+      rec.recipientEmail = patch.recipientEmail.trim();
+    }
+    if (typeof patch.courseTitle === 'string' && patch.courseTitle.trim()) {
+      rec.courseTitle = patch.courseTitle.trim();
+    }
+    this.flushSync();
+    return rec;
+  }
+
+  public deleteCredential(locationId: string, id: string): boolean {
+    const idx = this.state.credentials.findIndex((c) => c.locationId === locationId && c.id === id);
+    if (idx < 0) return false;
+    this.state.credentials.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public listGokollab(locationId: string): CrmGokollabListing[] {
@@ -796,6 +879,47 @@ export class CrmS11Store {
     this.state.mediaFolders.push(folder);
     this.flushSync();
     return folder;
+  }
+
+  public updateMediaFolder(
+    locationId: string,
+    id: string,
+    patch: Partial<Pick<CrmMediaFolder, 'name' | 'parentId'>>
+  ): CrmMediaFolder | null {
+    const folder = this.state.mediaFolders.find((f) => f.locationId === locationId && f.id === id);
+    if (!folder) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) folder.name = patch.name.trim();
+    if (patch.parentId !== undefined) folder.parentId = patch.parentId === id ? null : patch.parentId;
+    this.flushSync();
+    return folder;
+  }
+
+  public deleteMediaFolder(locationId: string, id: string): boolean {
+    const idx = this.state.mediaFolders.findIndex((f) => f.locationId === locationId && f.id === id);
+    if (idx < 0) return false;
+    this.state.mediaFolders.splice(idx, 1);
+    // Unassign assets and child folders pointing to the removed folder
+    for (const a of this.state.mediaAssets) {
+      if (a.locationId === locationId && a.folderId === id) a.folderId = null;
+    }
+    for (const f of this.state.mediaFolders) {
+      if (f.locationId === locationId && f.parentId === id) f.parentId = null;
+    }
+    this.flushSync();
+    return true;
+  }
+
+  public updateMediaAsset(
+    locationId: string,
+    assetId: string,
+    patch: Partial<Pick<CrmMediaAsset, 'name' | 'folderId'>>
+  ): CrmMediaAsset | null {
+    const asset = this.state.mediaAssets.find((a) => a.locationId === locationId && a.id === assetId);
+    if (!asset) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) asset.name = patch.name.trim();
+    if (patch.folderId !== undefined) asset.folderId = patch.folderId || null;
+    this.flushSync();
+    return asset;
   }
 
   public addMediaAsset(
@@ -895,6 +1019,30 @@ export class CrmS11Store {
     return req;
   }
 
+  public updateReviewRequest(
+    locationId: string,
+    id: string,
+    patch: Partial<Pick<CrmReviewRequest, 'contactName' | 'contactEmail' | 'contactPhone' | 'channel' | 'status'>>
+  ): CrmReviewRequest | null {
+    const req = this.state.reviewRequests.find((r) => r.locationId === locationId && r.id === id);
+    if (!req) return null;
+    if (typeof patch.contactName === 'string' && patch.contactName.trim()) req.contactName = patch.contactName.trim();
+    if (typeof patch.contactEmail === 'string') req.contactEmail = patch.contactEmail.trim();
+    if (typeof patch.contactPhone === 'string') req.contactPhone = patch.contactPhone.trim();
+    if (patch.channel && ['sms', 'email', 'whatsapp'].includes(patch.channel)) req.channel = patch.channel;
+    if (patch.status && ['sent', 'opened', 'clicked', 'reviewed', 'failed'].includes(patch.status)) req.status = patch.status;
+    this.flushSync();
+    return req;
+  }
+
+  public deleteReviewRequest(locationId: string, id: string): boolean {
+    const idx = this.state.reviewRequests.findIndex((r) => r.locationId === locationId && r.id === id);
+    if (idx < 0) return false;
+    this.state.reviewRequests.splice(idx, 1);
+    this.flushSync();
+    return true;
+  }
+
   public listReviews(locationId: string): CrmReviewItem[] {
     this.ensureSeeded(locationId);
     return this.state.reviews.filter((r) => r.locationId === locationId);
@@ -905,6 +1053,15 @@ export class CrmS11Store {
     if (!rev) return null;
     rev.replyText = replyText.trim();
     rev.repliedAt = new Date().toISOString();
+    this.flushSync();
+    return rev;
+  }
+
+  public deleteReviewReply(locationId: string, reviewId: string): CrmReviewItem | null {
+    const rev = this.state.reviews.find((r) => r.locationId === locationId && r.id === reviewId);
+    if (!rev) return null;
+    rev.replyText = null;
+    rev.repliedAt = null;
     this.flushSync();
     return rev;
   }
@@ -950,12 +1107,29 @@ export class CrmS11Store {
     return this.state.videoTestimonials.find((v) => v.shareSlug === slug) ?? null;
   }
 
-  public updateVideoTestimonialStatus(locationId: string, id: string, status: CrmVideoTestimonial['status']): CrmVideoTestimonial | null {
+  public updateVideoTestimonialStatus(
+    locationId: string,
+    id: string,
+    status: CrmVideoTestimonial['status'],
+    meta?: Partial<Pick<CrmVideoTestimonial, 'title' | 'submitterName'>>
+  ): CrmVideoTestimonial | null {
     const vt = this.state.videoTestimonials.find((v) => v.locationId === locationId && v.id === id);
     if (!vt) return null;
-    vt.status = status;
+    if (status) vt.status = status;
+    if (typeof meta?.title === 'string' && meta.title.trim()) vt.title = meta.title.trim();
+    if (typeof meta?.submitterName === 'string' && meta.submitterName.trim()) {
+      vt.submitterName = meta.submitterName.trim();
+    }
     this.flushSync();
     return vt;
+  }
+
+  public deleteVideoTestimonial(locationId: string, id: string): boolean {
+    const idx = this.state.videoTestimonials.findIndex((v) => v.locationId === locationId && v.id === id);
+    if (idx < 0) return false;
+    this.state.videoTestimonials.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public listReviewWidgets(locationId: string): CrmReviewWidget[] {
@@ -984,6 +1158,35 @@ export class CrmS11Store {
     this.state.reviewWidgets.unshift(w);
     this.flushSync();
     return w;
+  }
+
+  public updateReviewWidget(
+    locationId: string,
+    id: string,
+    patch: Partial<{ name: string; layout: ReputationWidgetLayout; minRating: number; accentColor: string }>
+  ): CrmReviewWidget | null {
+    const w = this.state.reviewWidgets.find((x) => x.locationId === locationId && x.id === id);
+    if (!w) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) w.name = patch.name.trim();
+    if (patch.layout) w.layout = patch.layout;
+    if (typeof patch.minRating === 'number' && Number.isFinite(patch.minRating)) {
+      w.minRating = Math.min(5, Math.max(1, Math.round(patch.minRating)));
+    }
+    if (typeof patch.accentColor === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(patch.accentColor)) {
+      w.accentColor = patch.accentColor;
+    }
+    w.embedSnippet = buildWidgetSnippet(locationId, w.id, w.layout, w.accentColor, w.minRating);
+    w.updatedAt = new Date().toISOString();
+    this.flushSync();
+    return w;
+  }
+
+  public deleteReviewWidget(locationId: string, id: string): boolean {
+    const idx = this.state.reviewWidgets.findIndex((x) => x.locationId === locationId && x.id === id);
+    if (idx < 0) return false;
+    this.state.reviewWidgets.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public listListings(locationId: string): CrmListingItem[] {
@@ -1063,6 +1266,32 @@ export class CrmS11Store {
     this.state.customReports.unshift(rpt);
     this.flushSync();
     return rpt;
+  }
+
+  public updateCustomReport(
+    locationId: string,
+    id: string,
+    patch: Partial<Pick<CrmCustomReport, 'name' | 'schedule' | 'widgetsCount'>>
+  ): CrmCustomReport | null {
+    const rpt = this.state.customReports.find((r) => r.locationId === locationId && r.id === id);
+    if (!rpt) return null;
+    if (typeof patch.name === 'string' && patch.name.trim()) rpt.name = patch.name.trim();
+    if (patch.schedule && ['daily', 'weekly', 'monthly', 'none'].includes(patch.schedule)) {
+      rpt.schedule = patch.schedule;
+    }
+    if (typeof patch.widgetsCount === 'number' && Number.isFinite(patch.widgetsCount)) {
+      rpt.widgetsCount = Math.max(1, Math.round(patch.widgetsCount));
+    }
+    this.flushSync();
+    return rpt;
+  }
+
+  public deleteCustomReport(locationId: string, id: string): boolean {
+    const idx = this.state.customReports.findIndex((r) => r.locationId === locationId && r.id === id);
+    if (idx < 0) return false;
+    this.state.customReports.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 
   public getAdsReport(locationId: string, platform: 'google' | 'meta'): CrmAdsReportMetrics {
@@ -1246,6 +1475,30 @@ export class CrmS11Store {
     this.state.marketplaceTickets.unshift(ticket);
     this.flushSync();
     return ticket;
+  }
+
+  public updateMarketplaceTicket(
+    locationId: string,
+    id: string,
+    patch: Partial<Pick<CrmMarketplaceTicket, 'appName' | 'subject' | 'status'>>
+  ): CrmMarketplaceTicket | null {
+    const ticket = this.state.marketplaceTickets.find((t) => t.locationId === locationId && t.id === id);
+    if (!ticket) return null;
+    if (typeof patch.appName === 'string' && patch.appName.trim()) ticket.appName = patch.appName.trim();
+    if (typeof patch.subject === 'string' && patch.subject.trim()) ticket.subject = patch.subject.trim();
+    if (patch.status && ['open', 'resolved'].includes(patch.status)) {
+      ticket.status = patch.status;
+    }
+    this.flushSync();
+    return ticket;
+  }
+
+  public deleteMarketplaceTicket(locationId: string, id: string): boolean {
+    const idx = this.state.marketplaceTickets.findIndex((t) => t.locationId === locationId && t.id === id);
+    if (idx < 0) return false;
+    this.state.marketplaceTickets.splice(idx, 1);
+    this.flushSync();
+    return true;
   }
 }
 

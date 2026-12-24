@@ -13,7 +13,7 @@ import {
   MembershipsTabKey,
   getCrmS11Translations,
 } from '@kore-base/shared';
-import { Award, CheckCircle2, Globe, KeyRound, Plus, Sparkles, Trophy, Users } from 'lucide-react';
+import { Award, CheckCircle2, Globe, KeyRound, Pencil, Plus, Sparkles, Trash2, Trophy, Users, X, Check } from 'lucide-react';
 import { apiFetch } from '../../api';
 
 interface MembershipsModuleViewProps {
@@ -47,6 +47,8 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
   activeSubPath,
 }) => {
   const t = useMemo(() => getCrmS11Translations(locale), [locale]);
+  const L = (pt: string, es: string, en: string) =>
+    locale === 'pt-BR' ? pt : locale === 'es' ? es : en;
   const [activeTab, setActiveTab] = useState<MembershipsTabKey>(() => resolveTab(activeSubPath));
   const [coursesSub, setCoursesSub] = useState<CoursesSubTabKey>(() =>
     resolveCoursesSubTab(activeSubPath)
@@ -60,14 +62,27 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
   const [courses, setCourses] = useState<CrmCourseProduct[]>([]);
   const [offers, setOffers] = useState<CrmCourseOffer[]>([]);
   const [newCourseTitle, setNewCourseTitle] = useState('');
+  const [editingCourseId, setEditingCourseId] = useState<string | null>(null);
+  const [editingCourseTitle, setEditingCourseTitle] = useState('');
+  const [editingCourseTheme, setEditingCourseTheme] = useState<'neo' | 'classic' | 'marathon'>('neo');
+  const [confirmDeleteCourseId, setConfirmDeleteCourseId] = useState<string | null>(null);
 
   const [groups, setGroups] = useState<CrmCommunityGroup[]>([]);
   const [newGroupName, setNewGroupName] = useState('');
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
+  const [editingGroupName, setEditingGroupName] = useState('');
+  const [editingGroupPrivacy, setEditingGroupPrivacy] = useState<'public' | 'private' | 'paid'>('private');
+  const [confirmDeleteGroupId, setConfirmDeleteGroupId] = useState<string | null>(null);
 
   const [credentials, setCredentials] = useState<CrmCredentialRecord[]>([]);
   const [credTitle, setCredTitle] = useState('');
   const [credRecipient, setCredRecipient] = useState('');
   const [credEmail, setCredEmail] = useState('');
+  const [editingCredId, setEditingCredId] = useState<string | null>(null);
+  const [editingCredTitle, setEditingCredTitle] = useState('');
+  const [editingCredRecipient, setEditingCredRecipient] = useState('');
+  const [editingCredEmail, setEditingCredEmail] = useState('');
+  const [confirmDeleteCredId, setConfirmDeleteCredId] = useState<string | null>(null);
 
   const [gokollab, setGokollab] = useState<CrmGokollabListing[]>([]);
 
@@ -156,11 +171,11 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
 
             <div className="grid grid-cols-2 gap-3">
               <div className="p-3.5 rounded-lg bg-slate-50">
-                <div className="text-slate-500">Invited</div>
+                <div className="text-slate-500">{L('Convidados', 'Invitados', 'Invited')}</div>
                 <div className="text-xl font-bold text-slate-900 mt-0.5">{portal.invitedCount}</div>
               </div>
               <div className="p-3.5 rounded-lg bg-slate-50">
-                <div className="text-slate-500">Users</div>
+                <div className="text-slate-500">{L('Usuários', 'Usuarios', 'Users')}</div>
                 <div className="text-xl font-bold text-slate-900 mt-0.5">{portal.usersCount}</div>
               </div>
             </div>
@@ -173,7 +188,7 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
                   if (res.ok) {
                     const d = (await res.json()) as { magicLink: string; portal: CrmPortalState };
                     setPortal(d.portal);
-                    showToast('ok', 'Magic link generated');
+                    showToast('ok', L('Link mágico gerado', 'Enlace mágico generado', 'Magic link generated'));
                   }
                 }}
                 className="px-3.5 py-2 rounded-lg bg-blue-600 text-white font-semibold flex items-center gap-1.5 cursor-pointer"
@@ -183,7 +198,7 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => showToast('ok', 'Login email queued')}
+                onClick={() => showToast('ok', L('E-mail de acesso enfileirado', 'Correo de acceso en cola', 'Login email queued'))}
                 className="px-3.5 py-2 rounded-lg border border-slate-200 font-semibold cursor-pointer"
               >
                 {t.labels.sendLoginEmail}
@@ -210,9 +225,9 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
                 const d = (await res.json()) as { portal: CrmPortalState };
                 setPortal(d.portal);
                 setInviteEmail('');
-                showToast('ok', 'Portal invite sent');
+                showToast('ok', L('Convite enviado ao portal', 'Invitación enviada al portal', 'Portal invite sent'));
               } else {
-                showToast('error', 'Enter a valid email');
+                showToast('error', L('Informe um e-mail válido', 'Introduce un correo válido', 'Enter a valid email'));
               }
             }}
             className="bg-white border border-slate-200 rounded-xl p-5 space-y-3"
@@ -222,14 +237,14 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
               type="email"
               value={inviteEmail}
               onChange={(e) => setInviteEmail(e.target.value)}
-              placeholder="client@example.com"
+              placeholder={L('cliente@exemplo.com', 'cliente@ejemplo.com', 'client@example.com')}
               className="w-full px-3 py-2 rounded-lg border border-slate-200"
             />
             <button
               type="submit"
               className="w-full py-2 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer"
             >
-              Invite
+              {L('Convidar', 'Invitar', 'Invite')}
             </button>
           </form>
         </div>
@@ -257,7 +272,11 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
               {courseKpis.hasSampleData && (
                 <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-blue-900 font-semibold">
-                    Sample course data is active for preview.
+                    {L(
+                      'Dados de exemplo ativos para visualização.',
+                      'Datos de ejemplo activos para vista previa.',
+                      'Sample course data is active for preview.',
+                    )}
                   </span>
                   <div className="flex gap-2">
                     <button
@@ -275,7 +294,7 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
                           headers,
                         });
                         if (res.ok) {
-                          showToast('ok', 'Sample data cleared');
+                          showToast('ok', L('Dados de exemplo removidos', 'Datos de ejemplo eliminados', 'Sample data cleared'));
                           void loadCurrent('courses');
                         }
                       }}
@@ -289,12 +308,12 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
 
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
                 {[
-                  ['Revenue Generated', fmtMoney(courseKpis.revenueGeneratedCents)],
-                  ['Total Checkouts', courseKpis.totalCheckouts],
-                  ['Upsell Conversions', courseKpis.upsellConversions],
-                  ['Average Order Value', fmtMoney(courseKpis.aovCents)],
-                  ['AOV per User', fmtMoney(courseKpis.aovPerUserCents)],
-                  ['Highest Order Value', fmtMoney(courseKpis.highestOrderValueCents)],
+                  [L('Receita Gerada', 'Ingresos Generados', 'Revenue Generated'), fmtMoney(courseKpis.revenueGeneratedCents)],
+                  [L('Total de Checkouts', 'Total de Checkouts', 'Total Checkouts'), courseKpis.totalCheckouts],
+                  [L('Conversões de Upsell', 'Conversiones de Upsell', 'Upsell Conversions'), courseKpis.upsellConversions],
+                  [L('Ticket Médio', 'Valor Promedio', 'Average Order Value'), fmtMoney(courseKpis.aovCents)],
+                  [L('Ticket por Usuário', 'Valor por Usuario', 'AOV per User'), fmtMoney(courseKpis.aovPerUserCents)],
+                  [L('Maior Pedido', 'Pedido Más Alto', 'Highest Order Value'), fmtMoney(courseKpis.highestOrderValueCents)],
                 ].map(([label, val]) => (
                   <div key={String(label)} className="bg-white border border-slate-200 rounded-xl p-3.5">
                     <div className="text-[11px] font-semibold text-slate-500">{label}</div>
@@ -304,7 +323,7 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
               </div>
 
               <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2.5">
-                <div className="font-bold text-slate-900">Course Progress Funnel</div>
+                <div className="font-bold text-slate-900">{L('Funil de Progresso do Curso', 'Embudo de Progreso del Curso', 'Course Progress Funnel')}</div>
                 {courseKpis.funnelStages.map((stage) => (
                   <div key={stage.label} className="space-y-1">
                     <div className="flex justify-between text-[11px]">
@@ -338,7 +357,7 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
                   });
                   if (res.ok) {
                     setNewCourseTitle('');
-                    showToast('ok', 'Course created');
+                    showToast('ok', L('Curso criado', 'Curso creado', 'Course created'));
                     void loadCurrent('courses');
                   }
                 }}
@@ -348,7 +367,7 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
                   type="text"
                   value={newCourseTitle}
                   onChange={(e) => setNewCourseTitle(e.target.value)}
-                  placeholder="Course title"
+                  placeholder={L('Título do curso', 'Título del curso', 'Course title')}
                   className="flex-1 px-3 py-2 rounded-lg border border-slate-200"
                 />
                 <button
@@ -361,18 +380,120 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
               </form>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {courses.map((c) => (
-                  <div key={c.id} className="bg-white border border-slate-200 rounded-xl p-4 space-y-1.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="font-bold text-slate-900">{c.title}</div>
-                      <span className="px-1.5 py-0.5 rounded bg-slate-100 uppercase text-[10px]">
-                        {c.theme}
-                      </span>
-                    </div>
+                  <div key={c.id} className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
+                    {editingCourseId === c.id ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="text"
+                          value={editingCourseTitle}
+                          onChange={(e) => setEditingCourseTitle(e.target.value)}
+                          className="flex-1 min-w-[140px] px-2.5 py-1 rounded border border-slate-300"
+                        />
+                        <select
+                          value={editingCourseTheme}
+                          onChange={(e) => setEditingCourseTheme(e.target.value as 'neo' | 'classic' | 'marathon')}
+                          className="px-2 py-1 rounded border border-slate-300 bg-white"
+                        >
+                          <option value="neo">Neo</option>
+                          <option value="classic">Classic</option>
+                          <option value="marathon">Marathon</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!editingCourseTitle.trim()) return;
+                            const res = await apiFetch(`${apiBase}/courses/${c.id}`, {
+                              method: 'PATCH',
+                              headers,
+                              body: JSON.stringify({ title: editingCourseTitle.trim(), theme: editingCourseTheme }),
+                            });
+                            if (res.ok) {
+                              const d = (await res.json()) as { course: CrmCourseProduct };
+                              setCourses(courses.map((x) => (x.id === c.id ? d.course : x)));
+                              setEditingCourseId(null);
+                              showToast('ok', L('Curso atualizado', 'Curso actualizado', 'Course updated'));
+                            } else {
+                              showToast('error', L('Falha ao atualizar curso', 'Error al actualizar curso', 'Failed to update course'));
+                            }
+                          }}
+                          className="p-1.5 rounded bg-emerald-600 text-white cursor-pointer"
+                          aria-label={L('Salvar', 'Guardar', 'Save')}
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingCourseId(null)}
+                          className="p-1.5 rounded border border-slate-200 cursor-pointer"
+                          aria-label={L('Cancelar', 'Cancelar', 'Cancel')}
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="font-bold text-slate-900">{c.title}</div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="px-1.5 py-0.5 rounded bg-slate-100 uppercase text-[10px]">
+                            {c.theme}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingCourseId(c.id);
+                              setEditingCourseTitle(c.title);
+                              setEditingCourseTheme((c.theme as 'neo' | 'classic' | 'marathon') || 'neo');
+                            }}
+                            className="p-1 rounded border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                            aria-label={L('Editar curso', 'Editar curso', 'Edit course')}
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                          {confirmDeleteCourseId === c.id ? (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await apiFetch(`${apiBase}/courses/${c.id}`, {
+                                    method: 'DELETE',
+                                    headers,
+                                  });
+                                  if (res.ok) {
+                                    setCourses(courses.filter((x) => x.id !== c.id));
+                                    setConfirmDeleteCourseId(null);
+                                    showToast('ok', L('Curso excluído', 'Curso eliminado', 'Course deleted'));
+                                  }
+                                }}
+                                className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                              >
+                                {L('Confirmar', 'Confirmar', 'Confirm')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteCourseId(null)}
+                                className="px-1.5 py-0.5 rounded border border-slate-200 text-[10px] cursor-pointer"
+                              >
+                                {L('Cancelar', 'Cancelar', 'Cancel')}
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteCourseId(c.id)}
+                              className="p-1 rounded border border-slate-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              aria-label={L('Excluir curso', 'Eliminar curso', 'Delete course')}
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
                     <div className="text-slate-500">
-                      {c.modulesCount} modules | {c.lessonsCount} lessons | {c.studentsCount} students
+                      {c.modulesCount} {L('módulos', 'módulos', 'modules')} | {c.lessonsCount} {L('aulas', 'lecciones', 'lessons')} | {c.studentsCount} {L('alunos', 'alumnos', 'students')}
                     </div>
                     <div className="flex justify-between pt-1">
-                      <span>Completion: {c.completionRate}%</span>
+                      <span>{L('Conclusão', 'Finalización', 'Completion')}: {c.completionRate}%</span>
                       <span className="font-semibold text-emerald-700">{fmtMoney(c.revenueCents)}</span>
                     </div>
                   </div>
@@ -400,7 +521,11 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
 
           {coursesSub === 'settings' && (
             <div className="bg-white border border-slate-200 rounded-xl p-5 text-slate-600">
-              Site details, custom domain sync, welcome/drip emails, and mobile app settings are linked to your Client Portal and Turbo-Static edge domains.
+              {L(
+                'Detalhes do site, sincronização de domínio personalizado, e-mails de boas-vindas/drip e configurações do aplicativo móvel estão vinculados ao seu Portal do Cliente e aos domínios edge do Turbo-Static.',
+                'Los detalles del sitio, la sincronización de dominio personalizado, los correos de bienvenida/drip y la configuración de la app móvil están vinculados a tu Portal del Cliente y a los dominios edge de Turbo-Static.',
+                'Site details, custom domain sync, welcome/drip emails, and mobile app settings are linked to your Client Portal and Turbo-Static edge domains.',
+              )}
             </div>
           )}
         </div>
@@ -419,7 +544,7 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
               });
               if (res.ok) {
                 setNewGroupName('');
-                showToast('ok', 'Community group created');
+                showToast('ok', L('Grupo da comunidade criado', 'Grupo de comunidad creado', 'Community group created'));
                 void loadCurrent('communities');
               }
             }}
@@ -429,7 +554,7 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
               type="text"
               value={newGroupName}
               onChange={(e) => setNewGroupName(e.target.value)}
-              placeholder="Community group name"
+              placeholder={L('Nome do grupo da comunidade', 'Nombre del grupo de comunidad', 'Community group name')}
               className="flex-1 px-3 py-2 rounded-lg border border-slate-200"
             />
             <button
@@ -443,25 +568,123 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {groups.map((g) => (
               <div key={g.id} className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                      <Users className="w-4 h-4 text-blue-600" />
-                      {g.name}
+                {editingGroupId === g.id ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={editingGroupName}
+                      onChange={(e) => setEditingGroupName(e.target.value)}
+                      className="flex-1 min-w-[140px] px-2.5 py-1 rounded border border-slate-300"
+                    />
+                    <select
+                      value={editingGroupPrivacy}
+                      onChange={(e) => setEditingGroupPrivacy(e.target.value as 'public' | 'private' | 'paid')}
+                      className="px-2 py-1 rounded border border-slate-300 bg-white"
+                    >
+                      <option value="public">{L('Público', 'Público', 'Public')}</option>
+                      <option value="private">{L('Privado', 'Privado', 'Private')}</option>
+                      <option value="paid">{L('Pago', 'Pago', 'Paid')}</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!editingGroupName.trim()) return;
+                        const res = await apiFetch(`${apiBase}/communities/${g.id}`, {
+                          method: 'PATCH',
+                          headers,
+                          body: JSON.stringify({ name: editingGroupName.trim(), privacy: editingGroupPrivacy }),
+                        });
+                        if (res.ok) {
+                          const d = (await res.json()) as { group: CrmCommunityGroup };
+                          setGroups(groups.map((x) => (x.id === g.id ? d.group : x)));
+                          setEditingGroupId(null);
+                          showToast('ok', L('Grupo atualizado', 'Grupo actualizado', 'Group updated'));
+                        }
+                      }}
+                      className="p-1.5 rounded bg-emerald-600 text-white cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingGroupId(null)}
+                      className="p-1.5 rounded border border-slate-200 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                        <Users className="w-4 h-4 text-blue-600" />
+                        {g.name}
+                      </div>
+                      <div className="text-slate-500 mt-0.5">
+                        {g.membersCount} {L('membros', 'miembros', 'members')} | {g.postsCount} posts | {g.channels.join(', ')}
+                      </div>
                     </div>
-                    <div className="text-slate-500 mt-0.5">
-                      {g.membersCount} members | {g.postsCount} posts | {g.channels.join(', ')}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="px-2 py-0.5 rounded bg-slate-100 uppercase text-[10px] font-bold">
+                        {g.privacy}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingGroupId(g.id);
+                          setEditingGroupName(g.name);
+                          setEditingGroupPrivacy(g.privacy);
+                        }}
+                        className="p-1 rounded border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                        aria-label={L('Editar grupo', 'Editar grupo', 'Edit group')}
+                      >
+                        <Pencil className="w-3 h-3" />
+                      </button>
+                      {confirmDeleteGroupId === g.id ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await apiFetch(`${apiBase}/communities/${g.id}`, {
+                                method: 'DELETE',
+                                headers,
+                              });
+                              if (res.ok) {
+                                setGroups(groups.filter((x) => x.id !== g.id));
+                                setConfirmDeleteGroupId(null);
+                                showToast('ok', L('Grupo excluído', 'Grupo eliminado', 'Group deleted'));
+                              }
+                            }}
+                            className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                          >
+                            {L('Confirmar', 'Confirmar', 'Confirm')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteGroupId(null)}
+                            className="px-1.5 py-0.5 rounded border border-slate-200 text-[10px] cursor-pointer"
+                          >
+                            {L('Cancelar', 'Cancelar', 'Cancel')}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteGroupId(g.id)}
+                          className="p-1 rounded border border-slate-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          aria-label={L('Excluir grupo', 'Eliminar grupo', 'Delete group')}
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
                     </div>
                   </div>
-                  <span className="px-2 py-0.5 rounded bg-slate-100 uppercase text-[10px] font-bold">
-                    {g.privacy}
-                  </span>
-                </div>
+                )}
                 {g.leaderboard.length > 0 && (
                   <div className="border-t border-slate-100 pt-2.5 space-y-1.5">
                     <div className="font-semibold text-slate-700 flex items-center gap-1">
                       <Trophy className="w-3.5 h-3.5 text-amber-500" />
-                      Leaderboard
+                      {L('Ranking', 'Clasificación', 'Leaderboard')}
                     </div>
                     {g.leaderboard.map((row) => (
                       <div key={row.memberName} className="flex justify-between text-[11px]">
@@ -500,7 +723,7 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
                 setCredTitle('');
                 setCredRecipient('');
                 setCredEmail('');
-                showToast('ok', 'Certificate issued');
+                showToast('ok', L('Certificado emitido', 'Certificado emitido', 'Certificate issued'));
                 void loadCurrent('credentials');
               }
             }}
@@ -510,21 +733,21 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
               type="text"
               value={credTitle}
               onChange={(e) => setCredTitle(e.target.value)}
-              placeholder="Certificate title"
+              placeholder={L('Título do certificado', 'Título del certificado', 'Certificate title')}
               className="flex-1 min-w-[160px] px-3 py-2 rounded-lg border border-slate-200"
             />
             <input
               type="text"
               value={credRecipient}
               onChange={(e) => setCredRecipient(e.target.value)}
-              placeholder="Recipient name"
+              placeholder={L('Nome do aluno', 'Nombre del destinatario', 'Recipient name')}
               className="px-3 py-2 rounded-lg border border-slate-200"
             />
             <input
               type="email"
               value={credEmail}
               onChange={(e) => setCredEmail(e.target.value)}
-              placeholder="Recipient email"
+              placeholder={L('E-mail do aluno', 'Correo del destinatario', 'Recipient email')}
               className="px-3 py-2 rounded-lg border border-slate-200"
             />
             <button
@@ -537,22 +760,134 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {credentials.map((cr) => (
-              <div key={cr.id} className="bg-white border border-slate-200 rounded-xl p-4 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-900 flex items-center gap-1.5">
-                    <Award className="w-4 h-4 text-emerald-600" />
-                    {cr.title}
-                  </span>
-                  <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">
-                    {cr.verificationCode}
-                  </span>
-                </div>
-                <div className="text-slate-600">
-                  {cr.recipientName} ({cr.recipientEmail})
-                </div>
-                <div className="text-[11px] font-mono text-slate-400">
-                  /api/public/verify/certificate/{cr.verificationCode}
-                </div>
+              <div key={cr.id} className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
+                {editingCredId === cr.id ? (
+                  <div className="space-y-2">
+                    <input
+                      type="text"
+                      value={editingCredTitle}
+                      onChange={(e) => setEditingCredTitle(e.target.value)}
+                      className="w-full px-2.5 py-1 rounded border border-slate-300"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        type="text"
+                        value={editingCredRecipient}
+                        onChange={(e) => setEditingCredRecipient(e.target.value)}
+                        className="flex-1 px-2.5 py-1 rounded border border-slate-300"
+                      />
+                      <input
+                        type="email"
+                        value={editingCredEmail}
+                        onChange={(e) => setEditingCredEmail(e.target.value)}
+                        className="flex-1 px-2.5 py-1 rounded border border-slate-300"
+                      />
+                    </div>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!editingCredTitle.trim()) return;
+                          const res = await apiFetch(`${apiBase}/credentials/${cr.id}`, {
+                            method: 'PATCH',
+                            headers,
+                            body: JSON.stringify({
+                              title: editingCredTitle.trim(),
+                              recipientName: editingCredRecipient.trim(),
+                              recipientEmail: editingCredEmail.trim(),
+                            }),
+                          });
+                          if (res.ok) {
+                            const d = (await res.json()) as { credential: CrmCredentialRecord };
+                            setCredentials(credentials.map((x) => (x.id === cr.id ? d.credential : x)));
+                            setEditingCredId(null);
+                            showToast('ok', L('Certificado atualizado', 'Certificado actualizado', 'Certificate updated'));
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold cursor-pointer"
+                      >
+                        {L('Salvar', 'Guardar', 'Save')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingCredId(null)}
+                        className="px-2.5 py-1 rounded border border-slate-200 cursor-pointer"
+                      >
+                        {L('Cancelar', 'Cancelar', 'Cancel')}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                        <Award className="w-4 h-4 text-emerald-600" />
+                        {cr.title}
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">
+                          {cr.verificationCode}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCredId(cr.id);
+                            setEditingCredTitle(cr.title);
+                            setEditingCredRecipient(cr.recipientName);
+                            setEditingCredEmail(cr.recipientEmail);
+                          }}
+                          className="p-1 rounded border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                          aria-label={L('Editar certificado', 'Editar certificado', 'Edit certificate')}
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                        {confirmDeleteCredId === cr.id ? (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await apiFetch(`${apiBase}/credentials/${cr.id}`, {
+                                  method: 'DELETE',
+                                  headers,
+                                });
+                                if (res.ok) {
+                                  setCredentials(credentials.filter((x) => x.id !== cr.id));
+                                  setConfirmDeleteCredId(null);
+                                  showToast('ok', L('Certificado excluído', 'Certificado eliminado', 'Certificate deleted'));
+                                }
+                              }}
+                              className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-semibold cursor-pointer"
+                            >
+                              {L('Confirmar', 'Confirmar', 'Confirm')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteCredId(null)}
+                              className="px-1.5 py-0.5 rounded border border-slate-200 text-[10px] cursor-pointer"
+                            >
+                              {L('Cancelar', 'Cancelar', 'Cancel')}
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteCredId(cr.id)}
+                            className="p-1 rounded border border-slate-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            aria-label={L('Excluir certificado', 'Eliminar certificado', 'Delete certificate')}
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="text-slate-600">
+                      {cr.recipientName} ({cr.recipientEmail})
+                    </div>
+                    <div className="text-[11px] font-mono text-slate-400">
+                      /api/public/verify/certificate/{cr.verificationCode}
+                    </div>
+                  </>
+                )}
               </div>
             ))}
           </div>
@@ -569,14 +904,14 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
                   {item.title}
                 </div>
                 <div className="text-slate-500 mt-0.5">
-                  {item.category} | {item.type} | {item.subscribers} subscribers
+                  {item.category} | {item.type} | {item.subscribers} {L('assinantes', 'suscriptores', 'subscribers')}
                 </div>
               </div>
               <div className="text-right">
                 <div className="font-bold text-slate-900">{item.priceLabel}</div>
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700">
                   <Globe className="w-3 h-3" />
-                  {item.listed ? 'Listed' : 'Draft'}
+                  {item.listed ? L('Listado', 'Listado', 'Listed') : L('Rascunho', 'Borrador', 'Draft')}
                 </span>
               </div>
             </div>
