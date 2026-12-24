@@ -93,9 +93,9 @@
       "id": "S10-MARKETING-SITES-TURBO",
       "order": 10,
       "title": "Marketing (9 Abas: Social Planner, Emails, Snippets, Countdown Timers, Trigger Links, Affiliate Manager, Brand Boards sync Turbo-Static, Ad Manager, Prospecting) + Sites (13 Abas + Settings via Turbo-Static SSO Embed e Webhooks HMAC)",
-      "status": "pending",
-      "commit": null,
-      "completedAt": null
+      "status": "completed",
+      "commit": "129f0ac",
+      "completedAt": "2026-12-24T11:36:30Z"
     },
     {
       "id": "S11-MEMBERSHIPS-MEDIA-REP-MKT",
