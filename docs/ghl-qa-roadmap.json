@@ -57,9 +57,9 @@
       "id": "QA-06-MARKETING-SITES-TURBOSTATIC",
       "order": 6,
       "title": "QA Profundo e CRUD Completo (API+UI): Marketing (Social Planner GHL + CRUD em todas 9 Abas), Sites (CRUD em todas 13 Abas + Templates Library) e Ponte Real SSO/HMAC com Turbo-Static",
-      "status": "pending",
-      "commit": null,
-      "completedAt": null
+      "status": "completed",
+      "commit": "bb26941",
+      "completedAt": "2026-12-24T21:41:16Z"
     },
     {
       "id": "QA-07-MEMBERSHIPS-MEDIA-REP-REPORTING-MKT-SETTINGS-AGENCY",
