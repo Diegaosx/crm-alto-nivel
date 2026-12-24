@@ -73,9 +73,9 @@
       "id": "QA-08-POSTGRES-UNIFICATION-SECURITY-E2E",
       "order": 8,
       "title": "Migracao Unificada dos Stores S04-S12 para PostgreSQL (com migracao automatica de DATA_DIR), Auditoria de Seguranca/CSP crm.hubagy.com e Suite Smoke E2E Producao",
-      "status": "pending",
-      "commit": null,
-      "completedAt": null
+      "status": "completed",
+      "commit": "d8e68a9",
+      "completedAt": "2026-12-24T22:34:26Z"
     }
   ]
 }

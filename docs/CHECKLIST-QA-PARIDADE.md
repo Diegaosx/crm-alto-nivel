@@ -16,7 +16,7 @@
 | `QA-05` | QA Profundo: Pagamentos (11 Abas + 7 Settings), Automacao (Canvas), AI Studio e Agentes IA | `completed` | `885fa19` | `2026-12-24T21:08:01Z` |
 | `QA-06` | QA Profundo: Marketing (Social Planner GHL), Sites (13 Abas) e Bridge Turbo-Static | `completed` | `bb26941` | `2026-12-24T21:41:16Z` |
 | `QA-07` | QA Profundo: Membros, Midia, Reputacao, Relatorios, Marketplace, Settings (22) e Agencia (20+21) | `completed` | `7b5d3e3` | `2026-12-24T22:10:29Z` |
-| `QA-08` | Persistencia PostgreSQL Unificada (S04–S12), Seguranca Final e Smoke E2E Producao | `pending` | — | — |
+| `QA-08` | Persistencia PostgreSQL Unificada (S04–S12), Seguranca Final e Smoke E2E Producao | `completed` | `d8e68a9` | `2026-12-24T22:34:26Z` |
 
 ---
 
@@ -74,7 +74,7 @@
 - [x] Validar `npm run lint && npm test && npm run build`
 
 ### `QA-08` — Persistencia PostgreSQL Unificada (S04–S12), Seguranca e Verificacao E2E Producao
-- [ ] Unificar persistencia dos stores S04–S12 em PostgreSQL via `pgDriver` com migracao automatica de `env.DATA_DIR/*.json` e fallback seguro
-- [ ] Auditar headers de seguranca, CSP para `crm.hubagy.com` e `turbo-static.hubagy.com`, RBAC, isolamento tenant e audit logs
-- [ ] Adicionar suite smoke E2E cobrindo todas as rotas criticas S01–S12 + confirmar workflow GHCR Docker limpo
-- [ ] Validar `npm run lint && npm test && npm run build` e concluir handoff final
+- [x] Unificar persistencia dos stores S04–S12 em PostgreSQL via `pgDriver` com migracao automatica de `env.DATA_DIR/*.json` e fallback seguro
+- [x] Auditar headers de seguranca, CSP para `crm.hubagy.com` e `turbo-static.hubagy.com`, RBAC, isolamento tenant e audit logs
+- [x] Adicionar suite smoke E2E cobrindo todas as rotas criticas S01–S12 + confirmar workflow GHCR Docker limpo
+- [x] Validar `npm run lint && npm test && npm run build` e concluir handoff final
