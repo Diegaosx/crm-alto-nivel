@@ -86,11 +86,11 @@
       "title": "Correcao Perda de Dados S06/S07, Boot Lazy PostgresRepository, Erro SQL sem Sobrescrita, Fail-Fast/Readiness PG, Shutdown Flush dbRepo/crmStore, Fila Segura, Caps de Memoria e TLS PG",
       "severityScope": ["CRITICAL", "HIGH", "MEDIUM"],
       "findingIds": ["REL-02", "REL-03", "REL-04", "REL-06", "REL-07", "REL-08", "REL-10", "REL-13", "M-02"],
-      "status": "pending",
-      "attempts": 0,
+      "status": "completed",
+      "attempts": 1,
       "lastError": null,
-      "commit": null,
-      "completedAt": null
+      "commit": "f822c04",
+      "completedAt": "2026-12-25T07:40:16Z"
     },
     {
       "id": "SEC-07-FRONTEND-AUTH-BOOKING-ERRORS",

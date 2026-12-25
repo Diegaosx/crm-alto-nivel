@@ -14,7 +14,7 @@
 | `SEC-03` | Isolamento Audit Logs/Métricas, IDOR SSO Turbo-Static, Storage Privado, RBAC `onlyAssignedData`/Roles e Uploads | `completed` | 1 | `ec355e4` | `2026-12-25T06:15:38Z` |
 | `SEC-04` | Faturas/Wallet/Contratos, Workflow Webhook Fail-Closed, SSRF Centralizado, XSS/Mass Assignment, Cripto e CSV | `completed` | 1 | `9a41456` | `2026-12-25T06:48:00Z` |
 | `SEC-05` | Rate Limiters em Camadas (Auth/Public/AI+Spending/Uploads/Exports/Webhooks), Redis Store e `TRUST_PROXY` | `completed` | 1 | `a6e6d31` | `2026-12-25T07:15:50Z` |
-| `SEC-06` | Persistência PostgreSQL (`S06`/`S07`, Cold Start, Erros SQL, Readiness, Shutdown Flush, Fila, Caps e TLS) | `pending` | 0 | — | — |
+| `SEC-06` | Persistência PostgreSQL (`S06`/`S07`, Cold Start, Erros SQL, Readiness, Shutdown Flush, Fila, Caps e TLS) | `completed` | 1 | `f822c04` | `2026-12-25T07:40:16Z` |
 | `SEC-07` | Interceptor `401` em `apiFetch`, `/widget/booking/:slug`, Erros/AbortController nas Views, Iframe URL e CORS | `pending` | 0 | — | — |
 | `SEC-08` | Dockerfile Non-Root sem Source Maps, Gate CI no `docker-publish.yml`, Suíte Final e Encerramento Autônomo | `pending` | 0 | — | — |
 
@@ -63,11 +63,11 @@
 - [x] Adicionar suíte `sec05-rate-limiting-abuse.test.ts` e validar `npm run lint && npm test && npm run build`
 
 ### `SEC-06` — Persistência PostgreSQL, Confiabilidade e Memória
-- [ ] Corrigir perda de dados local em `crmS06Store` e `crmS07Store` e adiar seed local no `PostgresRepository` até após hidratação PG
-- [ ] Propagar erros SQL em `loadSnapshot`/`loadModuleState` (sem sobrescrever dados com seed), adicionar retry/fail-fast de PG e ping real em `/healthz`/`/readyz`
-- [ ] Aguardar `flushToPostgres()` de `dbRepo` e `crmStore` no `shutdown()`, corrigir perda/concorrência de fila em `PgModulePersistenceCoordinator`, evitar I/O síncrono redundante e proteger `crmS11Store.flushSync`
-- [ ] Adicionar controle de versão/conflito otimista, ring-buffer caps em S04/S08/S09/S10/S11 e `rejectUnauthorized: true` por padrão no TLS do PostgreSQL
-- [ ] Adicionar suíte `sec06-persistence-reliability.test.ts` e validar `npm run lint && npm test && npm run build`
+- [x] Corrigir perda de dados local em `crmS06Store` e `crmS07Store` e adiar seed local no `PostgresRepository` até após hidratação PG
+- [x] Propagar erros SQL em `loadSnapshot`/`loadModuleState` (sem sobrescrever dados com seed), adicionar retry/fail-fast de PG e ping real em `/healthz`/`/readyz`
+- [x] Aguardar `flushToPostgres()` de `dbRepo` e `crmStore` no `shutdown()`, corrigir perda/concorrência de fila em `PgModulePersistenceCoordinator`, evitar I/O síncrono redundante e proteger `crmS11Store.flushSync`
+- [x] Adicionar controle de versão/conflito otimista, ring-buffer caps em S04/S08/S09/S10/S11 e `rejectUnauthorized: true` por padrão no TLS do PostgreSQL
+- [x] Adicionar suíte `sec06-persistence-reliability.test.ts` e validar `npm run lint && npm test && npm run build`
 
 ### `SEC-07` — Frontend SPA Admin, Booking Embed e CORS
 - [ ] Implementar interceptor `401` single-flight com refresh de token em `apps/admin/src/api.ts`
