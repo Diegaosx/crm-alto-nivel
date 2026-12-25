@@ -15,7 +15,7 @@
 | `SEC-04` | Faturas/Wallet/Contratos, Workflow Webhook Fail-Closed, SSRF Centralizado, XSS/Mass Assignment, Cripto e CSV | `completed` | 1 | `9a41456` | `2026-12-25T06:48:00Z` |
 | `SEC-05` | Rate Limiters em Camadas (Auth/Public/AI+Spending/Uploads/Exports/Webhooks), Redis Store e `TRUST_PROXY` | `completed` | 1 | `a6e6d31` | `2026-12-25T07:15:50Z` |
 | `SEC-06` | Persistência PostgreSQL (`S06`/`S07`, Cold Start, Erros SQL, Readiness, Shutdown Flush, Fila, Caps e TLS) | `completed` | 1 | `f822c04` | `2026-12-25T07:40:16Z` |
-| `SEC-07` | Interceptor `401` em `apiFetch`, `/widget/booking/:slug`, Erros/AbortController nas Views, Iframe URL e CORS | `pending` | 0 | — | — |
+| `SEC-07` | Interceptor `401` em `apiFetch`, `/widget/booking/:slug`, Erros/AbortController nas Views, Iframe URL e CORS | `completed` | 1 | `1df9302` | `2026-12-25T08:13:04Z` |
 | `SEC-08` | Dockerfile Non-Root sem Source Maps, Gate CI no `docker-publish.yml`, Suíte Final e Encerramento Autônomo | `pending` | 0 | — | — |
 
 ## Sub-Etapas de Auto-Cura Criadas Automaticamente (se houver falhas)
@@ -70,11 +70,11 @@
 - [x] Adicionar suíte `sec06-persistence-reliability.test.ts` e validar `npm run lint && npm test && npm run build`
 
 ### `SEC-07` — Frontend SPA Admin, Booking Embed e CORS
-- [ ] Implementar interceptor `401` single-flight com refresh de token em `apps/admin/src/api.ts`
-- [ ] Implementar rota pública funcional `/widget/booking/:slug` (com i18n `pt-BR`, `es`, `en`)
-- [ ] Substituir erros silenciados e adicionar `AbortController` + estados de erro/retry nas views do admin
-- [ ] Validar `ssoModal.redirectUrl` no iframe Turbo-Static e ajustar CORS (`PUT` permitido, remover fallback por `Host`)
-- [ ] Validar `npm run lint && npm test && npm run build`
+- [x] Implementar interceptor `401` single-flight com refresh de token em `apps/admin/src/api.ts`
+- [x] Implementar rota pública funcional `/widget/booking/:slug` (com i18n `pt-BR`, `es`, `en`)
+- [x] Substituir erros silenciados e adicionar `AbortController` + estados de erro/retry nas views do admin
+- [x] Validar `ssoModal.redirectUrl` no iframe Turbo-Static e ajustar CORS (`PUT` permitido, remover fallback por `Host`)
+- [x] Validar `npm run lint && npm test && npm run build`
 
 ### `SEC-08` — Docker Non-Root, Gate de CI e Verificação Final
 - [ ] Rodar `Dockerfile` como `USER node`, remover `*.map` da imagem de produção e alinhar `API_PORT`/`PORT` no `HEALTHCHECK`

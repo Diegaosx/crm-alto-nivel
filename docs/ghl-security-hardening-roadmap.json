@@ -99,11 +99,11 @@
       "title": "Interceptor 401 Single-Flight em apiFetch, Rota Publica /widget/booking/:slug, Tratamento Explicito de Erros + AbortController nas Views Admin, Validacao Iframe URL e CORS PUT/Host",
       "severityScope": ["HIGH", "MEDIUM", "LOW"],
       "findingIds": ["REL-11", "REL-14", "REL-15", "REL-17", "L-02-CORS"],
-      "status": "pending",
-      "attempts": 0,
+      "status": "completed",
+      "attempts": 1,
       "lastError": null,
-      "commit": null,
-      "completedAt": null
+      "commit": "1df9302",
+      "completedAt": "2026-12-25T08:13:04Z"
     },
     {
       "id": "SEC-08-DOCKER-CI-HARDENING-FINAL-AUDIT",
