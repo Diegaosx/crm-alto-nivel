@@ -1161,7 +1161,7 @@ class PostgresRepository {
     target.twoFactorBackupHashes = backupHashes;
     target.twoFactorLastStep = matchedStep;
     target.updatedAt = new Date().toISOString();
-    target.tokenVersion = (target.tokenVersion ?? 0) + 1;
+    this.bumpTokenVersion(target);
     this.persist();
     return this.toPublicUser(target);
   }
@@ -1193,7 +1193,7 @@ class PostgresRepository {
     target.twoFactorBackupHashes = [];
     target.twoFactorLastStep = null;
     target.updatedAt = new Date().toISOString();
-    target.tokenVersion = (target.tokenVersion ?? 0) + 1;
+    this.bumpTokenVersion(target);
     this.persist();
     return this.toPublicUser(target);
   }

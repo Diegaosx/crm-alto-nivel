@@ -88,11 +88,17 @@ interface StoredAgencyRecord extends Omit<CrmAgency, 'hasStripeConnect'> {
   stripeConnectEncrypted: string | null;
 }
 
+interface UserLocationPreference {
+  pinnedLocationIds: string[];
+  defaultLocationId: string | null;
+}
+
 interface CrmDatabaseState {
   agencies: StoredAgencyRecord[];
   agencyMembers: CrmAgencyMember[];
   locations: CrmLocation[];
   locationMembers: CrmLocationMember[];
+  userLocationPreferences: Record<string, UserLocationPreference>;
   wallets: CrmWallet[];
   walletTransactions: CrmWalletTransaction[];
   onboardingStates: CrmOnboardingState[];
@@ -146,6 +152,7 @@ function createEmptyState(): CrmDatabaseState {
     agencyMembers: [],
     locations: [],
     locationMembers: [],
+    userLocationPreferences: {},
     wallets: [],
     walletTransactions: [],
     onboardingStates: [],
@@ -273,6 +280,16 @@ function createDemoSeedState(): CrmDatabaseState {
         updatedAt: nowIso,
       },
     ],
+    userLocationPreferences: {
+      usr_admin_01: {
+        pinnedLocationIds: [locationId],
+        defaultLocationId: locationId,
+      },
+      usr_client_01: {
+        pinnedLocationIds: [],
+        defaultLocationId: locationId,
+      },
+    },
     wallets: [
       {
         id: walletId,
@@ -938,85 +955,107 @@ export class CrmMultiTenantStore {
     return true;
   }
 
-  public toggleLocationPin(locationId: string, userId: string, pinned: boolean): CrmLocationMember | null {
-    let member = this.state.locationMembers.find(
-      (m) => m.locationId === locationId && m.userId === userId
-    );
-    if (!member) {
-      const loc = this.state.locations.find((l) => l.id === locationId);
-      if (!loc) return null;
-      const nowIso = new Date().toISOString();
-      member = {
-        id: generateId('lm'),
-        locationId,
-        userId,
-        role: 'ACCOUNT_ADMIN',
-        permissions: buildDefaultLocationPermissions('ACCOUNT_ADMIN'),
-        onlyAssignedData: false,
-        extension: null,
-        workingHours: {},
-        emailSignature: '',
-        isDefaultLocation: false,
-        isPinned: pinned,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      };
-      this.state.locationMembers.push(member);
-      this.schedulePersist();
-      return { ...member };
+  private ensureUserLocationPreference(userId: string): UserLocationPreference {
+    if (!this.state.userLocationPreferences) {
+      this.state.userLocationPreferences = {};
     }
-    member.isPinned = pinned;
-    member.updatedAt = new Date().toISOString();
-    this.schedulePersist();
-    return { ...member };
+    let pref = this.state.userLocationPreferences[userId];
+    if (!pref) {
+      // One-time migration from legacy locationMembers flags without creating any memberships.
+      const pinnedLocationIds: string[] = [];
+      let defaultLocationId: string | null = null;
+      for (const m of this.state.locationMembers) {
+        if (m.userId !== userId) continue;
+        if (m.isPinned && !pinnedLocationIds.includes(m.locationId)) {
+          pinnedLocationIds.push(m.locationId);
+        }
+        if (m.isDefaultLocation) defaultLocationId = m.locationId;
+      }
+      pref = { pinnedLocationIds, defaultLocationId };
+      this.state.userLocationPreferences[userId] = pref;
+    }
+    return pref;
   }
 
-  public setDefaultLocation(locationId: string, userId: string): CrmLocationMember | null {
+  public toggleLocationPin(
+    locationId: string,
+    userId: string,
+    pinned: boolean
+  ): UserLocationPreference | null {
     const loc = this.state.locations.find((l) => l.id === locationId && l.status !== 'deleted');
     if (!loc) return null;
+
+    const pref = this.ensureUserLocationPreference(userId);
+    const exists = pref.pinnedLocationIds.includes(locationId);
+    if (pinned && !exists) {
+      pref.pinnedLocationIds.push(locationId);
+    } else if (!pinned && exists) {
+      pref.pinnedLocationIds = pref.pinnedLocationIds.filter((id) => id !== locationId);
+    }
+
+    // Keep existing membership display flag synchronized if present, but NEVER fabricate a membership row.
+    const existingMember = this.state.locationMembers.find(
+      (m) => m.locationId === locationId && m.userId === userId
+    );
+    if (existingMember) {
+      existingMember.isPinned = pinned;
+      existingMember.updatedAt = new Date().toISOString();
+    }
+
+    this.schedulePersist();
+    return {
+      pinnedLocationIds: [...pref.pinnedLocationIds],
+      defaultLocationId: pref.defaultLocationId,
+    };
+  }
+
+  public setDefaultLocation(locationId: string, userId: string): UserLocationPreference | null {
+    const loc = this.state.locations.find((l) => l.id === locationId && l.status !== 'deleted');
+    if (!loc) return null;
+
+    const pref = this.ensureUserLocationPreference(userId);
+    pref.defaultLocationId = locationId;
+
+    // Keep existing membership display flags synchronized if present, without ever creating new memberships.
     const nowIso = new Date().toISOString();
     for (const m of this.state.locationMembers) {
-      if (m.userId === userId && m.isDefaultLocation) {
-        m.isDefaultLocation = false;
+      if (m.userId !== userId) continue;
+      const shouldBeDefault = m.locationId === locationId;
+      if (m.isDefaultLocation !== shouldBeDefault) {
+        m.isDefaultLocation = shouldBeDefault;
         m.updatedAt = nowIso;
       }
     }
-    let member = this.state.locationMembers.find(
-      (m) => m.locationId === locationId && m.userId === userId
-    );
-    if (!member) {
-      member = {
-        id: generateId('lm'),
-        locationId,
-        userId,
-        role: 'ACCOUNT_ADMIN',
-        permissions: buildDefaultLocationPermissions('ACCOUNT_ADMIN'),
-        onlyAssignedData: false,
-        extension: null,
-        workingHours: {},
-        emailSignature: '',
-        isDefaultLocation: true,
-        isPinned: false,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      };
-      this.state.locationMembers.push(member);
-    } else {
-      member.isDefaultLocation = true;
-      member.updatedAt = nowIso;
-    }
+
     this.schedulePersist();
-    return { ...member };
+    return {
+      pinnedLocationIds: [...pref.pinnedLocationIds],
+      defaultLocationId: pref.defaultLocationId,
+    };
   }
 
   public getUserLocationPreferences(userId: string): {
     pinnedLocationIds: string[];
     defaultLocationId: string | null;
   } {
+    const activeLocationIds = new Set(
+      this.state.locations.filter((l) => l.status !== 'deleted').map((l) => l.id)
+    );
+    const pref = this.state.userLocationPreferences?.[userId];
+    if (pref) {
+      return {
+        pinnedLocationIds: pref.pinnedLocationIds.filter((id) => activeLocationIds.has(id)),
+        defaultLocationId:
+          pref.defaultLocationId && activeLocationIds.has(pref.defaultLocationId)
+            ? pref.defaultLocationId
+            : null,
+      };
+    }
+
     const pinnedLocationIds: string[] = [];
     let defaultLocationId: string | null = null;
     for (const m of this.state.locationMembers) {
-      if (m.userId !== userId) continue;
+      if (m.userId !== userId || !activeLocationIds.has(m.locationId)) continue;
       if (m.isPinned) pinnedLocationIds.push(m.locationId);
       if (m.isDefaultLocation) defaultLocationId = m.locationId;
     }

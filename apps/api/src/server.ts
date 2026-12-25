@@ -6,6 +6,7 @@ import path from 'node:path';
 import QRCode from 'qrcode';
 import { env } from './config/env';
 import { asyncHandler as wrapAsyncHandler } from './utils/async-handler';
+import { AuthenticatedRequest, createAuthMiddlewares } from './security/auth-middleware';
 import {
   signJwt,
   verifyJwt,
@@ -92,19 +93,10 @@ import {
   OAuthProviderId,
   PublicAuthConfig,
   ApiKeyScope,
-  ApiKeyView,
   OrganizationPlan,
   OrganizationRole,
   isValidAdminSpaRoute,
 } from '@kore-base/shared';
-
-interface AuthenticatedRequest extends Request {
-  auth?: JwtClaims;
-  apiKey?: ApiKeyView;
-  authViaCookie?: boolean;
-  rawBody?: Buffer;
-  requestId?: string;
-}
 
 const SESSION_COOKIE_NAME = 'kore_session';
 const REFRESH_COOKIE_NAME = 'kore_refresh';
@@ -567,172 +559,18 @@ async function startServer() {
   // ==========================================================================
   // 5. JWT + SCOPED API KEY (kb_live_...) + DEVICE SESSION & RBAC MIDDLEWARES
   // ==========================================================================
-  const requireAuth = (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    const header = req.headers.authorization;
-    const apiKeyHeader = req.headers['x-api-key'];
-    const rawApiKeyCandidate =
-      typeof apiKeyHeader === 'string' && apiKeyHeader.startsWith('kb_live_')
-        ? apiKeyHeader.trim()
-        : header && header.startsWith('Bearer kb_live_')
-          ? header.slice('Bearer '.length).trim()
-          : '';
-
-    // Branch A: Scoped Machine API Key Authentication (`kb_live_...`)
-    if (rawApiKeyCandidate) {
-      const verifiedKey = dbRepo.verifyScopedApiKey(rawApiKeyCandidate);
-      if (!verifiedKey) {
-        res.status(401).json({ error: 'Invalid, expired, or revoked API key' });
-        return;
-      }
-      const owner = dbRepo.findStoredUserById(verifiedKey.ownerId);
-      if (!owner || owner.status === UserStatus.SUSPENDED) {
-        res.status(403).json({ error: 'API key owner account is suspended or removed' });
-        return;
-      }
-      req.apiKey = verifiedKey;
-      req.auth = {
-        sub: owner.id,
-        email: owner.email,
-        role: owner.role,
-        tv: owner.tokenVersion ?? 0,
-        iat: 0,
-        exp: 0,
-        iss: 'kore-api-key',
-      };
-      next();
-      return;
-    }
-
-    // Branch B: Interactive User JWT (Bearer header or HttpOnly cookie)
-    let token = '';
-    let viaCookie = false;
-
-    if (header && header.startsWith('Bearer ')) {
-      token = header.slice('Bearer '.length).trim();
-    } else {
-      const cookies = parseCookies(req.headers.cookie);
-      if (cookies[SESSION_COOKIE_NAME]) {
-        token = cookies[SESSION_COOKIE_NAME];
-        viaCookie = true;
-      }
-    }
-
-    if (!token) {
-      res.status(401).json({ error: 'Authentication token required' });
-      return;
-    }
-
-    if (viaCookie && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
-      const fetchSite = req.headers['sec-fetch-site'];
-      if (typeof fetchSite === 'string' && fetchSite !== 'same-origin' && fetchSite !== 'none') {
-        res.status(403).json({ error: 'Cross-site cookie request blocked' });
-        return;
-      }
-    }
-
-    const claims = verifyJwt(token, env.JWT_SECRET);
-    if (!claims) {
-      if (viaCookie) clearSessionCookie(res);
-      res.status(401).json({ error: 'Invalid or expired JWT token' });
-      return;
-    }
-
-    const storedUser = dbRepo.findStoredUserById(claims.sub);
-    if (!storedUser || storedUser.status === UserStatus.SUSPENDED) {
-      if (viaCookie) clearSessionCookie(res);
-      res.status(403).json({ error: 'Account suspended or removed' });
-      return;
-    }
-
-    if ((storedUser.tokenVersion ?? 0) !== claims.tv) {
-      if (viaCookie) clearSessionCookie(res);
-      res.status(401).json({ error: 'Session revoked. Please sign in again.' });
-      return;
-    }
-
-    if (claims.sid && !dbRepo.validateAndTouchSession(claims.sid, storedUser.id)) {
-      if (viaCookie) clearSessionCookie(res);
-      res.status(401).json({ error: 'Device session revoked or expired. Please sign in again.' });
-      return;
-    }
-
-    req.authViaCookie = viaCookie;
-    req.auth = {
-      ...claims,
-      role: storedUser.role,
-      email: storedUser.email,
-      tv: storedUser.tokenVersion ?? 0,
-    };
-    next();
-  };
-
-  /** Blocks machine API keys from calling interactive account/credential management endpoints. */
-  const requireInteractiveSession = (
-    req: AuthenticatedRequest,
-    res: Response,
-    next: NextFunction
-  ) => {
-    if (req.apiKey) {
-      res.status(403).json({
-        error: 'Interactive user session required (API keys cannot manage credentials or settings)',
-      });
-      return;
-    }
-    next();
-  };
-
-  /** Enforces least-privilege scope when authenticated via a `kb_live_...` API key. */
-  const requireScope =
-    (scope: ApiKeyScope) => (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-      if (!req.apiKey) {
-        next();
-        return;
-      }
-      if (!req.apiKey.scopes.includes(scope)) {
-        dbRepo.appendAuditLog({
-          actorId: req.auth?.sub || null,
-          actorEmail: req.auth?.email || 'apikey',
-          actorRole: 'apikey',
-          action: 'API_KEY_SCOPE_DENIED',
-          category: 'security',
-          resource: req.originalUrl,
-          status: 'warning',
-          ipAddress: getClientIp(req),
-          latencyMs: 1,
-          metadata: { keyPrefix: req.apiKey.keyPrefix, requiredScope: scope },
-        });
-        res.status(403).json({ error: `API key lacks required scope: ${scope}` });
-        return;
-      }
-      next();
-    };
-
-  const requireAdmin = (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    if (
-      !req.auth ||
-      !canAccessResource({
-        actorRole: req.auth.role,
-        actorId: req.auth.sub,
-        requiredRole: UserRole.ADMIN,
-      })
-    ) {
-      dbRepo.appendAuditLog({
-        actorId: req.auth?.sub || null,
-        actorEmail: req.auth?.email || 'unknown',
-        actorRole: req.auth?.role || 'none',
-        action: 'RBAC_ACCESS_DENIED',
-        category: 'security',
-        resource: req.originalUrl,
-        status: 'error',
-        ipAddress: getClientIp(req),
-        latencyMs: 1,
-        metadata: { requiredRole: UserRole.ADMIN },
-      });
-      res.status(403).json({ error: 'Forbidden: Administrator role required' });
-      return;
-    }
-    next();
-  };
+  const {
+    requireAuth,
+    requireScopedAuth,
+    requireInteractiveSession,
+    requireNonImpersonatedSession,
+    requireAdmin,
+  } = createAuthMiddlewares({
+    sessionCookieName: SESSION_COOKIE_NAME,
+    parseCookies,
+    clearSessionCookie,
+    getClientIp,
+  });
 
   /**
    * Central post-primary-auth gate: enforces maintenance mode, challenges for 2FA if enabled on the account,
@@ -1143,7 +981,12 @@ async function startServer() {
   );
 
   // Email Verification Endpoints
-  app.post('/api/profile/send-verification', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post(
+    '/api/profile/send-verification',
+    requireAuth,
+    requireInteractiveSession,
+    requireNonImpersonatedSession,
+    (req: AuthenticatedRequest, res: Response) => {
     const start = Date.now();
     const user = dbRepo.findUserById(req.auth!.sub);
     if (!user) {
@@ -1795,8 +1638,7 @@ async function startServer() {
   // ==========================================================================
   app.get(
     '/api/dashboard/metrics',
-    requireAuth,
-    requireScope('metrics:read'),
+    ...requireScopedAuth('metrics:read'),
     (req: AuthenticatedRequest, res: Response) => {
       const requested = Number(req.query.days);
       const days = requested === 7 || requested === 14 ? requested : 30;
@@ -1817,9 +1659,8 @@ async function startServer() {
   // ==========================================================================
   app.get(
     '/api/users',
-    requireAuth,
+    ...requireScopedAuth('users:read'),
     requireAdmin,
-    requireScope('users:read'),
     (_req: AuthenticatedRequest, res: Response) => {
       res.json({ users: dbRepo.listUsers() });
     }
@@ -1828,6 +1669,8 @@ async function startServer() {
   app.post(
     '/api/users',
     requireAuth,
+    requireInteractiveSession,
+    requireNonImpersonatedSession,
     requireAdmin,
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
@@ -1898,6 +1741,8 @@ async function startServer() {
   app.patch(
     '/api/users/:id',
     requireAuth,
+    requireInteractiveSession,
+    requireNonImpersonatedSession,
     requireAdmin,
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
@@ -1996,6 +1841,8 @@ async function startServer() {
   app.delete(
     '/api/users/:id',
     requireAuth,
+    requireInteractiveSession,
+    requireNonImpersonatedSession,
     requireAdmin,
     (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
@@ -2079,6 +1926,8 @@ async function startServer() {
   app.post(
     '/api/profile/password',
     requireAuth,
+    requireInteractiveSession,
+    requireNonImpersonatedSession,
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const userId = req.auth!.sub;
@@ -2116,12 +1965,18 @@ async function startServer() {
 
       const updated = await dbRepo.updateUser(userId, { passwordPlain: newPassword });
       const newTv = dbRepo.getTokenVersion(userId);
+      const { sessionId, rawRefreshToken } = dbRepo.createDeviceSession({
+        userId: updated.id,
+        ipAddress: getClientIp(req),
+        userAgent: req.headers['user-agent'],
+      });
       const rotatedToken = signJwt(
-        { sub: updated.id, email: updated.email, role: updated.role, tv: newTv },
+        { sub: updated.id, email: updated.email, role: updated.role, tv: newTv, sid: sessionId },
         env.JWT_SECRET,
         env.JWT_EXPIRES_IN_SECONDS
       );
       setSessionCookie(res, rotatedToken);
+      setRefreshCookie(res, rawRefreshToken);
 
       dbRepo.appendAuditLog({
         actorId: userId,
@@ -2144,6 +1999,8 @@ async function startServer() {
   app.post(
     '/api/profile/2fa/setup',
     requireAuth,
+    requireInteractiveSession,
+    requireNonImpersonatedSession,
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const userId = req.auth!.sub;
       const stored = dbRepo.findStoredUserById(userId);
@@ -2176,7 +2033,12 @@ async function startServer() {
     })
   );
 
-  app.post('/api/profile/2fa/enable', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post(
+    '/api/profile/2fa/enable',
+    requireAuth,
+    requireInteractiveSession,
+    requireNonImpersonatedSession,
+    (req: AuthenticatedRequest, res: Response) => {
     const start = Date.now();
     const userId = req.auth!.sub;
     const code = sanitizeInput(req.body?.code, 16);
@@ -2206,12 +2068,18 @@ async function startServer() {
       check.matchedStep
     );
     const newTv = dbRepo.getTokenVersion(userId);
+    const { sessionId, rawRefreshToken } = dbRepo.createDeviceSession({
+      userId: updated.id,
+      ipAddress: getClientIp(req),
+      userAgent: req.headers['user-agent'],
+    });
     const rotatedToken = signJwt(
-      { sub: updated.id, email: updated.email, role: updated.role, tv: newTv },
+      { sub: updated.id, email: updated.email, role: updated.role, tv: newTv, sid: sessionId },
       env.JWT_SECRET,
       env.JWT_EXPIRES_IN_SECONDS
     );
     setSessionCookie(res, rotatedToken);
+    setRefreshCookie(res, rawRefreshToken);
 
     dbRepo.appendAuditLog({
       actorId: userId,
@@ -2237,6 +2105,8 @@ async function startServer() {
   app.post(
     '/api/profile/2fa/disable',
     requireAuth,
+    requireInteractiveSession,
+    requireNonImpersonatedSession,
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const userId = req.auth!.sub;
@@ -2270,12 +2140,18 @@ async function startServer() {
 
       const updated = dbRepo.disableTotpMfa(userId);
       const newTv = dbRepo.getTokenVersion(userId);
+      const { sessionId, rawRefreshToken } = dbRepo.createDeviceSession({
+        userId: updated.id,
+        ipAddress: getClientIp(req),
+        userAgent: req.headers['user-agent'],
+      });
       const rotatedToken = signJwt(
-        { sub: updated.id, email: updated.email, role: updated.role, tv: newTv },
+        { sub: updated.id, email: updated.email, role: updated.role, tv: newTv, sid: sessionId },
         env.JWT_SECRET,
         env.JWT_EXPIRES_IN_SECONDS
       );
       setSessionCookie(res, rotatedToken);
+      setRefreshCookie(res, rawRefreshToken);
 
       dbRepo.appendAuditLog({
         actorId: userId,
@@ -2299,6 +2175,7 @@ async function startServer() {
     '/api/profile/sessions',
     requireAuth,
     requireInteractiveSession,
+    requireNonImpersonatedSession,
     (req: AuthenticatedRequest, res: Response) => {
       res.json({
         sessions: dbRepo.listUserSessions(req.auth!.sub, req.auth!.sid),
@@ -2310,6 +2187,7 @@ async function startServer() {
     '/api/profile/sessions/:sessionId',
     requireAuth,
     requireInteractiveSession,
+    requireNonImpersonatedSession,
     (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const targetSid = String(req.params.sessionId);
@@ -2342,6 +2220,7 @@ async function startServer() {
     '/api/profile/sessions/revoke-others',
     requireAuth,
     requireInteractiveSession,
+    requireNonImpersonatedSession,
     (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const revokedCount = dbRepo.revokeOtherSessions(req.auth!.sub, req.auth!.sid);
@@ -2583,6 +2462,7 @@ async function startServer() {
     '/api/api-keys',
     requireAuth,
     requireInteractiveSession,
+    requireNonImpersonatedSession,
     (req: AuthenticatedRequest, res: Response) => {
       const listAll = req.auth!.role === UserRole.ADMIN && req.query.all === 'true';
       res.json({
@@ -2595,6 +2475,7 @@ async function startServer() {
     '/api/api-keys',
     requireAuth,
     requireInteractiveSession,
+    requireNonImpersonatedSession,
     (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const name = sanitizeInput(req.body?.name, 100);
@@ -2654,6 +2535,7 @@ async function startServer() {
     '/api/api-keys/:id',
     requireAuth,
     requireInteractiveSession,
+    requireNonImpersonatedSession,
     (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const keyId = String(req.params.id);
@@ -2697,8 +2579,7 @@ async function startServer() {
   // ==========================================================================
   app.get(
     '/api/storage/files',
-    requireAuth,
-    requireScope('storage:write'),
+    ...requireScopedAuth('storage:write'),
     (req: AuthenticatedRequest, res: Response) => {
       const isAdmin = req.auth!.role === UserRole.ADMIN;
       const files = dbRepo.listStoredFiles(isAdmin ? undefined : req.auth!.sub);
@@ -2708,8 +2589,7 @@ async function startServer() {
 
   app.post(
     '/api/storage/upload',
-    requireAuth,
-    requireScope('storage:write'),
+    ...requireScopedAuth('storage:write'),
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const filename = sanitizeInput(req.body?.filename, 180);
@@ -2852,13 +2732,20 @@ async function startServer() {
   // ==========================================================================
   // 11. DYNAMIC FEATURE FLAGS & PUBLIC SITE SETTINGS (ADMIN ONLY)
   // ==========================================================================
-  app.get('/api/settings', requireAuth, requireAdmin, (_req: AuthenticatedRequest, res: Response) => {
-    res.json({ settings: dbRepo.getSiteSettings() });
-  });
+  app.get(
+    '/api/settings',
+    requireAuth,
+    requireInteractiveSession,
+    requireAdmin,
+    (_req: AuthenticatedRequest, res: Response) => {
+      res.json({ settings: dbRepo.getSiteSettings() });
+    }
+  );
 
   app.get(
     '/api/system/persistence',
     requireAuth,
+    requireInteractiveSession,
     requireAdmin,
     asyncHandler(async (_req: AuthenticatedRequest, res: Response) => {
       const report = pgModulePersistence.getReport();
@@ -2870,6 +2757,8 @@ async function startServer() {
   app.patch(
     '/api/settings',
     requireAuth,
+    requireInteractiveSession,
+    requireNonImpersonatedSession,
     requireAdmin,
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
@@ -2939,7 +2828,12 @@ async function startServer() {
   // ==========================================================================
   // 12. AUDIT LOGS, INFRASTRUCTURE, MULTI-LLM, WEBHOOKS & ON-DEMAND REVALIDATION
   // ==========================================================================
-  app.get('/api/logs', requireAuth, requireAdmin, (req: AuthenticatedRequest, res: Response) => {
+  app.get(
+    '/api/logs',
+    requireAuth,
+    requireInteractiveSession,
+    requireAdmin,
+    (req: AuthenticatedRequest, res: Response) => {
     const category = typeof req.query.category === 'string' ? req.query.category : 'all';
     const search = typeof req.query.search === 'string' ? req.query.search : '';
     const logs = dbRepo.listAuditLogs({ category, search, limit: 100 });
@@ -3065,9 +2959,8 @@ async function startServer() {
 
   app.post(
     '/api/infra/llm/execute',
-    requireAuth,
+    ...requireScopedAuth('llm:execute'),
     requireAdmin,
-    requireScope('llm:execute'),
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const provider = (
         ['hubagy', 'gemini', 'openrouter', 'llama'].includes(req.body?.provider)
@@ -3109,6 +3002,7 @@ async function startServer() {
   app.get(
     '/api/admin/ai-engine',
     requireAuth,
+    requireInteractiveSession,
     requireAdmin,
     (_req: AuthenticatedRequest, res: Response) => {
       res.json({
@@ -3121,6 +3015,8 @@ async function startServer() {
   app.put(
     '/api/admin/ai-engine',
     requireAuth,
+    requireInteractiveSession,
+    requireNonImpersonatedSession,
     requireAdmin,
     (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
@@ -3253,6 +3149,8 @@ async function startServer() {
   app.post(
     '/api/admin/ai-engine/test',
     requireAuth,
+    requireInteractiveSession,
+    requireNonImpersonatedSession,
     requireAdmin,
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
@@ -3469,9 +3367,8 @@ async function startServer() {
 
   app.post(
     '/api/infra/revalidate',
-    requireAuth,
+    ...requireScopedAuth('webhooks:trigger'),
     requireAdmin,
-    requireScope('webhooks:trigger'),
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const paths = Array.isArray(req.body?.paths)

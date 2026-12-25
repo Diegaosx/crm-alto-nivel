@@ -15,8 +15,11 @@ import {
 import { env } from '../config/env';
 import { crmStore } from '../db/crm-store';
 import { dbRepo } from '../db/repository';
-import { sanitizeInput, signJwt } from '../security/crypto-shield';
+import { ReplayGuard, sanitizeInput, signJwt } from '../security/crypto-shield';
 import { asyncHandler } from '../utils/async-handler';
+import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
+
+const impersonationReplayGuard = new ReplayGuard(60 * 60 * 1000);
 
 function signScopedShellToken(
   scope: 'mobile_qr_login' | 'impersonation_restore',
@@ -60,7 +63,6 @@ function verifyScopedShellToken(
     return null;
   }
 }
-import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
 
 interface NotificationItem {
   id: string;
@@ -195,25 +197,37 @@ function getClientIp(req: CrmAuthenticatedRequest): string {
   return req.ip || req.socket.remoteAddress || '127.0.0.1';
 }
 
+function getActorAgencyRankForLocation(
+  userId: string,
+  agencyId: string
+): 0 | 2 | 3 {
+  const agency = crmStore.getAgencyById(agencyId);
+  if (!agency) return 0;
+  if (agency.ownerUserId === userId) return 3;
+  const agencyMember = crmStore.getAgencyMember(agencyId, userId);
+  if (agencyMember?.role === 'agency_owner') return 3;
+  if (agencyMember?.role === 'agency_admin') return 2;
+  return 0;
+}
+
+function getTargetRankInAgency(userId: string, agencyId: string): 1 | 2 | 3 {
+  const agency = crmStore.getAgencyById(agencyId);
+  if (agency && agency.ownerUserId === userId) return 3;
+  const agencyMember = crmStore.getAgencyMember(agencyId, userId);
+  if (agencyMember?.role === 'agency_owner') return 3;
+  if (agencyMember?.role === 'agency_admin') return 2;
+  return 1;
+}
+
 export function canUserImpersonate(userId: string, systemRole: UserRole, locationId?: string): boolean {
   if (systemRole === UserRole.ADMIN) return true;
   if (locationId) {
     const loc = crmStore.getLocationById(locationId);
-    if (loc) {
-      const agencyMember = crmStore.getAgencyMember(loc.agencyId, userId);
-      if (agencyMember && (agencyMember.role === 'agency_owner' || agencyMember.role === 'agency_admin')) {
-        return true;
-      }
-      const agency = crmStore.getAgencyById(loc.agencyId);
-      if (agency && agency.ownerUserId === userId) return true;
-    }
+    if (!loc || loc.status === 'deleted') return false;
+    return getActorAgencyRankForLocation(userId, loc.agencyId) >= 2;
   }
   const agencies = crmStore.listAgenciesForUser(userId, false);
-  return agencies.some((a) => {
-    if (a.ownerUserId === userId) return true;
-    const m = crmStore.getAgencyMember(a.id, userId);
-    return m?.role === 'agency_owner' || m?.role === 'agency_admin';
-  });
+  return agencies.some((a) => getActorAgencyRankForLocation(userId, a.id) >= 2);
 }
 
 export function createCrmShellRouter(requireAuth: RequestHandler): Router {
@@ -232,12 +246,13 @@ export function createCrmShellRouter(requireAuth: RequestHandler): Router {
     '/locations/:locationId/default',
     requireLocationAccess(),
     (req: CrmAuthenticatedRequest, res: Response) => {
-      const member = crmStore.setDefaultLocation(req.crmLocation!.id, req.auth!.sub);
-      if (!member) {
+      const preferences = crmStore.setDefaultLocation(req.crmLocation!.id, req.auth!.sub);
+      if (!preferences) {
         res.status(404).json({ error: 'Location not found' });
         return;
       }
-      res.json({ defaultLocationId: req.crmLocation!.id, member });
+      const member = crmStore.getLocationMember(req.crmLocation!.id, req.auth!.sub);
+      res.json({ defaultLocationId: preferences.defaultLocationId, preferences, member });
     }
   );
 
@@ -419,22 +434,39 @@ export function createCrmShellRouter(requireAuth: RequestHandler): Router {
   );
 
   // --------------------------------------------------------------------------
-  // Impersonation ("Login As") with RBAC & Immutable Audit Log
+  // Impersonation ("Login As") with Strict Anti-Escalation RBAC & Audit Log
   // --------------------------------------------------------------------------
   router.get(
     '/locations/:locationId/impersonatable-users',
     requireLocationAccess(),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      if (req.apiKey) {
+        res.status(403).json({ error: 'Interactive user session required for impersonation' });
+        return;
+      }
+      if (req.auth!.act) {
+        res.status(403).json({ error: 'Nested impersonation is not permitted' });
+        return;
+      }
       if (!canUserImpersonate(req.auth!.sub, req.auth!.role, req.crmLocation!.id)) {
         res.status(403).json({ error: 'Forbidden: Agency admin or system admin required' });
         return;
       }
+      const isSystemAdmin = req.auth!.role === UserRole.ADMIN;
+      const actorRank = isSystemAdmin
+        ? 4
+        : getActorAgencyRankForLocation(req.auth!.sub, req.crmLocation!.agencyId);
       const members = crmStore.listLocationMembers(req.crmLocation!.id);
       const memberIds = new Set(members.map((m) => m.userId));
       const users = dbRepo
         .listUsers()
         .filter((u) => u.id !== req.auth!.sub && u.status !== UserStatus.SUSPENDED)
-        .filter((u) => req.auth!.role === UserRole.ADMIN || memberIds.has(u.id))
+        .filter((u) => {
+          if (isSystemAdmin) return true;
+          if (u.role === UserRole.ADMIN) return false;
+          if (!memberIds.has(u.id)) return false;
+          return getTargetRankInAgency(u.id, req.crmLocation!.agencyId) < actorRank;
+        })
         .map((u) => ({
           id: u.id,
           name: u.name,
@@ -451,7 +483,7 @@ export function createCrmShellRouter(requireAuth: RequestHandler): Router {
     const locationId = sanitizeInput(req.body?.locationId, 80) || undefined;
     const targetUserId = sanitizeInput(req.body?.targetUserId, 80);
 
-    if (!canUserImpersonate(req.auth!.sub, req.auth!.role, locationId)) {
+    const deny = (statusCode: number, error: string, reason: string) => {
       dbRepo.appendAuditLog({
         actorId: req.auth!.sub,
         actorEmail: req.auth!.email,
@@ -462,9 +494,18 @@ export function createCrmShellRouter(requireAuth: RequestHandler): Router {
         status: 'error',
         ipAddress: getClientIp(req),
         latencyMs: Math.max(1, Date.now() - start),
-        metadata: { targetUserId },
+        metadata: { targetUserId, locationId: locationId ?? null, reason },
       });
-      res.status(403).json({ error: 'Forbidden: Agency admin or system admin required' });
+      res.status(statusCode).json({ error });
+    };
+
+    if (req.apiKey) {
+      deny(403, 'Interactive user session required for impersonation', 'api_key_blocked');
+      return;
+    }
+
+    if (req.auth!.act) {
+      deny(403, 'Nested impersonation is not permitted', 'nested_impersonation_blocked');
       return;
     }
 
@@ -473,9 +514,89 @@ export function createCrmShellRouter(requireAuth: RequestHandler): Router {
       return;
     }
 
+    if (targetUserId === req.auth!.sub) {
+      res.status(400).json({ error: 'Cannot impersonate your own active account' });
+      return;
+    }
+
+    const isSystemAdmin = req.auth!.role === UserRole.ADMIN;
+
+    // Non-system admins MUST provide an explicit locationId where they are agency_owner/agency_admin
+    let scopedLocation = locationId ? crmStore.getLocationById(locationId) : null;
+    if (scopedLocation && scopedLocation.status === 'deleted') {
+      scopedLocation = null;
+    }
+
+    if (!isSystemAdmin) {
+      if (!locationId || !scopedLocation) {
+        deny(
+          403,
+          'Forbidden: Explicit authorized locationId and agency admin role required',
+          'missing_or_invalid_location'
+        );
+        return;
+      }
+      const actorRank = getActorAgencyRankForLocation(req.auth!.sub, scopedLocation.agencyId);
+      if (actorRank < 2) {
+        deny(
+          403,
+          'Forbidden: Agency admin or system admin required for this location',
+          'insufficient_agency_role'
+        );
+        return;
+      }
+
+      const targetStored = dbRepo.findStoredUserById(targetUserId);
+      if (!targetStored || targetStored.status === UserStatus.SUSPENDED) {
+        res.status(404).json({ error: 'Target user not found or suspended' });
+        return;
+      }
+
+      if (targetStored.role === UserRole.ADMIN) {
+        deny(
+          403,
+          'Forbidden: Cannot impersonate a system administrator',
+          'system_admin_target_blocked'
+        );
+        return;
+      }
+
+      const targetLocMember = crmStore.getLocationMember(scopedLocation.id, targetStored.id);
+      const targetAgencyMember = crmStore.getAgencyMember(scopedLocation.agencyId, targetStored.id);
+      const agency = crmStore.getAgencyById(scopedLocation.agencyId);
+      const targetIsInAgency =
+        Boolean(targetLocMember) ||
+        Boolean(targetAgencyMember) ||
+        Boolean(agency && agency.ownerUserId === targetStored.id);
+
+      if (!targetIsInAgency) {
+        deny(
+          403,
+          'Forbidden: Cross-tenant impersonation is not permitted',
+          'cross_tenant_target_blocked'
+        );
+        return;
+      }
+
+      const targetRank = getTargetRankInAgency(targetStored.id, scopedLocation.agencyId);
+      if (targetRank >= actorRank) {
+        deny(
+          403,
+          'Forbidden: Cannot impersonate a user with equal or higher agency privileges',
+          'privilege_escalation_blocked'
+        );
+        return;
+      }
+    }
+
     const targetStored = dbRepo.findStoredUserById(targetUserId);
     if (!targetStored || targetStored.status === UserStatus.SUSPENDED) {
       res.status(404).json({ error: 'Target user not found or suspended' });
+      return;
+    }
+
+    if (!isSystemAdmin && targetStored.role === UserRole.ADMIN) {
+      deny(403, 'Forbidden: Cannot impersonate a system administrator', 'system_admin_target_blocked');
       return;
     }
 
@@ -492,14 +613,21 @@ export function createCrmShellRouter(requireAuth: RequestHandler): Router {
         email: targetStored.email,
         role: targetStored.role,
         tv: targetStored.tokenVersion ?? 0,
+        act: {
+          sub: actorStored.id,
+          email: actorStored.email,
+          role: actorStored.role,
+        },
       },
       env.JWT_SECRET,
       1800
     );
 
+    const jti = crypto.randomBytes(16).toString('hex');
     const restoreToken = signScopedShellToken(
       'impersonation_restore',
       {
+        jti,
         actorId: actorStored.id,
         actorEmail: actorStored.email,
         targetUserId: targetStored.id,
@@ -514,7 +642,7 @@ export function createCrmShellRouter(requireAuth: RequestHandler): Router {
       actorRole: actorStored.role,
       action: 'USER_IMPERSONATED',
       category: 'security',
-      resource: `/api/v1/auth/impersonate`,
+      resource: '/api/v1/auth/impersonate',
       status: 'warning',
       ipAddress: getClientIp(req),
       latencyMs: Math.max(1, Date.now() - start),
@@ -539,6 +667,11 @@ export function createCrmShellRouter(requireAuth: RequestHandler): Router {
 
   router.post('/auth/impersonate/exit', (req: CrmAuthenticatedRequest, res: Response) => {
     const start = Date.now();
+    if (req.apiKey) {
+      res.status(403).json({ error: 'Interactive user session required to exit impersonation' });
+      return;
+    }
+
     const restoreToken = typeof req.body?.restoreToken === 'string' ? req.body.restoreToken : '';
     if (!restoreToken) {
       res.status(400).json({ error: 'restoreToken is required' });
@@ -546,8 +679,28 @@ export function createCrmShellRouter(requireAuth: RequestHandler): Router {
     }
 
     const verified = verifyScopedShellToken('impersonation_restore', restoreToken, env.JWT_SECRET);
-    if (!verified || typeof verified.actorId !== 'string') {
+    if (
+      !verified ||
+      typeof verified.actorId !== 'string' ||
+      typeof verified.targetUserId !== 'string' ||
+      typeof verified.jti !== 'string'
+    ) {
       res.status(401).json({ error: 'Invalid or expired restore token' });
+      return;
+    }
+
+    if (req.auth!.sub !== verified.targetUserId) {
+      res.status(403).json({ error: 'Restore token does not match the current impersonated user' });
+      return;
+    }
+
+    if (req.auth!.act && req.auth!.act.sub !== verified.actorId) {
+      res.status(403).json({ error: 'Restore token actor does not match the active impersonator' });
+      return;
+    }
+
+    if (!impersonationReplayGuard.checkAndRemember(verified.jti)) {
+      res.status(401).json({ error: 'Restore token has already been used' });
       return;
     }
 
@@ -558,12 +711,19 @@ export function createCrmShellRouter(requireAuth: RequestHandler): Router {
       return;
     }
 
+    const { sessionId } = dbRepo.createDeviceSession({
+      userId: actorStored.id,
+      ipAddress: getClientIp(req),
+      userAgent: req.headers['user-agent'],
+    });
+
     const token = signJwt(
       {
         sub: actorStored.id,
         email: actorStored.email,
         role: actorStored.role,
         tv: actorStored.tokenVersion ?? 0,
+        sid: sessionId,
       },
       env.JWT_SECRET,
       env.JWT_EXPIRES_IN_SECONDS

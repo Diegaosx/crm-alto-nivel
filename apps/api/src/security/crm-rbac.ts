@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import {
+  ApiKeyView,
   CrmAgency,
   CrmAgencyMember,
   CrmLocation,
@@ -15,6 +16,7 @@ import { JwtClaims } from './crypto-shield';
 
 export interface CrmAuthenticatedRequest extends Request {
   auth?: JwtClaims;
+  apiKey?: ApiKeyView;
   rawBody?: Buffer;
   requestId?: string;
   crmAgency?: CrmAgency;

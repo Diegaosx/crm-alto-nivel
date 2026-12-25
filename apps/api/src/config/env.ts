@@ -158,7 +158,7 @@ export const env = {
   AUTH_IDENTITY_MAX_ATTEMPTS: parseNumber(process.env.AUTH_IDENTITY_MAX_ATTEMPTS, 10),
   PASSWORD_MIN_LENGTH: Math.max(8, parseNumber(process.env.PASSWORD_MIN_LENGTH, 10)),
   MAX_UPLOAD_SIZE_BYTES: parseNumber(process.env.MAX_UPLOAD_SIZE_BYTES, 5 * 1024 * 1024),
-  AUTH_DEV_TOKEN_PREVIEW: !IS_PRODUCTION && parseBoolean(process.env.AUTH_DEV_TOKEN_PREVIEW, true),
+  AUTH_DEV_TOKEN_PREVIEW: !IS_PRODUCTION && parseBoolean(process.env.AUTH_DEV_TOKEN_PREVIEW, false),
 
   // OAuth 2.0 + PKCE (Google & GitHub)
   GOOGLE_CLIENT_ID: (process.env.GOOGLE_CLIENT_ID || '').trim(),
@@ -171,7 +171,7 @@ export const env = {
   GITHUB_REDIRECT_URI: (
     process.env.GITHUB_REDIRECT_URI || `${ADMIN_URL}/api/auth/oauth/github/callback`
   ).trim(),
-  OAUTH_DEV_SANDBOX: !IS_PRODUCTION && parseBoolean(process.env.OAUTH_DEV_SANDBOX, true),
+  OAUTH_DEV_SANDBOX: !IS_PRODUCTION && parseBoolean(process.env.OAUTH_DEV_SANDBOX, false),
 
   // Object Storage (Cloudflare R2 / AWS S3 / MinIO / Local Fallback)
   STORAGE_DRIVER: (process.env.STORAGE_DRIVER === 's3' ? 's3' : 'local') as 'local' | 's3',

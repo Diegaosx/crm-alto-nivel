@@ -9,14 +9,22 @@ const scryptAsync = promisify(crypto.scrypt) as (
   options: crypto.ScryptOptions
 ) => Promise<Buffer>;
 
+export interface JwtActorClaim {
+  sub: string;
+  email: string;
+  role: UserRole;
+}
+
 export interface JwtClaims {
   sub: string;
   email: string;
   role: UserRole;
-  /** Token version: bumped on password change/reset, role change or suspension to revoke sessions. */
+  /** Token version: bumped on password change/reset, role change, MFA toggle or suspension to revoke sessions. */
   tv: number;
   /** Optional device session identifier (`ses_...`) enabling per-device session revocation. */
   sid?: string;
+  /** Optional RFC 8693 Actor claim present while impersonating another user ("Login As"). */
+  act?: JwtActorClaim;
   iat: number;
   exp: number;
   iss: string;
@@ -144,7 +152,14 @@ export function maskEmail(email: string): string {
  * Signs an RFC 7519 HS256 JWT token using HMAC-SHA256.
  */
 export function signJwt(
-  payload: { sub: string; email: string; role: UserRole; tv?: number; sid?: string },
+  payload: {
+    sub: string;
+    email: string;
+    role: UserRole;
+    tv?: number;
+    sid?: string;
+    act?: JwtActorClaim;
+  },
   secret: string,
   expiresInSeconds = 8 * 3600
 ): string {
@@ -156,6 +171,7 @@ export function signJwt(
     role: payload.role,
     tv: payload.tv ?? 0,
     ...(payload.sid ? { sid: payload.sid } : {}),
+    ...(payload.act ? { act: payload.act } : {}),
     iat: nowSec,
     exp: nowSec + expiresInSeconds,
     iss: JWT_ISSUER,
@@ -205,6 +221,17 @@ export function verifyJwt(token: string, secret: string): JwtClaims | null {
     }
     if (typeof claims.tv !== 'number') {
       claims.tv = 0;
+    }
+    if (claims.act !== undefined) {
+      if (
+        typeof claims.act !== 'object' ||
+        claims.act === null ||
+        typeof claims.act.sub !== 'string' ||
+        typeof claims.act.email !== 'string' ||
+        typeof claims.act.role !== 'string'
+      ) {
+        return null;
+      }
     }
     return claims;
   } catch {

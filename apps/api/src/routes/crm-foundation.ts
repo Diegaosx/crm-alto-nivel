@@ -708,8 +708,13 @@ export function createCrmFoundationRouter(requireAuth: RequestHandler): Router {
     requireLocationAccess(),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const pinned = Boolean(req.body?.pinned);
-      const member = crmStore.toggleLocationPin(req.crmLocation!.id, req.auth!.sub, pinned);
-      res.json({ pinned, member });
+      const preferences = crmStore.toggleLocationPin(req.crmLocation!.id, req.auth!.sub, pinned);
+      if (!preferences) {
+        res.status(404).json({ error: 'Location not found' });
+        return;
+      }
+      const member = crmStore.getLocationMember(req.crmLocation!.id, req.auth!.sub);
+      res.json({ pinned, preferences, member });
     }
   );
 
