@@ -13,7 +13,7 @@
 | `SEC-02` | Impersonation Seguro, Deny-by-Default API Keys, Revogação 2FA/`sid`, Pin Preferences e Dev Sandbox Opt-in | `completed` | 1 | `6337b54` | `2026-12-25T05:49:10Z` |
 | `SEC-03` | Isolamento Audit Logs/Métricas, IDOR SSO Turbo-Static, Storage Privado, RBAC `onlyAssignedData`/Roles e Uploads | `completed` | 1 | `ec355e4` | `2026-12-25T06:15:38Z` |
 | `SEC-04` | Faturas/Wallet/Contratos, Workflow Webhook Fail-Closed, SSRF Centralizado, XSS/Mass Assignment, Cripto e CSV | `completed` | 1 | `9a41456` | `2026-12-25T06:48:00Z` |
-| `SEC-05` | Rate Limiters em Camadas (Auth/Public/AI+Spending/Uploads/Exports/Webhooks), Redis Store e `TRUST_PROXY` | `pending` | 0 | — | — |
+| `SEC-05` | Rate Limiters em Camadas (Auth/Public/AI+Spending/Uploads/Exports/Webhooks), Redis Store e `TRUST_PROXY` | `completed` | 1 | `a6e6d31` | `2026-12-25T07:15:50Z` |
 | `SEC-06` | Persistência PostgreSQL (`S06`/`S07`, Cold Start, Erros SQL, Readiness, Shutdown Flush, Fila, Caps e TLS) | `pending` | 0 | — | — |
 | `SEC-07` | Interceptor `401` em `apiFetch`, `/widget/booking/:slug`, Erros/AbortController nas Views, Iframe URL e CORS | `pending` | 0 | — | — |
 | `SEC-08` | Dockerfile Non-Root sem Source Maps, Gate CI no `docker-publish.yml`, Suíte Final e Encerramento Autônomo | `pending` | 0 | — | — |
@@ -58,9 +58,9 @@
 - [x] Adicionar suíte `sec04-payments-ssrf-xss-crypto.test.ts` e validar `npm run lint && npm test && npm run build`
 
 ### `SEC-05` — Rate Limiting em Camadas, Redis e Anti-Abuso
-- [ ] Aplicar limiters dedicados em auth/impersonate/profile, rotas `/api/public/*` (com validação de slots/horários em booking), 6 endpoints AI/LLM (+ `aiSpendingLimitCents`), uploads, exports CSV e webhooks
-- [ ] Integrar Redis em `RateLimiter` e `ReplayGuard` quando `REDIS_ENABLED=true`, bloquear `TRUST_PROXY=true` em produção, mitigar eviction FIFO e lockout DoS por email, e limitar mapas em memória
-- [ ] Adicionar suíte `sec05-rate-limiting-abuse.test.ts` e validar `npm run lint && npm test && npm run build`
+- [x] Aplicar limiters dedicados em auth/impersonate/profile, rotas `/api/public/*` (com validação de slots/horários em booking), 6 endpoints AI/LLM (+ `aiSpendingLimitCents`), uploads, exports CSV e webhooks
+- [x] Integrar Redis em `RateLimiter` e `ReplayGuard` quando `REDIS_ENABLED=true`, bloquear `TRUST_PROXY=true` em produção, mitigar eviction FIFO e lockout DoS por email, e limitar mapas em memória
+- [x] Adicionar suíte `sec05-rate-limiting-abuse.test.ts` e validar `npm run lint && npm test && npm run build`
 
 ### `SEC-06` — Persistência PostgreSQL, Confiabilidade e Memória
 - [ ] Corrigir perda de dados local em `crmS06Store` e `crmS07Store` e adiar seed local no `PostgresRepository` até após hidratação PG

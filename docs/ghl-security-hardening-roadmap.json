@@ -73,11 +73,11 @@
       "title": "Rate Limiters em Camadas (Auth/Profile/Public/AI+SpendingLimit/Uploads/Exports/Webhooks), Suporte Redis em RateLimiter/ReplayGuard, TRUST_PROXY Estrito e Anti-Lockout DoS",
       "severityScope": ["HIGH", "MEDIUM", "LOW"],
       "findingIds": ["H-09", "M-01", "L-02-MAPS"],
-      "status": "pending",
-      "attempts": 0,
+      "status": "completed",
+      "attempts": 1,
       "lastError": null,
-      "commit": null,
-      "completedAt": null
+      "commit": "a6e6d31",
+      "completedAt": "2026-12-25T07:15:50Z"
     },
     {
       "id": "SEC-06-PERSISTENCE-POSTGRES-RELIABILITY",
