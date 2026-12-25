@@ -112,11 +112,11 @@
       "title": "Dockerfile Non-Root sem Source Maps + Healthcheck PORT, Gate CI no docker-publish.yml, Suite Final de Verificacao Hardening e Encerramento Autonomo",
       "severityScope": ["HIGH", "MEDIUM"],
       "findingIds": ["REL-12", "REL-16", "REL-18-PORT"],
-      "status": "pending",
-      "attempts": 0,
+      "status": "completed",
+      "attempts": 1,
       "lastError": null,
-      "commit": null,
-      "completedAt": null
+      "commit": "d757f40",
+      "completedAt": "2026-12-25T08:33:16Z"
     }
   ]
 }

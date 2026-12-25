@@ -16,7 +16,7 @@
 | `SEC-05` | Rate Limiters em Camadas (Auth/Public/AI+Spending/Uploads/Exports/Webhooks), Redis Store e `TRUST_PROXY` | `completed` | 1 | `a6e6d31` | `2026-12-25T07:15:50Z` |
 | `SEC-06` | Persistência PostgreSQL (`S06`/`S07`, Cold Start, Erros SQL, Readiness, Shutdown Flush, Fila, Caps e TLS) | `completed` | 1 | `f822c04` | `2026-12-25T07:40:16Z` |
 | `SEC-07` | Interceptor `401` em `apiFetch`, `/widget/booking/:slug`, Erros/AbortController nas Views, Iframe URL e CORS | `completed` | 1 | `1df9302` | `2026-12-25T08:13:04Z` |
-| `SEC-08` | Dockerfile Non-Root sem Source Maps, Gate CI no `docker-publish.yml`, Suíte Final e Encerramento Autônomo | `pending` | 0 | — | — |
+| `SEC-08` | Dockerfile Non-Root sem Source Maps, Gate CI no `docker-publish.yml`, Suíte Final e Encerramento Autônomo | `completed` | 1 | `d757f40` | `2026-12-25T08:33:16Z` |
 
 ## Sub-Etapas de Auto-Cura Criadas Automaticamente (se houver falhas)
 
@@ -77,6 +77,6 @@
 - [x] Validar `npm run lint && npm test && npm run build`
 
 ### `SEC-08` — Docker Non-Root, Gate de CI e Verificação Final
-- [ ] Rodar `Dockerfile` como `USER node`, remover `*.map` da imagem de produção e alinhar `API_PORT`/`PORT` no `HEALTHCHECK`
-- [ ] Adicionar job gate `verify` (`lint` + `test` + `build`) antes do publish GHCR/Railway em `.github/workflows/docker-publish.yml`
-- [ ] Criar suíte `sec08-final-hardening-verification.test.ts`, validar `npm run lint && npm test && npm run build`, fazer push em `origin/main` e pausar a rotina Cowork `[Ordem 04]`
+- [x] Rodar `Dockerfile` como `USER node`, remover `*.map` da imagem de produção e alinhar `API_PORT`/`PORT` no `HEALTHCHECK`
+- [x] Adicionar job gate `verify` (`lint` + `test` + `build`) antes do publish GHCR/Railway em `.github/workflows/docker-publish.yml`
+- [x] Criar suíte `sec08-final-hardening-verification.test.ts`, validar `npm run lint && npm test && npm run build`, fazer push em `origin/main` e pausar a rotina Cowork `[Ordem 04]`
