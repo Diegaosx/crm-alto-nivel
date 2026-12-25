@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  CHAT_WIDGET_MODES,
   ChatWidgetMode,
   CrmAdCampaign,
   CrmAffiliateCampaign,
@@ -35,6 +36,43 @@ import {
   SocialPlatform,
 } from '@kore-base/shared';
 import { turboStaticBridge } from '../services/turbo-static-bridge';
+import { sanitizeCsvCell as unifiedSanitizeCsvCell } from '../security/crypto-shield';
+import { isSafeLogoUrl } from '../security/ssrf-guard';
+
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,6}$/;
+
+function escapeHtmlAttr(value: string): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+export function sanitizeEmailHtml(rawHtml: string): string {
+  let clean = String(rawHtml ?? '');
+  // Strip executable/embedding elements and their contents
+  clean = clean.replace(/<(script|iframe|object|embed|form|style|base|meta|link)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+  clean = clean.replace(/<(script|iframe|object|embed|form|base|meta|link)\b[^>]*\/?>/gi, '');
+  // Strip inline event handlers (onclick=, onerror=, onload=, etc.)
+  clean = clean.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  // Neutralize dangerous URI schemes inside href/src/action attributes
+  clean = clean.replace(
+    /\b(href|src|action|formaction|xlink:href)\s*=\s*(["'])\s*(?:javascript|vbscript|data\s*:\s*text\/html)[^"']*\2/gi,
+    '$1=$2#$2'
+  );
+  clean = clean.replace(
+    /\b(href|src|action|formaction|xlink:href)\s*=\s*(?:javascript|vbscript|data:text\/html)[^\s>]*/gi,
+    '$1="#"'
+  );
+  return clean;
+}
+
+export function toPublicProspectAuditDto(audit: CrmProspectAudit) {
+  const { locationId: _loc, ...publicView } = audit;
+  return publicView;
+}
 
 function makeId(prefix: string): string {
   return `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
@@ -55,13 +93,15 @@ export function isSafeTargetUrl(url: string, allowRelative = false): boolean {
 }
 
 export function sanitizeCsvCell(value: unknown): string {
-  const str = String(value ?? '');
-  const guarded = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
-  return `"${guarded.replace(/"/g, '""')}"`;
+  return unifiedSanitizeCsvCell(value);
 }
 
 function buildChatWidgetSnippet(locationId: string, cfg: Pick<CrmChatWidgetConfig, 'mode' | 'brandColor' | 'position'>): string {
-  return `<script src="https://cdn.turbo-static.app/widget.js" data-location-id="${locationId}" data-mode="${cfg.mode}" data-color="${cfg.brandColor}" data-position="${cfg.position}" async></script>`;
+  const safeLoc = escapeHtmlAttr(locationId);
+  const safeMode = escapeHtmlAttr(CHAT_WIDGET_MODES.includes(cfg.mode) ? cfg.mode : 'live_chat');
+  const safeColor = escapeHtmlAttr(HEX_COLOR_RE.test(cfg.brandColor) ? cfg.brandColor : '#2563eb');
+  const safePos = escapeHtmlAttr(cfg.position === 'bottom_left' ? 'bottom_left' : 'bottom_right');
+  return `<script src="https://cdn.turbo-static.app/widget.js" data-location-id="${safeLoc}" data-mode="${safeMode}" data-color="${safeColor}" data-position="${safePos}" async></script>`;
 }
 
 export function generateSimpleQrSvg(code: string, fgColor = '#0f172a'): string {
@@ -429,7 +469,7 @@ export class CrmS10Store {
       city: 'Sao Paulo',
       score: 68,
       issues: ['Missing Google Review schema', 'No instant chat widget', 'Slow mobile LCP'],
-      shareSlug: `audit-${crypto.randomBytes(4).toString('hex')}`,
+      shareSlug: `audit-${crypto.randomBytes(16).toString('hex')}`,
       createdAt: now,
     });
 
@@ -945,7 +985,7 @@ export class CrmS10Store {
       name: input.name.trim(),
       subject: input.subject.trim(),
       mode: input.mode === 'html' ? 'html' : 'visual',
-      bodyHtml: input.bodyHtml || '<p>Generated template content.</p>',
+      bodyHtml: sanitizeEmailHtml(input.bodyHtml || '<p>Generated template content.</p>'),
       updatedAt: new Date().toISOString(),
     };
     this.state.emailTemplates.unshift(tpl);
@@ -964,7 +1004,7 @@ export class CrmS10Store {
     if (typeof patch.name === 'string' && patch.name.trim()) tpl.name = patch.name.trim();
     if (typeof patch.subject === 'string' && patch.subject.trim()) tpl.subject = patch.subject.trim();
     if (patch.mode && ['visual', 'html'].includes(patch.mode)) tpl.mode = patch.mode;
-    if (typeof patch.bodyHtml === 'string') tpl.bodyHtml = patch.bodyHtml;
+    if (typeof patch.bodyHtml === 'string') tpl.bodyHtml = sanitizeEmailHtml(patch.bodyHtml);
     tpl.updatedAt = new Date().toISOString();
     this.flushSync();
     return tpl;
@@ -1048,7 +1088,7 @@ export class CrmS10Store {
       endDateOrDuration: input.endDateOrDuration.trim(),
       primaryColor: color,
       expiredAction: (input.expiredAction || 'Hide banner').trim(),
-      embedCode: `<div data-turbo-timer="${makeId('tm')}" data-color="${color}">${input.endDateOrDuration.trim()}</div>`,
+      embedCode: `<div data-turbo-timer="${makeId('tm')}" data-color="${escapeHtmlAttr(color)}">${escapeHtmlAttr(input.endDateOrDuration.trim())}</div>`,
       createdAt: new Date().toISOString(),
     };
     this.state.countdownTimers.unshift(item);
@@ -1073,7 +1113,7 @@ export class CrmS10Store {
       item.primaryColor = patch.primaryColor;
     }
     if (typeof patch.expiredAction === 'string') item.expiredAction = patch.expiredAction.trim();
-    item.embedCode = `<div data-turbo-timer="${item.id}" data-color="${item.primaryColor}">${item.endDateOrDuration}</div>`;
+    item.embedCode = `<div data-turbo-timer="${escapeHtmlAttr(item.id)}" data-color="${escapeHtmlAttr(item.primaryColor)}">${escapeHtmlAttr(item.endDateOrDuration)}</div>`;
     this.flushSync();
     return item;
   }
@@ -1328,7 +1368,21 @@ export class CrmS10Store {
     const cur = this.state.brandBoards[locationId];
     const updated: CrmBrandBoard = {
       ...cur,
-      ...patch,
+      ...(typeof patch.brandName === 'string' && patch.brandName.trim() ? { brandName: patch.brandName.trim() } : {}),
+      ...(typeof patch.primaryColor === 'string' && HEX_COLOR_RE.test(patch.primaryColor) ? { primaryColor: patch.primaryColor } : {}),
+      ...(typeof patch.secondaryColor === 'string' && HEX_COLOR_RE.test(patch.secondaryColor) ? { secondaryColor: patch.secondaryColor } : {}),
+      ...(typeof patch.accentColor === 'string' && HEX_COLOR_RE.test(patch.accentColor) ? { accentColor: patch.accentColor } : {}),
+      ...(typeof patch.textColor === 'string' && HEX_COLOR_RE.test(patch.textColor) ? { textColor: patch.textColor } : {}),
+      ...(typeof patch.backgroundColor === 'string' && HEX_COLOR_RE.test(patch.backgroundColor) ? { backgroundColor: patch.backgroundColor } : {}),
+      ...(typeof patch.fontHeading === 'string' && patch.fontHeading.trim() ? { fontHeading: patch.fontHeading.trim() } : {}),
+      ...(typeof patch.fontBody === 'string' && patch.fontBody.trim() ? { fontBody: patch.fontBody.trim() } : {}),
+      ...(typeof patch.logoLightUrl === 'string' && isSafeLogoUrl(patch.logoLightUrl) ? { logoLightUrl: patch.logoLightUrl.trim() } : {}),
+      ...(typeof patch.logoDarkUrl === 'string' && isSafeLogoUrl(patch.logoDarkUrl) ? { logoDarkUrl: patch.logoDarkUrl.trim() } : {}),
+      ...(typeof patch.faviconUrl === 'string' && isSafeLogoUrl(patch.faviconUrl) ? { faviconUrl: patch.faviconUrl.trim() } : {}),
+      ...(typeof patch.toneOfVoice === 'string' ? { toneOfVoice: patch.toneOfVoice.trim() } : {}),
+      ...(typeof patch.persona === 'string' ? { persona: patch.persona.trim() } : {}),
+      ...(Array.isArray(patch.preferredWords) ? { preferredWords: patch.preferredWords.map(String) } : {}),
+      ...(Array.isArray(patch.forbiddenWords) ? { forbiddenWords: patch.forbiddenWords.map(String) } : {}),
       locationId,
       updatedAt: new Date().toISOString(),
     };
@@ -1435,7 +1489,7 @@ export class CrmS10Store {
       city: input.city.trim(),
       score: 62 + (input.businessName.length % 25),
       issues: ['No automated lead capture form', 'Google Business profile incomplete', 'Missing chat widget'],
-      shareSlug: `audit-${crypto.randomBytes(4).toString('hex')}`,
+      shareSlug: `audit-${crypto.randomBytes(16).toString('hex')}`,
       createdAt: new Date().toISOString(),
     };
     this.state.prospectAudits.unshift(audit);
@@ -1859,9 +1913,29 @@ export class CrmS10Store {
   ): CrmChatWidgetConfig {
     this.ensureSeeded(locationId);
     const cur = this.state.chatWidgets[locationId];
-    const next = {
+    const nextMode: ChatWidgetMode =
+      patch.mode && CHAT_WIDGET_MODES.includes(patch.mode) ? patch.mode : cur.mode;
+    const nextColor =
+      typeof patch.brandColor === 'string' && HEX_COLOR_RE.test(patch.brandColor.trim())
+        ? patch.brandColor.trim()
+        : cur.brandColor;
+    const nextPosition: 'bottom_left' | 'bottom_right' =
+      patch.position === 'bottom_left' || patch.position === 'bottom_right'
+        ? patch.position
+        : cur.position;
+    const nextGreeting =
+      typeof patch.greetingMessage === 'string'
+        ? patch.greetingMessage.replace(/[<>]/g, '').trim().slice(0, 500)
+        : cur.greetingMessage;
+    const nextEnabled = typeof patch.enabled === 'boolean' ? patch.enabled : cur.enabled;
+
+    const next: CrmChatWidgetConfig = {
       ...cur,
-      ...patch,
+      mode: nextMode,
+      brandColor: nextColor,
+      position: nextPosition,
+      greetingMessage: nextGreeting,
+      enabled: nextEnabled,
       updatedAt: new Date().toISOString(),
     };
     next.embedSnippet = buildChatWidgetSnippet(locationId, next);

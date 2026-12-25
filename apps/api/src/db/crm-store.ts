@@ -32,6 +32,7 @@ import {
   generatePrefixedToken,
   sanitizeInput,
 } from '../security/crypto-shield';
+import { isSafeLogoUrl } from '../security/ssrf-guard';
 import { pgDriver } from './pg-driver';
 
 export const ALL_SUB_ACCOUNT_MODULES: CrmModuleKey[] = [
@@ -470,7 +471,10 @@ export class CrmMultiTenantStore {
   public getAgencyStripeConnectSecret(agencyId: string): string | null {
     const found = this.state.agencies.find((a) => a.id === agencyId);
     if (!found?.stripeConnectEncrypted) return null;
-    return decryptSecretAtRest(found.stripeConnectEncrypted, env.JWT_SECRET);
+    return decryptSecretAtRest(found.stripeConnectEncrypted, env.ENCRYPTION_MASTER_KEY, {
+      domain: 'agency_stripe',
+      fallbackSecret: env.JWT_SECRET,
+    });
   }
 
   public createAgency(input: {
@@ -560,7 +564,9 @@ export class CrmMultiTenantStore {
     if (!found) return null;
 
     if (patch.name !== undefined) found.name = sanitizeInput(patch.name, 160) || found.name;
-    if (patch.logoUrl !== undefined) found.logoUrl = patch.logoUrl;
+    if (patch.logoUrl !== undefined && isSafeLogoUrl(patch.logoUrl)) {
+      found.logoUrl = patch.logoUrl ? String(patch.logoUrl).trim() : null;
+    }
     if (patch.whiteLabelDomain !== undefined) {
       found.whiteLabelDomain = patch.whiteLabelDomain
         ? sanitizeInput(patch.whiteLabelDomain, 255)
@@ -574,7 +580,7 @@ export class CrmMultiTenantStore {
     if (patch.planTier !== undefined) found.planTier = patch.planTier;
     if (patch.stripeConnectSecret !== undefined) {
       found.stripeConnectEncrypted = patch.stripeConnectSecret
-        ? encryptSecretAtRest(patch.stripeConnectSecret, env.JWT_SECRET)
+        ? encryptSecretAtRest(patch.stripeConnectSecret, env.ENCRYPTION_MASTER_KEY, 'agency_stripe')
         : null;
     }
     if (patch.resellingConfig !== undefined) found.resellingConfig = patch.resellingConfig;
@@ -826,7 +832,9 @@ export class CrmMultiTenantStore {
     if (patch.timezone !== undefined) found.timezone = sanitizeInput(patch.timezone, 64);
     if (patch.platformLocale !== undefined) found.platformLocale = patch.platformLocale;
     if (patch.outboundLocale !== undefined) found.outboundLocale = patch.outboundLocale;
-    if (patch.logoUrl !== undefined) found.logoUrl = patch.logoUrl;
+    if (patch.logoUrl !== undefined && isSafeLogoUrl(patch.logoUrl)) {
+      found.logoUrl = patch.logoUrl ? String(patch.logoUrl).trim() : null;
+    }
     if (patch.address !== undefined) found.address = { ...found.address, ...patch.address };
     if (patch.authorizedRep !== undefined) found.authorizedRep = patch.authorizedRep;
     if (patch.generalFlags !== undefined) {

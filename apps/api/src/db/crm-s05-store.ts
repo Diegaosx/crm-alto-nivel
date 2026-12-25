@@ -23,7 +23,7 @@ import {
   OpportunityBulkOperation,
   OpportunityStatus,
 } from '@kore-base/shared';
-import { sanitizeInput } from '../security/crypto-shield';
+import { sanitizeCsvCell, sanitizeInput } from '../security/crypto-shield';
 
 interface S05PersistedState {
   pipelines: CrmPipeline[];
@@ -61,9 +61,7 @@ function emptyState(): S05PersistedState {
 }
 
 function csvSafeCell(value: string): string {
-  const raw = String(value ?? '').replace(/\r?\n/g, ' ');
-  const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-  return `"${neutralized.replace(/"/g, '""')}"`;
+  return sanitizeCsvCell(value);
 }
 
 class CrmS05Store {

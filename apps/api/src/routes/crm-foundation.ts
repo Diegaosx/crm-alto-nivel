@@ -20,6 +20,7 @@ import { crmS10Store } from '../db/crm-s10-store';
 import { dbRepo } from '../db/repository';
 import { queueCacheManager } from '../infra/queue-cache';
 import { ReplayGuard, sanitizeInput } from '../security/crypto-shield';
+import { isSafeLogoUrl } from '../security/ssrf-guard';
 import { asyncHandler } from '../utils/async-handler';
 import {
   CrmAuthenticatedRequest,
@@ -353,8 +354,11 @@ export function createCrmFoundationRouter(requireAuth: RequestHandler): Router {
       res.status(400).json({ error: 'Agency name is required' });
       return;
     }
-    const rawTier = String(req.body?.planTier || 'saas_pro_497') as AgencyPlanTier;
-    const planTier = VALID_AGENCY_TIERS.has(rawTier) ? rawTier : 'saas_pro_497';
+    const rawTier = String(req.body?.planTier || 'starter_97') as AgencyPlanTier;
+    const planTier =
+      req.auth!.role === UserRole.ADMIN && VALID_AGENCY_TIERS.has(rawTier)
+        ? rawTier
+        : 'starter_97';
 
     const agency = crmStore.createAgency({
       name,
@@ -390,6 +394,20 @@ export function createCrmFoundationRouter(requireAuth: RequestHandler): Router {
     (req: CrmAuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const body = req.body ?? {};
+      if (body.logoUrl !== undefined && !isSafeLogoUrl(body.logoUrl)) {
+        res.status(400).json({ error: 'logoUrl must be an http(s) URL or root-relative path' });
+        return;
+      }
+      if (body.planTier !== undefined) {
+        if (req.auth!.role !== UserRole.ADMIN) {
+          res.status(403).json({ error: 'Only platform administrators may change agency planTier' });
+          return;
+        }
+        if (typeof body.planTier !== 'string' || !VALID_AGENCY_TIERS.has(body.planTier as AgencyPlanTier)) {
+          res.status(400).json({ error: 'Invalid planTier' });
+          return;
+        }
+      }
       const updated = crmStore.updateAgency(req.crmAgency!.id, {
         ...(typeof body.name === 'string' ? { name: body.name } : {}),
         ...(body.logoUrl !== undefined ? { logoUrl: body.logoUrl } : {}),
@@ -399,7 +417,9 @@ export function createCrmFoundationRouter(requireAuth: RequestHandler): Router {
         ...(body.apiDomain !== undefined ? { apiDomain: body.apiDomain } : {}),
         ...(typeof body.customCss === 'string' ? { customCss: body.customCss } : {}),
         ...(typeof body.customJs === 'string' ? { customJs: body.customJs } : {}),
-        ...(typeof body.planTier === 'string' && VALID_AGENCY_TIERS.has(body.planTier as AgencyPlanTier)
+        ...(req.auth!.role === UserRole.ADMIN &&
+        typeof body.planTier === 'string' &&
+        VALID_AGENCY_TIERS.has(body.planTier as AgencyPlanTier)
           ? { planTier: body.planTier as AgencyPlanTier }
           : {}),
         ...(body.stripeConnectSecret !== undefined
@@ -598,6 +618,10 @@ export function createCrmFoundationRouter(requireAuth: RequestHandler): Router {
     (req: CrmAuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const body = req.body ?? {};
+      if (body.logoUrl !== undefined && !isSafeLogoUrl(body.logoUrl)) {
+        res.status(400).json({ error: 'logoUrl must be an http(s) URL or root-relative path' });
+        return;
+      }
       const updated = crmStore.updateLocation(req.crmLocation!.id, {
         ...(typeof body.friendlyName === 'string' ? { friendlyName: body.friendlyName } : {}),
         ...(typeof body.legalName === 'string' ? { legalName: body.legalName } : {}),
@@ -915,6 +939,17 @@ export function createCrmFoundationRouter(requireAuth: RequestHandler): Router {
       const amountCents = Number(req.body?.amountCents);
       if (!VALID_WALLET_TX_TYPES.has(txType) || !Number.isFinite(amountCents) || amountCents === 0) {
         res.status(400).json({ error: 'Valid transaction type and non-zero amountCents required' });
+        return;
+      }
+      const isCreditTransaction =
+        txType === 'topup' ||
+        txType === 'welcome_credit' ||
+        txType === 'refund' ||
+        amountCents > 0;
+      if (isCreditTransaction && req.auth!.role !== UserRole.ADMIN) {
+        res.status(403).json({
+          error: 'Only platform administrators or signed payment callbacks may credit a location wallet',
+        });
         return;
       }
 

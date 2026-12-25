@@ -16,6 +16,7 @@ import {
   matchesAssignedUser,
   requireLocationAccess,
 } from '../security/crm-rbac';
+import { isSafeOutboundUrlSync } from '../security/ssrf-guard';
 
 const BULK_OP_SET = new Set<string>(CONVERSATION_BULK_OPERATIONS);
 
@@ -478,8 +479,8 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
     (req: CrmAuthenticatedRequest, res: Response) => {
       const name = String(req.body?.name || '').trim();
       const targetUrl = String(req.body?.targetUrl || '').trim();
-      if (!name || !/^https?:\/\//i.test(targetUrl)) {
-        res.status(400).json({ error: 'Valid name and http(s) targetUrl are required' });
+      if (!name || !isSafeOutboundUrlSync(targetUrl, { allowHttp: true, allowLocalhostInDev: false })) {
+        res.status(400).json({ error: 'Valid name and safe public http(s) targetUrl are required' });
         return;
       }
       const triggerLink = crmS06Store.createTriggerLink(req.crmLocation!.id, { name, targetUrl });
@@ -493,9 +494,9 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
     (req: CrmAuthenticatedRequest, res: Response) => {
       if (
         typeof req.body?.targetUrl === 'string' &&
-        !/^https?:\/\//i.test(req.body.targetUrl.trim())
+        !isSafeOutboundUrlSync(req.body.targetUrl.trim(), { allowHttp: true, allowLocalhostInDev: false })
       ) {
-        res.status(400).json({ error: 'targetUrl must start with http:// or https://' });
+        res.status(400).json({ error: 'targetUrl must be a safe public http:// or https:// URL' });
         return;
       }
       const updated = crmS06Store.updateTriggerLink(
@@ -531,12 +532,13 @@ export function createPublicTriggerLinkRouter(): Router {
   const router = Router();
   router.get('/:shortCode', (req: Request, res: Response) => {
     const link = crmS06Store.recordTriggerLinkClick(req.params.shortCode);
-    if (!link) {
+    if (!link || !isSafeOutboundUrlSync(link.targetUrl, { allowHttp: true, allowLocalhostInDev: false })) {
       res.status(404).json({ error: 'Trigger link not found' });
       return;
     }
     if (req.query.format === 'json') {
-      res.json({ link });
+      const { locationId: _loc, ...publicLink } = link;
+      res.json({ link: publicLink });
       return;
     }
     res.redirect(302, link.targetUrl);

@@ -150,13 +150,29 @@ describe('S07-PAYMENTS-COMMERCE — 11 Tabs, 7 Settings, SHA-256 Contracts, AES-
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ method: 'pix' }),
       });
-      assert.equal(pubPayRes.status, 200);
+      assert.equal(pubPayRes.status, 202);
       const pubPayData = (await pubPayRes.json()) as {
+        status: string;
+        checkoutSession: { id: string; status: string };
+        invoice: { status: string };
+      };
+      assert.equal(pubPayData.status, 'checkout_session_created');
+      assert.equal(pubPayData.checkoutSession.status, 'pending_confirmation');
+      assert.notEqual(pubPayData.invoice.status, 'paid');
+
+      // Settle via authenticated staff record-payment (or signed gateway webhook)
+      const settleRes = await fetch(`${baseA}/invoices/${converted.id}/record-payment`, {
+        method: 'POST',
+        headers: hA,
+        body: JSON.stringify({ method: 'pix' }),
+      });
+      assert.equal(settleRes.status, 200);
+      const settleData = (await settleRes.json()) as {
         invoice: { status: string };
         transaction: { receiptNumber: string };
       };
-      assert.equal(pubPayData.invoice.status, 'paid');
-      assert(pubPayData.transaction.receiptNumber.startsWith('REC-'));
+      assert.equal(settleData.invoice.status, 'paid');
+      assert(settleData.transaction.receiptNumber.startsWith('REC-'));
 
       // 2. Documents & Contracts + SHA-256 certificate signing
       const createDocRes = await fetch(`${baseA}/documents`, {
@@ -173,6 +189,14 @@ describe('S07-PAYMENTS-COMMERCE — 11 Tabs, 7 Settings, SHA-256 Contracts, AES-
       const { document: doc } = (await createDocRes.json()) as {
         document: { id: string; publicToken: string };
       };
+
+      // Move document to 'waiting_for_others' before public signing (H-03: draft documents cannot be signed publicly)
+      const sendDocRes = await fetch(`${baseA}/documents/${doc.id}/status`, {
+        method: 'PATCH',
+        headers: hA,
+        body: JSON.stringify({ status: 'waiting_for_others' }),
+      });
+      assert.equal(sendDocRes.status, 200);
 
       const signRes = await fetch(`${baseUrl}/api/public/pay/document/${doc.publicToken}/sign`, {
         method: 'POST',
@@ -321,8 +345,35 @@ describe('S07-PAYMENTS-COMMERCE — 11 Tabs, 7 Settings, SHA-256 Contracts, AES-
       assert(ordData.abandonedCheckouts.some((a) => a.contactEmail === 'lead@checkout.test'));
 
       // 7. QA-05 full CRUD coverage (PATCH + DELETE + 404/cross-tenant) across S07 entities
-      // Documents: PATCH + DELETE + cross-tenant 403/404
-      const docPatch = await fetch(`${baseA}/documents/${doc.id}`, {
+      // Documents: completed/sealed doc stays immutable (H-03); draft doc supports full PATCH + DELETE
+      const sealedPatch = await fetch(`${baseA}/documents/${doc.id}`, {
+        method: 'PATCH',
+        headers: hA,
+        body: JSON.stringify({ title: 'Tampered SLA', valueCents: 999999 }),
+      });
+      assert.equal(sealedPatch.status, 200);
+      const { document: sealedDocAfter } = (await sealedPatch.json()) as {
+        document: { title: string; valueCents: number };
+      };
+      assert.equal(sealedDocAfter.title, 'Enterprise SLA');
+      assert.equal(sealedDocAfter.valueCents, 300000);
+
+      const createDraftDocRes = await fetch(`${baseA}/documents`, {
+        method: 'POST',
+        headers: hA,
+        body: JSON.stringify({
+          title: 'Enterprise SLA Draft',
+          contactName: 'Carlos Draft',
+          contactEmail: 'carlos@draft.test',
+          valueCents: 300000,
+        }),
+      });
+      assert.equal(createDraftDocRes.status, 201);
+      const { document: draftDoc } = (await createDraftDocRes.json()) as {
+        document: { id: string };
+      };
+
+      const docPatch = await fetch(`${baseA}/documents/${draftDoc.id}`, {
         method: 'PATCH',
         headers: hA,
         body: JSON.stringify({ title: 'Enterprise SLA v2', valueCents: 350000 }),
@@ -334,11 +385,11 @@ describe('S07-PAYMENTS-COMMERCE — 11 Tabs, 7 Settings, SHA-256 Contracts, AES-
       assert.equal(docUpdated.title, 'Enterprise SLA v2');
       assert.equal(docUpdated.valueCents, 350000);
       assert.equal(
-        (await fetch(`${baseB}/documents/${doc.id}`, { method: 'DELETE', headers: hA })).status,
+        (await fetch(`${baseB}/documents/${draftDoc.id}`, { method: 'DELETE', headers: hA })).status,
         403
       );
       assert.equal(
-        (await fetch(`${baseA}/documents/${doc.id}`, { method: 'DELETE', headers: hA })).status,
+        (await fetch(`${baseA}/documents/${draftDoc.id}`, { method: 'DELETE', headers: hA })).status,
         200
       );
       assert.equal(

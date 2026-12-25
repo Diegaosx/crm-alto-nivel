@@ -794,7 +794,10 @@ async function startServer() {
       return;
     }
 
-    const secretBase32 = decryptSecretAtRest(stored.twoFactorSecretEnc, env.JWT_SECRET);
+    const secretBase32 = decryptSecretAtRest(stored.twoFactorSecretEnc, env.ENCRYPTION_MASTER_KEY, {
+      domain: 'totp',
+      fallbackSecret: env.JWT_SECRET,
+    });
     if (!secretBase32) {
       res.status(500).json({ error: 'Could not decrypt 2FA secret' });
       return;
@@ -2027,7 +2030,7 @@ async function startServer() {
         return;
       }
       const manualKey = generateTotpSecret();
-      const secretEnc = encryptSecretAtRest(manualKey, env.JWT_SECRET);
+      const secretEnc = encryptSecretAtRest(manualKey, env.ENCRYPTION_MASTER_KEY, 'totp');
       dbRepo.savePendingTotpSecret(userId, secretEnc);
 
       const otpauthUrl = buildOtpAuthUri({
@@ -2066,7 +2069,11 @@ async function startServer() {
       return;
     }
 
-    const pendingSecret = decryptSecretAtRest(stored.twoFactorPendingSecretEnc, env.JWT_SECRET);
+    const pendingSecret = decryptSecretAtRest(
+      stored.twoFactorPendingSecretEnc,
+      env.ENCRYPTION_MASTER_KEY,
+      { domain: 'totp', fallbackSecret: env.JWT_SECRET }
+    );
     if (!pendingSecret) {
       res.status(500).json({ error: 'Could not read pending 2FA secret' });
       return;
@@ -2137,7 +2144,10 @@ async function startServer() {
 
       let authorized = false;
       if (stored.twoFactorSecretEnc) {
-        const secret = decryptSecretAtRest(stored.twoFactorSecretEnc, env.JWT_SECRET);
+        const secret = decryptSecretAtRest(stored.twoFactorSecretEnc, env.ENCRYPTION_MASTER_KEY, {
+          domain: 'totp',
+          fallbackSecret: env.JWT_SECRET,
+        });
         if (secret && verifyTotpCode(secret, verificationInput).valid) {
           authorized = true;
         }

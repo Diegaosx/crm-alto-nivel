@@ -6,6 +6,7 @@ import {
 } from '@kore-base/shared';
 import { env } from '../config/env';
 import { dbRepo } from '../db/repository';
+import { assertSafeOutboundUrl, assertSafeOutboundUrlSync } from '../security/ssrf-guard';
 
 export interface LLMChatMessage {
   role: 'user' | 'assistant';
@@ -63,36 +64,23 @@ export const RECOMMENDED_AI_MODELS: Record<
  */
 export function assertSafeAiProviderBaseUrl(rawUrl: string): string {
   const cleaned = String(rawUrl || '').trim().replace(/\/+$/, '');
-  let parsed: URL;
-  try {
-    parsed = new URL(cleaned);
-  } catch {
-    throw new Error('URL base do provedor de IA inválida.');
-  }
+  return assertSafeOutboundUrlSync(cleaned, {
+    allowHttp: false,
+    allowLocalhostInDev: true,
+    errorMessage: 'URL base do provedor de IA inválida ou apontando para endereço interno/privado.',
+  }).replace(/\/+$/, '');
+}
 
-  const host = parsed.hostname.toLowerCase();
-  const isLocalHost =
-    host === 'localhost' ||
-    host === '127.0.0.1' ||
-    host === '::1' ||
-    host.endsWith('.local');
-
-  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && !env.IS_PRODUCTION && isLocalHost)) {
-    throw new Error('A URL base do provedor de IA deve usar HTTPS.');
-  }
-
-  const isPrivateIpv4 =
-    /^10\./.test(host) ||
-    /^192\.168\./.test(host) ||
-    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
-    /^169\.254\./.test(host) ||
-    host === '0.0.0.0';
-
-  if (isPrivateIpv4 || (env.IS_PRODUCTION && isLocalHost)) {
-    throw new Error('Endereços internos/privados não são permitidos na URL do provedor de IA.');
-  }
-
-  return cleaned;
+async function assertSafeAiProviderBaseUrlLive(rawUrl: string): Promise<string> {
+  const cleaned = String(rawUrl || '').trim().replace(/\/+$/, '');
+  return (
+    await assertSafeOutboundUrl(cleaned, {
+      allowHttp: false,
+      allowLocalhostInDev: true,
+      resolveDns: true,
+      errorMessage: 'URL base do provedor de IA inválida ou resolve para endereço interno/privado.',
+    })
+  ).replace(/\/+$/, '');
 }
 
 function buildConversationMessages(
@@ -135,7 +123,7 @@ async function callHubagyApi(params: {
   conversationId?: string;
   mode?: 'chat' | 'agent';
 }): Promise<{ text: string; modelUsed: string; conversationId?: string }> {
-  const safeBase = assertSafeAiProviderBaseUrl(params.baseUrl);
+  const safeBase = await assertSafeAiProviderBaseUrlLive(params.baseUrl);
   const systemText = params.systemInstruction?.trim() || 'You are a helpful CRM AI assistant.';
   const isAgentMode = params.mode === 'agent';
   const cleanConvId = params.conversationId?.trim() || undefined;
@@ -147,6 +135,7 @@ async function callHubagyApi(params: {
       : `${safeBase}/chat/completions`;
     const res = await fetch(endpoint, {
       method: 'POST',
+      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${params.apiKey}`,
@@ -198,6 +187,7 @@ async function callHubagyApi(params: {
   const endpoint = isAgentMode ? `${safeBase}/agent/messages` : `${safeBase}/messages`;
   const res = await fetch(endpoint, {
     method: 'POST',
+    redirect: 'error',
     headers: {
       'Content-Type': 'application/json',
       'x-api-key': params.apiKey,
@@ -260,9 +250,10 @@ async function callOpenRouterApi(params: {
   temperature: number;
   maxTokens: number;
 }): Promise<{ text: string; modelUsed: string }> {
-  const safeBase = assertSafeAiProviderBaseUrl(params.baseUrl);
+  const safeBase = await assertSafeAiProviderBaseUrlLive(params.baseUrl);
   const res = await fetch(`${safeBase}/chat/completions`, {
     method: 'POST',
+    redirect: 'error',
     headers: {
       Authorization: `Bearer ${params.apiKey}`,
       'Content-Type': 'application/json',
@@ -474,9 +465,10 @@ async function callSingleProvider(params: {
   const llamaKey = dbRepo.decryptPlatformAiKey('llama');
   if (llamaKey) {
     try {
-      const safeBase = assertSafeAiProviderBaseUrl(cfg.llama.baseUrl || env.LLAMA_API_BASE_URL);
+      const safeBase = await assertSafeAiProviderBaseUrlLive(cfg.llama.baseUrl || env.LLAMA_API_BASE_URL);
       const res = await fetch(`${safeBase}/chat/completions`, {
         method: 'POST',
+        redirect: 'error',
         headers: {
           Authorization: `Bearer ${llamaKey}`,
           'Content-Type': 'application/json',
@@ -597,9 +589,12 @@ export async function fetchHubagyLiveModels(): Promise<{
   const defaultModel = cfg.hubagy.model || env.HUBAGY_DEFAULT_MODEL || 'gemini-helium-low';
   const apiKey = dbRepo.decryptPlatformAiKey('hubagy') || '';
   try {
-    const safeBase = assertSafeAiProviderBaseUrl(cfg.hubagy.baseUrl || env.HUBAGY_BASE_URL || 'https://ctrl.hubagy.com/v1');
+    const safeBase = await assertSafeAiProviderBaseUrlLive(
+      cfg.hubagy.baseUrl || env.HUBAGY_BASE_URL || 'https://ctrl.hubagy.com/v1'
+    );
     const res = await fetch(`${safeBase}/models`, {
       method: 'GET',
+      redirect: 'error',
       headers: {
         ...(apiKey ? { 'x-api-key': apiKey, Authorization: `Bearer ${apiKey}` } : {}),
         'User-Agent': 'CRM-Alto-Nivel-AI/1.0',
@@ -679,11 +674,12 @@ export async function testAiProviderConnection(params: {
     }
 
     try {
-      const safeBase = assertSafeAiProviderBaseUrl(baseUrl);
+      const safeBase = await assertSafeAiProviderBaseUrlLive(baseUrl);
       // 1. Try GET /models first
       try {
         const modelsRes = await fetch(`${safeBase}/models`, {
           method: 'GET',
+          redirect: 'error',
           headers: {
             'x-api-key': effectiveKey,
             Authorization: `Bearer ${effectiveKey}`,
@@ -757,7 +753,7 @@ export async function testAiProviderConnection(params: {
       };
     }
     try {
-      const safeBase = assertSafeAiProviderBaseUrl(baseUrl);
+      const safeBase = await assertSafeAiProviderBaseUrlLive(baseUrl);
       const ping = await callOpenRouterApi({
         baseUrl: safeBase,
         apiKey: effectiveKey,
@@ -837,9 +833,10 @@ export async function testAiProviderConnection(params: {
     };
   }
   try {
-    const safeBase = assertSafeAiProviderBaseUrl(baseUrl);
+    const safeBase = await assertSafeAiProviderBaseUrlLive(baseUrl);
     const res = await fetch(`${safeBase}/chat/completions`, {
       method: 'POST',
+      redirect: 'error',
       headers: {
         Authorization: `Bearer ${effectiveKey}`,
         'Content-Type': 'application/json',

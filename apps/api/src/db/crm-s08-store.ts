@@ -21,8 +21,10 @@ import { queueCacheManager } from '../infra/queue-cache';
 import {
   decryptSecretAtRest,
   encryptSecretAtRest,
+  ReplayGuard,
   verifyWebhookSignature,
 } from '../security/crypto-shield';
+import { isSafeOutboundUrlSync } from '../security/ssrf-guard';
 
 const STORE_FILE = path.join(env.DATA_DIR, 'crm-s08-store.json');
 const MAX_EXECUTION_STEPS = 40;
@@ -67,33 +69,7 @@ function isoDaysAgo(days: number): string {
 }
 
 export function isSafeHttpUrl(raw: string): boolean {
-  try {
-    const u = new URL(raw);
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
-    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-    if (
-      host === '169.254.169.254' ||
-      host === 'metadata.google.internal' ||
-      host === 'localhost' ||
-      host === '0.0.0.0' ||
-      host === '127.0.0.1' ||
-      host === '::1' ||
-      host.endsWith('.local') ||
-      host.endsWith('.internal') ||
-      /^10\./.test(host) ||
-      /^127\./.test(host) ||
-      /^192\.168\./.test(host) ||
-      /^169\.254\./.test(host) ||
-      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
-      /^f[cd][0-9a-f]{2}:/i.test(host) ||
-      /^fe[89ab][0-9a-f]:/i.test(host)
-    ) {
-      return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
+  return isSafeOutboundUrlSync(raw, { allowHttp: true });
 }
 
 export function detectGoToLoop(nodes: CrmWorkflowNode[]): boolean {
@@ -152,6 +128,7 @@ function toPublicWorkflow(w: StoredWorkflow): CrmWorkflow {
 
 class CrmS08Store {
   private state: S08State = emptyState();
+  private webhookReplayGuard = new ReplayGuard(300_000, 10_000);
 
   constructor() {
     this.loadFromDisk();
@@ -199,6 +176,7 @@ class CrmS08Store {
 
   public resetForTest(clearDisk = false): void {
     this.state = emptyState();
+    this.webhookReplayGuard = new ReplayGuard(300_000, 10_000);
     if (clearDisk && fs.existsSync(STORE_FILE)) {
       try {
         fs.unlinkSync(STORE_FILE);
@@ -272,7 +250,7 @@ class CrmS08Store {
         triggers,
         nodes,
         settings: defaultWorkflowSettings(),
-        inboundWebhookToken: `wf_${crypto.randomBytes(8).toString('hex')}`,
+        inboundWebhookToken: `wf_${crypto.randomBytes(16).toString('hex')}`,
         encryptedInboundHmacSecret: null,
         maskedInboundHmacSecret: null,
         enrolledCount: def.enrolled,
@@ -521,7 +499,7 @@ class CrmS08Store {
       triggers,
       nodes,
       settings: { ...defaultWorkflowSettings(), ...(input.settings ?? {}) },
-      inboundWebhookToken: `wf_${crypto.randomBytes(8).toString('hex')}`,
+      inboundWebhookToken: `wf_${crypto.randomBytes(16).toString('hex')}`,
       encryptedInboundHmacSecret: null,
       maskedInboundHmacSecret: null,
       enrolledCount: 0,
@@ -587,7 +565,8 @@ class CrmS08Store {
     if (typeof patch.inboundHmacSecret === 'string' && patch.inboundHmacSecret.trim()) {
       wf.encryptedInboundHmacSecret = encryptSecretAtRest(
         patch.inboundHmacSecret.trim(),
-        env.JWT_SECRET
+        env.ENCRYPTION_MASTER_KEY,
+        'workflow_webhook'
       );
       wf.maskedInboundHmacSecret = maskSecret(patch.inboundHmacSecret);
     }
@@ -1000,14 +979,30 @@ class CrmS08Store {
   ): { ok: boolean; status: number; error?: string; enrollmentId?: string } {
     const wf = this.state.workflows.find((w) => w.inboundWebhookToken === token);
     if (!wf) return { ok: false, status: 404, error: 'Webhook not found' };
+    if (wf.status !== 'published') {
+      return { ok: false, status: 403, error: 'Workflow is not published' };
+    }
     if (wf.encryptedInboundHmacSecret) {
-      const secret = decryptSecretAtRest(wf.encryptedInboundHmacSecret, env.JWT_SECRET);
-      if (secret) {
-        const timestampSec = Number(timestamp);
-        const verified = verifyWebhookSignature(rawBody, signature, secret, timestampSec, 300);
-        if (!verified.valid) {
-          return { ok: false, status: 401, error: 'Invalid HMAC signature' };
-        }
+      const secret = decryptSecretAtRest(wf.encryptedInboundHmacSecret, env.ENCRYPTION_MASTER_KEY, {
+        domain: 'workflow_webhook',
+        fallbackSecret: env.JWT_SECRET,
+      });
+      // H-02: Fail closed if the stored HMAC secret cannot be decrypted
+      if (!secret) {
+        return {
+          ok: false,
+          status: 500,
+          error: 'Inbound webhook signing secret could not be decrypted',
+        };
+      }
+      const timestampSec = Number(timestamp);
+      const verified = verifyWebhookSignature(rawBody, signature, secret, timestampSec, 300);
+      if (!verified.valid) {
+        return { ok: false, status: 401, error: 'Invalid HMAC signature' };
+      }
+      const replayKey = `${wf.id}:${timestamp}:${signature}`;
+      if (!this.webhookReplayGuard.checkAndRemember(replayKey)) {
+        return { ok: false, status: 409, error: 'Inbound webhook replay detected' };
       }
     }
     const res = this.runWorkflowForContact(wf.locationId, wf.id, {

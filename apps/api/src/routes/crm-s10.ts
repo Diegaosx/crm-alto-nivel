@@ -6,7 +6,7 @@ import {
   Locale,
   normalizeCrmLocale,
 } from '@kore-base/shared';
-import { crmS10Store, isSafeTargetUrl } from '../db/crm-s10-store';
+import { crmS10Store, isSafeTargetUrl, toPublicProspectAuditDto } from '../db/crm-s10-store';
 import { dbRepo } from '../db/repository';
 import {
   CrmAuthenticatedRequest,
@@ -14,6 +14,7 @@ import {
   requireLocationAccess,
   resolveAllowedParentOrigin,
 } from '../security/crm-rbac';
+import { isSafeLogoUrl } from '../security/ssrf-guard';
 import { turboStaticBridge } from '../services/turbo-static-bridge';
 import { asyncHandler } from '../utils/async-handler';
 
@@ -60,7 +61,7 @@ export function createPublicS10Router(): Router {
       res.status(404).json({ error: 'Audit report not found' });
       return;
     }
-    res.json({ audit });
+    res.json({ audit: toPublicProspectAuditDto(audit) });
   });
 
   return router;
@@ -674,10 +675,19 @@ export function createCrmS10Router(requireAuth: RequestHandler): Router {
     requireLocationAccess('marketing', 'write'),
     asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const start = Date.now();
-      const syncRemote = req.body?.syncTurboStatic !== false;
+      const body = req.body || {};
+      if (
+        (body.logoLightUrl !== undefined && !isSafeLogoUrl(body.logoLightUrl)) ||
+        (body.logoDarkUrl !== undefined && !isSafeLogoUrl(body.logoDarkUrl)) ||
+        (body.faviconUrl !== undefined && !isSafeLogoUrl(body.faviconUrl))
+      ) {
+        res.status(400).json({ error: 'Logo and favicon URLs must be safe http(s) URLs or root-relative paths' });
+        return;
+      }
+      const syncRemote = body.syncTurboStatic !== false;
       const brandBoard = await crmS10Store.updateAndSyncBrandBoard(
         req.crmLocation!.id,
-        req.body || {},
+        body,
         syncRemote
       );
       auditS10(req, start, 'MARKETING_BRAND_BOARD_UPDATED', req.originalUrl, {
@@ -1258,12 +1268,29 @@ export function createCrmS10Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/sites/chat-widget',
     requireLocationAccess('sites', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
-      const mode = req.body?.mode as ChatWidgetMode | undefined;
-      if (mode && !CHAT_WIDGET_MODES.includes(mode)) {
+      const body = req.body || {};
+      const mode = body.mode as ChatWidgetMode | undefined;
+      if (mode !== undefined && !CHAT_WIDGET_MODES.includes(mode)) {
         res.status(400).json({ error: 'Invalid chat widget mode' });
         return;
       }
-      const widget = crmS10Store.updateChatWidget(req.crmLocation!.id, req.body || {});
+      if (body.brandColor !== undefined && (typeof body.brandColor !== 'string' || !/^#[0-9a-fA-F]{3,6}$/.test(body.brandColor.trim()))) {
+        res.status(400).json({ error: 'Invalid brandColor (expected #RGB or #RRGGBB hex)' });
+        return;
+      }
+      if (body.position !== undefined && body.position !== 'bottom_left' && body.position !== 'bottom_right') {
+        res.status(400).json({ error: 'Invalid chat widget position (expected bottom_left or bottom_right)' });
+        return;
+      }
+      const widget = crmS10Store.updateChatWidget(req.crmLocation!.id, {
+        ...(mode !== undefined ? { mode } : {}),
+        ...(typeof body.brandColor === 'string' ? { brandColor: body.brandColor.trim() } : {}),
+        ...(body.position === 'bottom_left' || body.position === 'bottom_right'
+          ? { position: body.position }
+          : {}),
+        ...(typeof body.greetingMessage === 'string' ? { greetingMessage: body.greetingMessage } : {}),
+        ...(typeof body.enabled === 'boolean' ? { enabled: body.enabled } : {}),
+      });
       res.json({ widget });
     }
   );

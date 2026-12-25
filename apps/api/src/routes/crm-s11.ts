@@ -3,7 +3,11 @@ import {
   REPUTATION_WIDGET_LAYOUTS,
   ReputationWidgetLayout,
 } from '@kore-base/shared';
-import { crmS11Store } from '../db/crm-s11-store';
+import {
+  crmS11Store,
+  toPublicCredentialDto,
+  toPublicVideoTestimonialDto,
+} from '../db/crm-s11-store';
 import { dbRepo } from '../db/repository';
 import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
 import { validateFileUpload } from '../security/crypto-shield';
@@ -39,7 +43,7 @@ export function createPublicS11Router(): Router {
       res.status(404).json({ valid: false, error: 'Certificate not found' });
       return;
     }
-    res.json({ valid: true, credential: rec });
+    res.json({ valid: true, credential: toPublicCredentialDto(rec) });
   });
 
   // Public video testimonial collection/embed metadata
@@ -49,7 +53,7 @@ export function createPublicS11Router(): Router {
       res.status(404).json({ error: 'Video testimonial not found' });
       return;
     }
-    res.json({ testimonial: vt });
+    res.json({ testimonial: toPublicVideoTestimonialDto(vt) });
   });
 
   return router;

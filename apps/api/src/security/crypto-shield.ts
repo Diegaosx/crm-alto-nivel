@@ -307,30 +307,115 @@ export function hashToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
 
-// ============================================================================
-// AES-256-GCM ENCRYPTION AT REST (FOR TOTP 2FA SECRETS)
-// ============================================================================
-function deriveAtRestKey(masterSecret: string): Buffer {
-  return crypto.createHash('sha256').update(`kore-at-rest-v1:${masterSecret}`).digest();
+/**
+ * Constant-time equality comparison for SHA-256 hex digests or other fixed-format secret strings.
+ */
+export function timingSafeEqualHex(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length === 0 || a.length !== b.length) {
+    return false;
+  }
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
 }
 
-export function encryptSecretAtRest(plaintext: string, masterSecret: string): string {
-  const key = deriveAtRestKey(masterSecret);
+/**
+ * Unified RFC 4180 + formula-injection-safe CSV cell serializer.
+ * Strips CR/LF line breaks, neutralizes leading whitespace + `=`, `+`, `-`, `@`, `|`, tab or CR,
+ * and doubles embedded quotes.
+ */
+export function sanitizeCsvCell(value: unknown): string {
+  const cleaned = String(value ?? '').replace(/[\r\n]+/g, ' ');
+  const safe = /^\s*[=+\-@|\t\r]/.test(cleaned) ? `'${cleaned}` : cleaned;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+/**
+ * Defence-in-depth HTML sanitizer for stored email templates.
+ * Strips executable elements (`script`, `iframe`, `object`, `embed`, `form`, `meta`, `link`,
+ * `base`, `svg`, `math`), inline `on*` event handlers, CSS `expression(...)`, and dangerous
+ * `javascript:` / `vbscript:` / `data:text/html` URI schemes.
+ */
+export function sanitizeEmailHtml(html: string): string {
+  let out = String(html ?? '');
+  const dangerousBlockTags = ['script', 'iframe', 'object', 'embed', 'svg', 'math'];
+  for (const tag of dangerousBlockTags) {
+    out = out.replace(new RegExp(`<\\s*${tag}\\b[^>]*>[\\s\\S]*?<\\s*\\/\\s*${tag}\\s*>`, 'gi'), '');
+    out = out.replace(new RegExp(`<\\s*\\/?\\s*${tag}\\b[^>]*>`, 'gi'), '');
+  }
+  // Strip single/void dangerous tags (form, base, meta, link)
+  out = out.replace(/<\s*\/?\s*(?:form|base|meta|link)\b[^>]*>/gi, '');
+  // Strip inline event handler attributes (onclick=..., onerror=..., onload=..., etc.)
+  out = out.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  // Neutralize javascript:/vbscript:/data:text/html URIs in href/src/action/formaction
+  out = out.replace(
+    /(\b(?:href|src|action|formaction)\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
+    (_m, attrPrefix: string, dq?: string, sq?: string, bare?: string) => {
+      const rawVal = (dq ?? sq ?? bare ?? '').trim();
+      const normalized = rawVal.replace(/[\u0000-\u0020]+/g, '').toLowerCase();
+      if (
+        normalized.startsWith('javascript:') ||
+        normalized.startsWith('vbscript:') ||
+        normalized.startsWith('data:text/html') ||
+        normalized.startsWith('data:application/xhtml')
+      ) {
+        return `${attrPrefix}"#"`;
+      }
+      return `${attrPrefix}"${rawVal.replace(/"/g, '&quot;')}"`;
+    }
+  );
+  // Neutralize CSS expression() and javascript: inside style attributes
+  out = out.replace(/expression\s*\(/gi, 'blocked(');
+  out = out.replace(/url\s*\(\s*['"]?\s*javascript:/gi, 'url(blocked:');
+  return out;
+}
+
+// ============================================================================
+// AES-256-GCM ENCRYPTION AT REST (WITH DOMAIN SEPARATION & KEY MIGRATION FALLBACK)
+// ============================================================================
+function deriveAtRestKey(masterSecret: string, domain?: string): Buffer {
+  if (!domain || domain === 'default') {
+    return crypto.createHash('sha256').update(`kore-at-rest-v1:${masterSecret}`).digest();
+  }
+  return crypto
+    .createHmac('sha256', masterSecret)
+    .update(`kore-at-rest-v2:${domain}`)
+    .digest();
+}
+
+export function encryptSecretAtRest(
+  plaintext: string,
+  masterSecret: string,
+  domain = 'default'
+): string {
+  const key = deriveAtRestKey(masterSecret, domain);
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  if (domain && domain !== 'default') {
+    cipher.setAAD(Buffer.from(domain, 'utf8'));
+  }
   const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
   const tag = cipher.getAuthTag();
+  if (domain && domain !== 'default') {
+    return `gcm2$${domain}$${iv.toString('hex')}$${tag.toString('hex')}$${encrypted.toString('hex')}`;
+  }
   return `gcm$${iv.toString('hex')}$${tag.toString('hex')}$${encrypted.toString('hex')}`;
 }
 
-export function decryptSecretAtRest(encoded: string, masterSecret: string): string | null {
-  if (!encoded || typeof encoded !== 'string') return null;
-  const parts = encoded.split('$');
-  if (parts.length !== 4 || parts[0] !== 'gcm') return null;
+function tryDecryptGcm(
+  ivHex: string,
+  tagHex: string,
+  cipherHex: string,
+  masterSecret: string,
+  domain?: string
+): string | null {
   try {
-    const [, ivHex, tagHex, cipherHex] = parts;
-    const key = deriveAtRestKey(masterSecret);
+    const key = deriveAtRestKey(masterSecret, domain);
     const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
+    if (domain && domain !== 'default') {
+      decipher.setAAD(Buffer.from(domain, 'utf8'));
+    }
     decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
     const decrypted = Buffer.concat([
       decipher.update(Buffer.from(cipherHex, 'hex')),
@@ -340,6 +425,42 @@ export function decryptSecretAtRest(encoded: string, masterSecret: string): stri
   } catch {
     return null;
   }
+}
+
+export function decryptSecretAtRest(
+  encoded: string,
+  masterSecret: string,
+  options?: { domain?: string; fallbackSecret?: string }
+): string | null {
+  if (!encoded || typeof encoded !== 'string') return null;
+  const parts = encoded.split('$');
+  const expectedDomain = options?.domain;
+  const fallbackSecret = options?.fallbackSecret;
+
+  if (parts.length === 5 && parts[0] === 'gcm2') {
+    const [, blobDomain, ivHex, tagHex, cipherHex] = parts;
+    if (expectedDomain && expectedDomain !== 'default' && blobDomain !== expectedDomain) {
+      return null;
+    }
+    const primary = tryDecryptGcm(ivHex, tagHex, cipherHex, masterSecret, blobDomain);
+    if (primary !== null) return primary;
+    if (fallbackSecret && fallbackSecret !== masterSecret) {
+      return tryDecryptGcm(ivHex, tagHex, cipherHex, fallbackSecret, blobDomain);
+    }
+    return null;
+  }
+
+  if (parts.length === 4 && parts[0] === 'gcm') {
+    const [, ivHex, tagHex, cipherHex] = parts;
+    const primary = tryDecryptGcm(ivHex, tagHex, cipherHex, masterSecret);
+    if (primary !== null) return primary;
+    if (fallbackSecret && fallbackSecret !== masterSecret) {
+      return tryDecryptGcm(ivHex, tagHex, cipherHex, fallbackSecret);
+    }
+    return null;
+  }
+
+  return null;
 }
 
 // ============================================================================

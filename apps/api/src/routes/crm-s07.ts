@@ -5,8 +5,15 @@ import {
   PaymentGatewayProvider,
   SubscriptionStatus,
 } from '@kore-base/shared';
-import { crmS07Store } from '../db/crm-s07-store';
+import {
+  crmS07Store,
+  toPublicDocumentDto,
+  toPublicInvoiceDto,
+  toPublicPaymentLinkDto,
+} from '../db/crm-s07-store';
 import { dbRepo } from '../db/repository';
+import { env } from '../config/env';
+import { ReplayGuard, verifyWebhookSignature } from '../security/crypto-shield';
 import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
 import { turboStaticBridge } from '../services/turbo-static-bridge';
 import { asyncHandler } from '../utils/async-handler';
@@ -295,21 +302,22 @@ export function createCrmS07Router(requireAuth: RequestHandler): Router {
         res.status(400).json({ error: 'signerName and signerEmail are required' });
         return;
       }
-      const signed = crmS07Store.signDocument(req.crmLocation!.id, req.params.id, {
+      const signedResult = crmS07Store.signDocument(req.crmLocation!.id, req.params.id, {
         signerName,
         signerEmail,
         signatureText,
         ipAddress: req.ip || req.socket.remoteAddress || '127.0.0.1',
+        allowUnassignedInternal: true,
       });
-      if (!signed) {
-        res.status(404).json({ error: 'Document not found' });
+      if (signedResult.ok === false) {
+        res.status(signedResult.status).json({ error: signedResult.error });
         return;
       }
       auditS07(req, start, 'PAYMENT_DOCUMENT_SIGNED', req.originalUrl, {
-        documentId: signed.id,
-        sha256Hash: signed.sha256Hash,
+        documentId: signedResult.document.id,
+        sha256Hash: signedResult.document.sha256Hash,
       });
-      res.json({ document: signed });
+      res.json({ document: signedResult.document });
     }
   );
 
@@ -920,8 +928,9 @@ export function createCrmS07Router(requireAuth: RequestHandler): Router {
 }
 
 // Public invoice, document signing & payment link endpoints (/api/public/pay)
-export function createPublicPaymentsRouter(): Router {
+export function createPublicPaymentsRouter(options?: { webhookSecret?: string }): Router {
   const router = Router();
+  const paymentWebhookReplayGuard = new ReplayGuard(300_000, 10_000);
 
   router.get('/invoice/:token', (req: Request, res: Response) => {
     const inv = crmS07Store.getPublicInvoice(req.params.token);
@@ -929,11 +938,15 @@ export function createPublicPaymentsRouter(): Router {
       res.status(404).json({ error: 'Invoice not found' });
       return;
     }
-    res.json({ invoice: inv });
+    res.json({ invoice: toPublicInvoiceDto(inv) });
   });
 
+  /**
+   * Public checkout initiation ONLY — creates a pending checkout session/intent.
+   * Never marks an invoice as paid without signed payment gateway settlement.
+   */
   router.post('/invoice/:token/pay', (req: Request, res: Response) => {
-    const result = crmS07Store.payPublicInvoice(
+    const result = crmS07Store.createPublicInvoiceCheckoutSession(
       req.params.token,
       typeof req.body?.method === 'string' ? req.body.method : 'card'
     );
@@ -941,7 +954,55 @@ export function createPublicPaymentsRouter(): Router {
       res.status(400).json({ error: 'Invoice cannot be paid' });
       return;
     }
-    res.json(result);
+    res.status(202).json({
+      status: 'checkout_session_created',
+      checkoutSession: result.checkoutSession,
+      invoice: toPublicInvoiceDto(result.invoice),
+    });
+  });
+
+  /**
+   * Signed gateway settlement webhook (HMAC-SHA256 + anti-replay).
+   */
+  router.post('/webhook/confirm', (req: Request & { rawBody?: Buffer }, res: Response) => {
+    const secret = options?.webhookSecret || env.WEBHOOK_SECRET;
+    const rawBody =
+      req.rawBody ??
+      Buffer.from(typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {}), 'utf8');
+    const timestamp = String(req.headers['x-webhook-timestamp'] || '');
+    const signature = String(req.headers['x-webhook-signature'] || '');
+    const verified = verifyWebhookSignature(rawBody, signature, secret, Number(timestamp), 300);
+    if (!verified.valid) {
+      res.status(401).json({ error: verified.reason || 'Invalid payment webhook signature' });
+      return;
+    }
+    if (!paymentWebhookReplayGuard.checkAndRemember(`pay:${timestamp}:${signature}`)) {
+      res.status(409).json({ error: 'Payment webhook replay detected' });
+      return;
+    }
+    const settled = crmS07Store.confirmSignedInvoicePayment({
+      checkoutSessionId:
+        typeof req.body?.checkoutSessionId === 'string' ? req.body.checkoutSessionId : undefined,
+      invoiceToken: typeof req.body?.invoiceToken === 'string' ? req.body.invoiceToken : undefined,
+      amountCents: typeof req.body?.amountCents === 'number' ? req.body.amountCents : undefined,
+      method: typeof req.body?.method === 'string' ? req.body.method : undefined,
+    });
+    if (!settled) {
+      res.status(400).json({ error: 'Invoice checkout session invalid, expired, or already paid' });
+      return;
+    }
+    res.status(200).json({
+      invoice: toPublicInvoiceDto(settled.invoice),
+      transaction: {
+        id: settled.transaction.id,
+        receiptNumber: settled.transaction.receiptNumber,
+        amountCents: settled.transaction.amountCents,
+        currency: settled.transaction.currency,
+        method: settled.transaction.method,
+        status: settled.transaction.status,
+        transactionDate: settled.transaction.transactionDate,
+      },
+    });
   });
 
   router.get('/document/:token', (req: Request, res: Response) => {
@@ -950,7 +1011,7 @@ export function createPublicPaymentsRouter(): Router {
       res.status(404).json({ error: 'Document not found' });
       return;
     }
-    res.json({ document: doc });
+    res.json({ document: toPublicDocumentDto(doc) });
   });
 
   router.post('/document/:token/sign', (req: Request, res: Response) => {
@@ -965,13 +1026,18 @@ export function createPublicPaymentsRouter(): Router {
       res.status(400).json({ error: 'signerName and signerEmail are required' });
       return;
     }
-    const signed = crmS07Store.signDocument(doc.locationId, doc.id, {
+    const signedResult = crmS07Store.signDocument(doc.locationId, doc.id, {
       signerName,
       signerEmail,
       signatureText: String(req.body?.signatureText || signerName),
       ipAddress: req.ip || req.socket.remoteAddress || '127.0.0.1',
+      allowUnassignedInternal: false,
     });
-    res.json({ document: signed });
+    if (signedResult.ok === false) {
+      res.status(signedResult.status).json({ error: signedResult.error });
+      return;
+    }
+    res.json({ document: toPublicDocumentDto(signedResult.document) });
   });
 
   router.get('/link/:slug', (req: Request, res: Response) => {
@@ -980,7 +1046,7 @@ export function createPublicPaymentsRouter(): Router {
       res.status(404).json({ error: 'Payment link not found' });
       return;
     }
-    res.json({ paymentLink: link });
+    res.json({ paymentLink: toPublicPaymentLinkDto(link) });
   });
 
   return router;

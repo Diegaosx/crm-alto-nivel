@@ -116,6 +116,10 @@ const PORT = parseNumber(process.env.API_PORT || process.env.PORT, IS_PRODUCTION
 const APP_URL = (process.env.APP_URL || `http://localhost:${PORT}`).replace(/\/+$/, '');
 const ADMIN_URL = (process.env.ADMIN_URL || 'http://localhost:3000').replace(/\/+$/, '');
 const PUBLIC_WEB_URL = (process.env.PUBLIC_WEB_URL || 'http://localhost:4000').replace(/\/+$/, '');
+const JWT_SECRET = requireSecret('JWT_SECRET');
+const ENCRYPTION_MASTER_KEY = process.env.ENCRYPTION_MASTER_KEY?.trim()
+  ? requireSecret('ENCRYPTION_MASTER_KEY')
+  : JWT_SECRET;
 
 export const env = {
   NODE_ENV,
@@ -147,7 +151,8 @@ export const env = {
   ),
 
   // Security & Auth
-  JWT_SECRET: requireSecret('JWT_SECRET'),
+  JWT_SECRET,
+  ENCRYPTION_MASTER_KEY,
   JWT_EXPIRES_IN_SECONDS: parseNumber(process.env.JWT_EXPIRES_IN_SECONDS, 8 * 3600),
   REFRESH_TOKEN_EXPIRES_DAYS: parseNumber(process.env.REFRESH_TOKEN_EXPIRES_DAYS, 30),
   WEBHOOK_SECRET: requireSecret('WEBHOOK_SECRET'),

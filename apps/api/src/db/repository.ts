@@ -38,6 +38,7 @@ import {
   parseDeviceLabel,
   encryptSecretAtRest,
   decryptSecretAtRest,
+  timingSafeEqualHex,
 } from '../security/crypto-shield';
 import { env } from '../config/env';
 import { pgDriver } from './pg-driver';
@@ -921,7 +922,9 @@ class PostgresRepository {
     const now = Date.now();
     const nowIso = new Date(now).toISOString();
 
-    const reused = this.state.userSessions.find((s) => s.previousRefreshHash === digest);
+    const reused = this.state.userSessions.find((s) =>
+      timingSafeEqualHex(s.previousRefreshHash, digest)
+    );
     if (reused) {
       const rotatedMs = reused.previousRotatedAt ? new Date(reused.previousRotatedAt).getTime() : 0;
       const withinGraceWindow =
@@ -940,7 +943,7 @@ class PostgresRepository {
 
     const active = this.state.userSessions.find(
       (s) =>
-        s.refreshTokenHash === digest &&
+        timingSafeEqualHex(s.refreshTokenHash, digest) &&
         s.revokedAt === null &&
         new Date(s.expiresAt).getTime() > now
     );
@@ -1176,7 +1179,7 @@ class PostgresRepository {
   public consumeBackupCode(userId: string, codeHash: string): boolean {
     const target = this.findStoredUserById(userId);
     if (!target || !Array.isArray(target.twoFactorBackupHashes)) return false;
-    const idx = target.twoFactorBackupHashes.indexOf(codeHash);
+    const idx = target.twoFactorBackupHashes.findIndex((h) => timingSafeEqualHex(h, codeHash));
     if (idx === -1) return false;
     target.twoFactorBackupHashes.splice(idx, 1);
     target.updatedAt = new Date().toISOString();
@@ -1351,7 +1354,7 @@ class PostgresRepository {
     const now = Date.now();
     const invite = this.state.organizationInvites.find(
       (i) =>
-        i.tokenHash === digest &&
+        timingSafeEqualHex(i.tokenHash, digest) &&
         i.acceptedAt === null &&
         new Date(i.expiresAt).getTime() > now
     );
@@ -1470,7 +1473,7 @@ class PostgresRepository {
     const now = Date.now();
     const found = this.state.apiKeys.find(
       (k) =>
-        k.keyHash === digest &&
+        timingSafeEqualHex(k.keyHash, digest) &&
         k.revokedAt === null &&
         (k.expiresAt === null || new Date(k.expiresAt).getTime() > now)
     );
@@ -1539,7 +1542,7 @@ class PostgresRepository {
     const digest = hashToken(rawToken.trim());
     const record = this.state.passwordResets.find(
       (r) =>
-        r.tokenHash === digest &&
+        timingSafeEqualHex(r.tokenHash, digest) &&
         (r.purpose ?? 'password_reset') === expectedPurpose &&
         r.usedAt === null
     );
@@ -1812,27 +1815,28 @@ class PostgresRepository {
 
   public decryptPlatformAiKey(provider: LLMProviderId): string | null {
     const cfg = this.getStoredPlatformAiSettings();
+    const decryptOpts = { domain: 'llm', fallbackSecret: env.JWT_SECRET };
     if (provider === 'hubagy') {
       const dec = cfg.hubagy.apiKeyEnc
-        ? decryptSecretAtRest(cfg.hubagy.apiKeyEnc, env.JWT_SECRET)
+        ? decryptSecretAtRest(cfg.hubagy.apiKeyEnc, env.ENCRYPTION_MASTER_KEY, decryptOpts)
         : null;
       return dec || env.HUBAGY_API_KEY || null;
     }
     if (provider === 'openrouter') {
       const dec = cfg.openrouter.apiKeyEnc
-        ? decryptSecretAtRest(cfg.openrouter.apiKeyEnc, env.JWT_SECRET)
+        ? decryptSecretAtRest(cfg.openrouter.apiKeyEnc, env.ENCRYPTION_MASTER_KEY, decryptOpts)
         : null;
       return dec || env.OPENROUTER_API_KEY || null;
     }
     if (provider === 'gemini') {
       const dec = cfg.gemini.apiKeyEnc
-        ? decryptSecretAtRest(cfg.gemini.apiKeyEnc, env.JWT_SECRET)
+        ? decryptSecretAtRest(cfg.gemini.apiKeyEnc, env.ENCRYPTION_MASTER_KEY, decryptOpts)
         : null;
       const envKey = env.GEMINI_API_KEY && env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY' ? env.GEMINI_API_KEY : '';
       return dec || envKey || null;
     }
     const dec = cfg.llama.apiKeyEnc
-      ? decryptSecretAtRest(cfg.llama.apiKeyEnc, env.JWT_SECRET)
+      ? decryptSecretAtRest(cfg.llama.apiKeyEnc, env.ENCRYPTION_MASTER_KEY, decryptOpts)
       : null;
     return dec || env.LLAMA_API_KEY || null;
   }
@@ -1857,7 +1861,7 @@ class PostgresRepository {
       }
       const clean = keyPatch.trim();
       return {
-        apiKeyEnc: encryptSecretAtRest(clean, env.JWT_SECRET),
+        apiKeyEnc: encryptSecretAtRest(clean, env.ENCRYPTION_MASTER_KEY, 'llm'),
         apiKeyLast4: clean.slice(-4),
       };
     };

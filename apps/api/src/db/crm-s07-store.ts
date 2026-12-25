@@ -32,7 +32,7 @@ import {
 } from '@kore-base/shared';
 import { env } from '../config/env';
 import { pgModulePersistence } from './pg-module-persistence';
-import { encryptSecretAtRest } from '../security/crypto-shield';
+import { encryptSecretAtRest, sanitizeCsvCell } from '../security/crypto-shield';
 
 interface StoredPaymentIntegration {
   locationId: string;
@@ -96,11 +96,68 @@ function makeHighEntropyCode(prefix: string): string {
   return `${prefix}-${chunk()}-${chunk()}-${chunk()}`;
 }
 
+export interface PublicInvoiceCheckoutSession {
+  id: string;
+  invoiceId: string;
+  invoiceToken: string;
+  amountCents: number;
+  currency: string;
+  method: string;
+  status: 'pending_confirmation';
+  createdAt: string;
+  expiresAt: string;
+}
+
 export function neutralizeCsvCell(value: unknown): string {
-  const raw = String(value ?? '');
-  const trimmed = raw.replace(/\r?\n/g, ' ');
-  const safe = /^[=+\-@\t\r]/.test(trimmed) ? `'${trimmed}` : trimmed;
-  return `"${safe.replace(/"/g, '""')}"`;
+  return sanitizeCsvCell(value);
+}
+
+export function toPublicInvoiceDto(inv: CrmInvoice) {
+  return {
+    id: inv.id,
+    kind: inv.kind,
+    number: inv.number,
+    title: inv.title,
+    contactName: inv.contactName,
+    issueDate: inv.issueDate,
+    dueDate: inv.dueDate,
+    currency: inv.currency,
+    items: inv.items,
+    discountType: inv.discountType,
+    discountValue: inv.discountValue,
+    depositPct: inv.depositPct,
+    notes: inv.notes,
+    terms: inv.terms,
+    amountCents: inv.amountCents,
+    amountPaidCents: inv.amountPaidCents,
+    status: inv.status,
+    paidAt: inv.paidAt,
+  };
+}
+
+export function toPublicDocumentDto(doc: CrmDocumentContract) {
+  return {
+    id: doc.id,
+    title: doc.title,
+    status: doc.status,
+    valueCents: doc.valueCents,
+    currency: doc.currency,
+    blocks: doc.blocks,
+    signers: doc.signers.map((s) => ({
+      id: s.id,
+      name: s.name,
+      role: s.role,
+      order: s.order,
+      signedAt: s.signedAt,
+    })),
+    sha256Hash: doc.sha256Hash,
+    certificateIssuedAt: doc.certificateIssuedAt,
+  };
+}
+
+export function toPublicPaymentLinkDto(link: CrmPaymentLink) {
+  const { locationId: _loc, ...publicView } = link;
+  return publicView;
 }
 
 export function computeInvoiceTotalCents(
@@ -389,7 +446,7 @@ class CrmS07Store {
         amountCents: 149000,
         amountPaidCents: 0,
         status: 'sent',
-        publicToken: `inv_${crypto.randomBytes(6).toString('hex')}`,
+        publicToken: `inv_${crypto.randomBytes(16).toString('hex')}`,
         paidAt: null,
         createdAt: isoDay(5),
         updatedAt: isoDay(5),
@@ -425,7 +482,7 @@ class CrmS07Store {
         amountCents: 49000,
         amountPaidCents: 49000,
         status: 'paid',
-        publicToken: `inv_${crypto.randomBytes(6).toString('hex')}`,
+        publicToken: `inv_${crypto.randomBytes(16).toString('hex')}`,
         paidAt: isoDay(10),
         createdAt: isoDay(12),
         updatedAt: isoDay(10),
@@ -460,7 +517,7 @@ class CrmS07Store {
         amountCents: 225000,
         amountPaidCents: 0,
         status: 'draft',
-        publicToken: `est_${crypto.randomBytes(6).toString('hex')}`,
+        publicToken: `est_${crypto.randomBytes(16).toString('hex')}`,
         paidAt: null,
         createdAt: isoDay(1),
         updatedAt: isoDay(1),
@@ -513,7 +570,7 @@ class CrmS07Store {
             signedAt: null,
           },
         ],
-        publicToken: `doc_${crypto.randomBytes(6).toString('hex')}`,
+        publicToken: `doc_${crypto.randomBytes(16).toString('hex')}`,
         sha256Hash: null,
         certificateIssuedAt: null,
         createdAt: isoDay(3),
@@ -557,7 +614,7 @@ class CrmS07Store {
             ipAddress: '127.0.0.1',
           },
         ],
-        publicToken: `doc_${crypto.randomBytes(6).toString('hex')}`,
+        publicToken: `doc_${crypto.randomBytes(16).toString('hex')}`,
         sha256Hash: doc2Hash,
         certificateIssuedAt: isoDay(4),
         createdAt: isoDay(6),
@@ -590,7 +647,7 @@ class CrmS07Store {
           },
         ],
         signers: [],
-        publicToken: `tpl_${crypto.randomBytes(6).toString('hex')}`,
+        publicToken: `tpl_${crypto.randomBytes(16).toString('hex')}`,
         sha256Hash: null,
         certificateIssuedAt: null,
         createdAt: isoDay(15),
@@ -994,7 +1051,7 @@ class CrmS07Store {
       amountCents: computeInvoiceTotalCents(items, discountType, discountValue),
       amountPaidCents: 0,
       status: 'draft',
-      publicToken: `${prefix.toLowerCase()}_${crypto.randomBytes(6).toString('hex')}`,
+      publicToken: `${prefix.toLowerCase()}_${crypto.randomBytes(16).toString('hex')}`,
       paidAt: null,
       createdAt: now,
       updatedAt: now,
@@ -1134,18 +1191,83 @@ class CrmS07Store {
     return [header, ...lines].join('\n');
   }
 
+  private pendingCheckoutSessions = new Map<string, PublicInvoiceCheckoutSession>();
+
   public getPublicInvoice(token: string): CrmInvoice | null {
     this.ensureLoaded();
     return this.state.invoices.find((i) => i.publicToken === token) ?? null;
   }
 
-  public payPublicInvoice(
+  /**
+   * Public checkout initiation: creates a pending payment intent/checkout session
+   * without prematurely marking the invoice as paid. Settlement requires either
+   * authenticated staff recording or a verified HMAC gateway webhook callback.
+   */
+  public createPublicInvoiceCheckoutSession(
     token: string,
     method = 'card'
-  ): { invoice: CrmInvoice; transaction: CrmTransaction } | null {
+  ): { checkoutSession: PublicInvoiceCheckoutSession; invoice: CrmInvoice } | null {
     const inv = this.getPublicInvoice(token);
     if (!inv || inv.status === 'void' || inv.status === 'paid') return null;
-    return this.recordInvoicePayment(inv.locationId, inv.id, undefined, method);
+    const remainingCents = Math.max(0, inv.amountCents - inv.amountPaidCents);
+    if (remainingCents <= 0) return null;
+    const now = Date.now();
+    const session: PublicInvoiceCheckoutSession = {
+      id: `chk_${crypto.randomBytes(16).toString('hex')}`,
+      invoiceId: inv.id,
+      invoiceToken: inv.publicToken,
+      amountCents: remainingCents,
+      currency: inv.currency,
+      method: String(method || 'card').slice(0, 32),
+      status: 'pending_confirmation',
+      createdAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + 30 * 60_000).toISOString(),
+    };
+    this.pendingCheckoutSessions.set(session.id, session);
+    if (this.pendingCheckoutSessions.size > 5000) {
+      const oldest = this.pendingCheckoutSessions.keys().next().value;
+      if (oldest) this.pendingCheckoutSessions.delete(oldest);
+    }
+    return { checkoutSession: session, invoice: inv };
+  }
+
+  /**
+   * Settles a public invoice exclusively after a signed gateway webhook confirms payment.
+   */
+  public confirmSignedInvoicePayment(params: {
+    checkoutSessionId?: string;
+    invoiceToken?: string;
+    amountCents?: number;
+    method?: string;
+  }): { invoice: CrmInvoice; transaction: CrmTransaction } | null {
+    let invoiceToken = params.invoiceToken?.trim() || '';
+    let method = params.method || 'gateway';
+    let sessionAmount: number | undefined;
+
+    if (params.checkoutSessionId) {
+      const session = this.pendingCheckoutSessions.get(params.checkoutSessionId.trim());
+      if (!session) return null;
+      if (Date.parse(session.expiresAt) < Date.now()) {
+        this.pendingCheckoutSessions.delete(session.id);
+        return null;
+      }
+      invoiceToken = session.invoiceToken;
+      method = params.method || session.method;
+      sessionAmount = session.amountCents;
+      this.pendingCheckoutSessions.delete(session.id);
+    }
+
+    if (!invoiceToken) return null;
+    const inv = this.getPublicInvoice(invoiceToken);
+    if (!inv || inv.status === 'void' || inv.status === 'paid') return null;
+    return this.recordInvoicePayment(
+      inv.locationId,
+      inv.id,
+      typeof params.amountCents === 'number' && params.amountCents > 0
+        ? params.amountCents
+        : sessionAmount,
+      method
+    );
   }
 
   // ==========================================================================
@@ -1214,7 +1336,7 @@ class CrmS07Store {
             },
           ]
         : [],
-      publicToken: `doc_${crypto.randomBytes(6).toString('hex')}`,
+      publicToken: `doc_${crypto.randomBytes(16).toString('hex')}`,
       sha256Hash: null,
       certificateIssuedAt: null,
       createdAt: now,
@@ -1235,6 +1357,15 @@ class CrmS07Store {
     this.ensureSeeded(locationId);
     const doc = this.state.documents.find((d) => d.locationId === locationId && d.id === id);
     if (!doc) return null;
+    // Once a document is completed and cryptographically sealed, prevent tampering with contract terms
+    if (doc.status === 'completed' || doc.sha256Hash) {
+      if (patch.status === 'archived') {
+        doc.status = 'archived';
+        doc.updatedAt = new Date().toISOString();
+        this.flushSync();
+      }
+      return doc;
+    }
     if (typeof patch.title === 'string' && patch.title.trim()) doc.title = patch.title.trim();
     if (typeof patch.contactName === 'string') doc.contactName = patch.contactName.trim();
     if (typeof patch.contactEmail === 'string') doc.contactEmail = patch.contactEmail.trim();
@@ -1264,6 +1395,9 @@ class CrmS07Store {
     this.ensureSeeded(locationId);
     const doc = this.state.documents.find((d) => d.locationId === locationId && d.id === id);
     if (!doc) return null;
+    if ((doc.status === 'completed' || doc.sha256Hash) && status !== 'archived') {
+      return doc;
+    }
     doc.status = status;
     doc.updatedAt = new Date().toISOString();
     this.flushSync();
@@ -1278,18 +1412,44 @@ class CrmS07Store {
   public signDocument(
     locationId: string,
     id: string,
-    input: { signerName: string; signerEmail: string; signatureText: string; ipAddress?: string }
-  ): CrmDocumentContract | null {
+    input: {
+      signerName: string;
+      signerEmail: string;
+      signatureText: string;
+      ipAddress?: string;
+      allowUnassignedInternal?: boolean;
+    }
+  ): { ok: true; document: CrmDocumentContract } | { ok: false; status: number; error: string } {
     this.ensureSeeded(locationId);
     const doc = this.state.documents.find((d) => d.locationId === locationId && d.id === id);
-    if (!doc) return null;
+    if (!doc) return { ok: false, status: 404, error: 'Document not found' };
+    if (doc.isTemplate) {
+      return { ok: false, status: 409, error: 'Templates cannot be signed directly' };
+    }
+    if (doc.status === 'completed' || doc.sha256Hash || doc.certificateIssuedAt) {
+      return { ok: false, status: 409, error: 'Document is already completed and cryptographically sealed' };
+    }
+    const statusStr = String(doc.status);
+    if (statusStr !== 'waiting_for_others' && statusStr !== 'sent') {
+      return {
+        ok: false,
+        status: 409,
+        error: 'Document is not open for signing (status must be waiting_for_others)',
+      };
+    }
+
     const now = new Date().toISOString();
     const ip = input.ipAddress || '127.0.0.1';
+    const normalizedEmail = input.signerEmail.trim().toLowerCase();
+
     if (doc.signers.length === 0) {
+      if (!input.allowUnassignedInternal) {
+        return { ok: false, status: 403, error: 'No assigned signer matches this email' };
+      }
       doc.signers.push({
         id: makeId('sgn'),
         name: input.signerName,
-        email: input.signerEmail,
+        email: input.signerEmail.trim(),
         role: 'primary',
         order: 1,
         signedAt: now,
@@ -1297,32 +1457,41 @@ class CrmS07Store {
         ipAddress: ip,
       });
     } else {
-      const target =
-        doc.signers.find((s) => s.email.toLowerCase() === input.signerEmail.toLowerCase()) ||
-        doc.signers[0];
+      const target = doc.signers.find((s) => s.email.trim().toLowerCase() === normalizedEmail);
+      if (!target) {
+        return { ok: false, status: 403, error: 'Signer email does not match any assigned signer' };
+      }
+      if (target.signedAt !== null) {
+        return { ok: false, status: 409, error: 'Signer has already signed this document' };
+      }
       target.name = input.signerName || target.name;
       target.signedAt = now;
       target.signatureText = input.signatureText;
       target.ipAddress = ip;
     }
+
     const sigBlock = doc.blocks.find((b) => b.type === 'signature');
     if (sigBlock) sigBlock.content = input.signatureText;
 
-    const canonical = JSON.stringify({
-      id: doc.id,
-      title: doc.title,
-      valueCents: doc.valueCents,
-      signerEmail: input.signerEmail,
-      signatureText: input.signatureText,
-      ip,
-      signedAt: now,
-    });
-    doc.sha256Hash = computeSha256Hex(canonical);
-    doc.certificateIssuedAt = now;
-    doc.status = 'completed';
+    const allSigned = doc.signers.every((s) => Boolean(s.signedAt));
+    if (allSigned && !doc.sha256Hash && !doc.certificateIssuedAt) {
+      const canonical = JSON.stringify({
+        id: doc.id,
+        title: doc.title,
+        valueCents: doc.valueCents,
+        signers: doc.signers.map((s) => ({
+          email: s.email.toLowerCase(),
+          signatureText: s.signatureText,
+          signedAt: s.signedAt,
+        })),
+      });
+      doc.sha256Hash = computeSha256Hex(canonical);
+      doc.certificateIssuedAt = now;
+      doc.status = 'completed';
+    }
     doc.updatedAt = now;
     this.flushSync();
-    return doc;
+    return { ok: true, document: doc };
   }
 
   // ==========================================================================
@@ -1615,7 +1784,7 @@ class CrmS07Store {
       id: makeId('lnk'),
       locationId,
       name: input.name.trim(),
-      slug: `${slugBase || 'pay'}-${crypto.randomBytes(2).toString('hex')}`,
+      slug: `${slugBase || 'pay'}-${crypto.randomBytes(16).toString('hex')}`,
       status: 'active',
       productIds: [],
       priceCents: Math.max(0, Math.round(input.priceCents || 0)),
@@ -2209,7 +2378,11 @@ class CrmS07Store {
     if (typeof patch.enabled === 'boolean') item.enabled = patch.enabled;
     if (patch.mode === 'test' || patch.mode === 'live') item.mode = patch.mode;
     if (typeof patch.apiKey === 'string' && patch.apiKey.trim()) {
-      item.encryptedApiKey = encryptSecretAtRest(patch.apiKey.trim(), env.JWT_SECRET);
+      item.encryptedApiKey = encryptSecretAtRest(
+        patch.apiKey.trim(),
+        env.ENCRYPTION_MASTER_KEY,
+        'payments'
+      );
       item.maskedKey = maskSecret(patch.apiKey);
     }
     if (typeof patch.manualInstructions === 'string') {

@@ -34,7 +34,11 @@ import {
 } from '@kore-base/shared';
 import { env } from '../config/env';
 import { pgModulePersistence } from './pg-module-persistence';
-import { encryptSecretAtRest, generatePkcePair } from '../security/crypto-shield';
+import {
+  encryptSecretAtRest,
+  generatePkcePair,
+  sanitizeCsvCell as unifiedSanitizeCsvCell,
+} from '../security/crypto-shield';
 
 interface S11StoreState {
   seededLocations: string[];
@@ -216,11 +220,27 @@ function makeId(prefix: string): string {
   return `${prefix}_${crypto.randomBytes(6).toString('hex')}`;
 }
 
+function escapeHtmlAttr(value: string): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 export function sanitizeCsvCell(value: unknown): string {
-  const str = String(value ?? '');
-  const trimmed = str.replace(/\r?\n/g, ' ');
-  const safe = /^[=+\-@\t\r]/.test(trimmed) ? `'${trimmed}` : trimmed;
-  return `"${safe.replace(/"/g, '""')}"`;
+  return unifiedSanitizeCsvCell(value);
+}
+
+export function toPublicCredentialDto(rec: CrmCredentialRecord) {
+  const { locationId: _loc, recipientEmail: _email, ...publicView } = rec;
+  return publicView;
+}
+
+export function toPublicVideoTestimonialDto(vt: CrmVideoTestimonial) {
+  const { locationId: _loc, ...publicView } = vt;
+  return publicView;
 }
 
 export function buildWidgetSnippet(
@@ -231,7 +251,8 @@ export function buildWidgetSnippet(
   minRating: number
 ): string {
   const safeColor = /^#[0-9a-fA-F]{3,6}$/.test(accentColor) ? accentColor : '#2563eb';
-  return `<script src="https://cdn.crm-alto-nivel.local/widgets/reviews.js" data-location-id="${locationId}" data-widget-id="${widgetId}" data-layout="${layout}" data-min-rating="${minRating}" data-color="${safeColor}" async></script>`;
+  const safeRating = Math.min(5, Math.max(1, Number(minRating) || 4));
+  return `<script src="https://cdn.crm-alto-nivel.local/widgets/reviews.js" data-location-id="${escapeHtmlAttr(locationId)}" data-widget-id="${escapeHtmlAttr(widgetId)}" data-layout="${escapeHtmlAttr(layout)}" data-min-rating="${safeRating}" data-color="${escapeHtmlAttr(safeColor)}" async></script>`;
 }
 
 export function isSafeHttpOrRelativeUrl(url: string): boolean {
@@ -396,7 +417,7 @@ export class CrmS11Store {
       recipientName: 'Ana Costa',
       recipientEmail: 'ana@example.com',
       courseTitle: 'Client Retention Playbook',
-      verificationCode: `CERT-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+      verificationCode: `CERT-${crypto.randomBytes(16).toString('hex').toUpperCase()}`,
       issuedAt: now,
     });
 
@@ -528,7 +549,7 @@ export class CrmS11Store {
       locationId,
       title: 'How we doubled booked calls',
       submitterName: 'Lucas Andrade',
-      shareSlug: `vt-${crypto.randomBytes(3).toString('hex')}`,
+      shareSlug: `vt-${crypto.randomBytes(16).toString('hex')}`,
       durationSec: 64,
       status: 'approved',
       embedUrl: `https://cdn.hubagy.com/testimonials/${locationId.slice(-6)}/vt-1.mp4`,
@@ -824,7 +845,7 @@ export class CrmS11Store {
       recipientName: input.recipientName.trim(),
       recipientEmail: input.recipientEmail.trim(),
       courseTitle: input.courseTitle.trim(),
-      verificationCode: `CERT-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+      verificationCode: `CERT-${crypto.randomBytes(16).toString('hex').toUpperCase()}`,
       issuedAt: new Date().toISOString(),
     };
     this.state.credentials.unshift(rec);
@@ -1104,7 +1125,7 @@ export class CrmS11Store {
 
   public createVideoTestimonial(locationId: string, input: { title: string; submitterName: string }): CrmVideoTestimonial {
     this.ensureSeeded(locationId);
-    const slug = `vt-${crypto.randomBytes(3).toString('hex')}`;
+    const slug = `vt-${crypto.randomBytes(16).toString('hex')}`;
     const vt: CrmVideoTestimonial = {
       id: makeId('vid'),
       locationId,
@@ -1440,7 +1461,8 @@ export class CrmS11Store {
     const stateKey = `${locationId}:${appId}`;
     this.state.encryptedAppStates[stateKey] = encryptSecretAtRest(
       JSON.stringify({ codeVerifier, appId, issuedAt: Date.now() }),
-      env.JWT_SECRET
+      env.ENCRYPTION_MASTER_KEY,
+      'marketplace_pkce'
     );
     const existing = this.state.installedApps.find((x) => x.locationId === locationId && x.appId === appId);
     if (existing) {

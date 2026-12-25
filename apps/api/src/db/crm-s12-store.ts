@@ -32,7 +32,11 @@ import {
 } from '@kore-base/shared';
 import { env } from '../config/env';
 import { pgModulePersistence } from './pg-module-persistence';
-import { encryptSecretAtRest } from '../security/crypto-shield';
+import {
+  encryptSecretAtRest,
+  sanitizeCsvCell as unifiedSanitizeCsvCell,
+} from '../security/crypto-shield';
+import { isSafeLogoUrl } from '../security/ssrf-guard';
 
 const DATA_DIR = env.DATA_DIR;
 const STORE_FILE = path.join(DATA_DIR, 'crm-s12-store.json');
@@ -42,18 +46,16 @@ function makeId(prefix: string): string {
 }
 
 export function sanitizeCsvCell(value: unknown): string {
-  const s = String(value ?? '');
-  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-  return `"${safe.replace(/"/g, '""')}"`;
+  return unifiedSanitizeCsvCell(value);
 }
 
 export function isSafeHttpUrl(raw: string): boolean {
-  const trimmed = raw.trim();
+  const trimmed = String(raw || '').trim();
   if (!trimmed) return false;
   if (trimmed.startsWith('/')) return !trimmed.startsWith('//');
   try {
     const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
   } catch {
     return false;
   }
@@ -806,7 +808,9 @@ class CrmS12Store {
   public connectIntegration(locationId: string, id: string, secret?: string): CrmIntegrationItem[] {
     this.ensureLocationSeeded(locationId);
     if (!this.state.integrations[locationId]) this.state.integrations[locationId] = {};
-    const encryptedSecret = secret ? encryptSecretAtRest(secret, env.JWT_SECRET) : null;
+    const encryptedSecret = secret
+      ? encryptSecretAtRest(secret, env.ENCRYPTION_MASTER_KEY, 's12_integration')
+      : null;
     this.state.integrations[locationId][id] = {
       connected: true,
       encryptedSecret,
@@ -896,7 +900,59 @@ class CrmS12Store {
   public updateAgencySettings(agencyId: string, patch: Partial<CrmAgencySettingsState>): CrmAgencySettingsState {
     this.ensureAgencySeeded(agencyId);
     const cur = this.state.agencySettings[agencyId];
-    const next = { ...cur, ...patch, agencyId, updatedAt: new Date().toISOString() };
+    // H-08: Strict allowlist prevents mass-assignment overwrites of stripeConnected,
+    // stripeAccountMasked, customMenuLinks, announcements, or agencyId.
+    const safeUrlOrKeep = (candidate: unknown, fallback: string): string => {
+      if (typeof candidate !== 'string') return fallback;
+      const trimmed = candidate.trim();
+      if (!trimmed) return '';
+      return isSafeLogoUrl(trimmed) ? trimmed : fallback;
+    };
+
+    const next: CrmAgencySettingsState = {
+      ...cur,
+      ...(typeof patch.companyName === 'string' ? { companyName: patch.companyName.trim() } : {}),
+      ...(typeof patch.companyEmail === 'string' ? { companyEmail: patch.companyEmail.trim() } : {}),
+      ...(typeof patch.companyPhone === 'string' ? { companyPhone: patch.companyPhone.trim() } : {}),
+      companyWebsite: safeUrlOrKeep(patch.companyWebsite, cur.companyWebsite),
+      ...(typeof patch.whiteLabelDomain === 'string' ? { whiteLabelDomain: patch.whiteLabelDomain.trim() } : {}),
+      ...(typeof patch.apiDomain === 'string' ? { apiDomain: patch.apiDomain.trim() } : {}),
+      termsUrl: safeUrlOrKeep(patch.termsUrl, cur.termsUrl),
+      privacyUrl: safeUrlOrKeep(patch.privacyUrl, cur.privacyUrl),
+      ...(typeof patch.customCss === 'string' ? { customCss: patch.customCss } : {}),
+      ...(typeof patch.customJs === 'string' ? { customJs: patch.customJs } : {}),
+      ...(typeof patch.complianceHipaa === 'boolean' ? { complianceHipaa: patch.complianceHipaa } : {}),
+      ...(typeof patch.complianceLgpd === 'boolean' ? { complianceLgpd: patch.complianceLgpd } : {}),
+      ...(typeof patch.complianceGdpr === 'boolean' ? { complianceGdpr: patch.complianceGdpr } : {}),
+      ...(typeof patch.dpoEmail === 'string' ? { dpoEmail: patch.dpoEmail.trim() } : {}),
+      ...(typeof patch.phoneProvider === 'string' ? { phoneProvider: patch.phoneProvider.trim() } : {}),
+      ...(typeof patch.phoneConfigured === 'boolean' ? { phoneConfigured: patch.phoneConfigured } : {}),
+      ...(typeof patch.emailProvider === 'string' ? { emailProvider: patch.emailProvider.trim() } : {}),
+      ...(typeof patch.emailConfigured === 'boolean' ? { emailConfigured: patch.emailConfigured } : {}),
+      ...(typeof patch.requireAdmin2fa === 'boolean' ? { requireAdmin2fa: patch.requireAdmin2fa } : {}),
+      ...(typeof patch.maxSessionHours === 'number' && Number.isFinite(patch.maxSessionHours)
+        ? { maxSessionHours: Math.max(1, Math.min(720, Math.round(patch.maxSessionHours))) }
+        : {}),
+      ...(typeof patch.ipAllowlist === 'string' ? { ipAllowlist: patch.ipAllowlist.trim() } : {}),
+      ...(typeof patch.reviewsInConversations === 'boolean'
+        ? { reviewsInConversations: patch.reviewsInConversations }
+        : {}),
+      ...(typeof patch.workflowAlertEmail === 'string' ? { workflowAlertEmail: patch.workflowAlertEmail.trim() } : {}),
+      ...(typeof patch.maxConcurrentWorkflows === 'number' && Number.isFinite(patch.maxConcurrentWorkflows)
+        ? { maxConcurrentWorkflows: Math.max(1, Math.min(1000, Math.round(patch.maxConcurrentWorkflows))) }
+        : {}),
+      ...(Array.isArray(patch.systemEmailTemplates)
+        ? { systemEmailTemplates: patch.systemEmailTemplates }
+        : {}),
+      ...(Array.isArray(patch.labs) ? { labs: patch.labs } : {}),
+      // Immutable / dedicated-endpoint-only fields preserved from current state:
+      agencyId,
+      stripeConnected: cur.stripeConnected,
+      stripeAccountMasked: cur.stripeAccountMasked,
+      announcements: cur.announcements,
+      customMenuLinks: cur.customMenuLinks,
+      updatedAt: new Date().toISOString(),
+    };
     this.state.agencySettings[agencyId] = next;
     this.flushSync();
     return next;
@@ -905,7 +961,11 @@ class CrmS12Store {
   public connectAgencyStripe(agencyId: string, apiKey: string): CrmAgencySettingsState {
     this.ensureAgencySeeded(agencyId);
     if (!this.state.agencyEncryptedSecrets[agencyId]) this.state.agencyEncryptedSecrets[agencyId] = {};
-    this.state.agencyEncryptedSecrets[agencyId].stripe = encryptSecretAtRest(apiKey, env.JWT_SECRET);
+    this.state.agencyEncryptedSecrets[agencyId].stripe = encryptSecretAtRest(
+      apiKey,
+      env.ENCRYPTION_MASTER_KEY,
+      's12_agency_stripe'
+    );
     const s = this.state.agencySettings[agencyId];
     s.stripeConnected = true;
     s.stripeAccountMasked = `acct_***${apiKey.slice(-4)}`;
