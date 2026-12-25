@@ -12,7 +12,7 @@
 | `SEC-01` | Guarda Monorepo, `asyncHandler` Express 4 (API+Web), Error Middleware e Shutdown Web | `completed` | 1 | `4e0ea8e` | `2026-12-25T05:35:45Z` |
 | `SEC-02` | Impersonation Seguro, Deny-by-Default API Keys, Revogação 2FA/`sid`, Pin Preferences e Dev Sandbox Opt-in | `completed` | 1 | `6337b54` | `2026-12-25T05:49:10Z` |
 | `SEC-03` | Isolamento Audit Logs/Métricas, IDOR SSO Turbo-Static, Storage Privado, RBAC `onlyAssignedData`/Roles e Uploads | `completed` | 1 | `ec355e4` | `2026-12-25T06:15:38Z` |
-| `SEC-04` | Faturas/Wallet/Contratos, Workflow Webhook Fail-Closed, SSRF Centralizado, XSS/Mass Assignment, Cripto e CSV | `pending` | 0 | — | — |
+| `SEC-04` | Faturas/Wallet/Contratos, Workflow Webhook Fail-Closed, SSRF Centralizado, XSS/Mass Assignment, Cripto e CSV | `completed` | 1 | `9a41456` | `2026-12-25T06:48:00Z` |
 | `SEC-05` | Rate Limiters em Camadas (Auth/Public/AI+Spending/Uploads/Exports/Webhooks), Redis Store e `TRUST_PROXY` | `pending` | 0 | — | — |
 | `SEC-06` | Persistência PostgreSQL (`S06`/`S07`, Cold Start, Erros SQL, Readiness, Shutdown Flush, Fila, Caps e TLS) | `pending` | 0 | — | — |
 | `SEC-07` | Interceptor `401` em `apiFetch`, `/widget/booking/:slug`, Erros/AbortController nas Views, Iframe URL e CORS | `pending` | 0 | — | — |
@@ -49,13 +49,13 @@
 - [x] Adicionar suíte `sec03-isolation-rbac-storage.test.ts` e validar `npm run lint && npm test && npm run build`
 
 ### `SEC-04` — Pagamentos, Webhooks, SSRF, XSS e Criptografia
-- [ ] Impedir baixa direta não autenticada em `/api/public/pay/invoice/:token/pay` e restringir créditos manuais na wallet a `ADMIN`/webhooks assinados
-- [ ] Tornar `triggerByInboundWebhook` fail-closed, exigir `status === 'published'` e adicionar `ReplayGuard`
-- [ ] Proteger `/api/public/pay/document/:token/sign` contra re-assinatura e fallback para `signers[0]`
-- [ ] Implementar guarda SSRF centralizado (IPv6 com colchetes, IPv4-mapped, faixas privadas/CGNAT, DNS lookup, `redirect: 'error'`) em LLM Gateway, S08, S09 e S06
-- [ ] Corrigir XSS/mass assignment em `updateChatWidget`, `updateAgencySettings`, templates de e-mail, `logoUrl` e `planTier`
-- [ ] Suportar `ENCRYPTION_MASTER_KEY`, elevar entropia de tokens públicos (>=128 bits), remover PII de DTOs públicos, unificar `sanitizeCsvCell` e usar `timingSafeEqual` em digests SHA-256
-- [ ] Adicionar suíte `sec04-payments-ssrf-xss-crypto.test.ts` e validar `npm run lint && npm test && npm run build`
+- [x] Impedir baixa direta não autenticada em `/api/public/pay/invoice/:token/pay` e restringir créditos manuais na wallet a `ADMIN`/webhooks assinados
+- [x] Tornar `triggerByInboundWebhook` fail-closed, exigir `status === 'published'` e adicionar `ReplayGuard`
+- [x] Proteger `/api/public/pay/document/:token/sign` contra re-assinatura e fallback para `signers[0]`
+- [x] Implementar guarda SSRF centralizado (IPv6 com colchetes, IPv4-mapped, faixas privadas/CGNAT, DNS lookup, `redirect: 'error'`) em LLM Gateway, S08, S09 e S06
+- [x] Corrigir XSS/mass assignment em `updateChatWidget`, `updateAgencySettings`, templates de e-mail, `logoUrl` e `planTier`
+- [x] Suportar `ENCRYPTION_MASTER_KEY`, elevar entropia de tokens públicos (>=128 bits), remover PII de DTOs públicos, unificar `sanitizeCsvCell` e usar `timingSafeEqual` em digests SHA-256
+- [x] Adicionar suíte `sec04-payments-ssrf-xss-crypto.test.ts` e validar `npm run lint && npm test && npm run build`
 
 ### `SEC-05` — Rate Limiting em Camadas, Redis e Anti-Abuso
 - [ ] Aplicar limiters dedicados em auth/impersonate/profile, rotas `/api/public/*` (com validação de slots/horários em booking), 6 endpoints AI/LLM (+ `aiSpendingLimitCents`), uploads, exports CSV e webhooks

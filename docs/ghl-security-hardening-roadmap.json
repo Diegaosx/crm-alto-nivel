@@ -60,11 +60,11 @@
       "title": "Integridade de Faturas/Wallet/Contratos, Workflow Webhook Fail-Closed + ReplayGuard, SSRF Centralizado (IPv6/DNS/Redirects), XSS/Mass Assignment, ENCRYPTION_MASTER_KEY, Entropia/PII e CSV/timingSafeEqual",
       "severityScope": ["CRITICAL", "HIGH", "MEDIUM", "LOW"],
       "findingIds": ["C-04", "H-02", "H-03", "H-04", "H-08", "M-03", "M-04", "L-01", "L-02-CRYPTO"],
-      "status": "pending",
-      "attempts": 0,
+      "status": "completed",
+      "attempts": 1,
       "lastError": null,
-      "commit": null,
-      "completedAt": null
+      "commit": "9a41456",
+      "completedAt": "2026-12-25T06:48:00Z"
     },
     {
       "id": "SEC-05-RATE-LIMITING-REDIS-ANTIBRUTEFORCE",
