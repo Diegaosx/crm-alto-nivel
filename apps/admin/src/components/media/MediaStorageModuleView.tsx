@@ -25,7 +25,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { apiFetch } from '../../api';
+import { apiFetch, getErrorMessage, isAbortError } from '../../api';
 
 interface MediaStorageModuleViewProps {
   token: string;
@@ -64,6 +64,7 @@ export const MediaStorageModuleView: React.FC<MediaStorageModuleViewProps> = ({
   const [editingAssetName, setEditingAssetName] = useState('');
   const [editingAssetFolderId, setEditingAssetFolderId] = useState<string>('');
   const [confirmPermanentDeleteId, setConfirmPermanentDeleteId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   const apiBase = `/api/v1/locations/${encodeURIComponent(locationId)}/media-storage`;
@@ -77,22 +78,53 @@ export const MediaStorageModuleView: React.FC<MediaStorageModuleViewProps> = ({
     window.setTimeout(() => setToast(null), 3500);
   }, []);
 
-  const load = useCallback(async () => {
-    const res = await apiFetch(`${apiBase}?trashed=${showTrash ? 'true' : 'false'}`, { headers });
-    if (res.ok) {
-      const d = (await res.json()) as {
-        folders: CrmMediaFolder[];
-        assets: CrmMediaAsset[];
-        quota: CrmMediaQuota;
-      };
-      setFolders(d.folders || []);
-      setAssets(d.assets || []);
-      setQuota(d.quota);
-    }
-  }, [apiBase, headers, showTrash]);
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const res = await apiFetch(`${apiBase}?trashed=${showTrash ? 'true' : 'false'}`, {
+          headers,
+          signal,
+        });
+        if (!res.ok) {
+          throw new Error(
+            locale === 'pt-BR'
+              ? 'Falha ao carregar arquivos de mídia.'
+              : locale === 'es'
+                ? 'Error al cargar archivos multimedia.'
+                : 'Failed to load media files.'
+          );
+        }
+        const d = (await res.json()) as {
+          folders: CrmMediaFolder[];
+          assets: CrmMediaAsset[];
+          quota: CrmMediaQuota;
+        };
+        if (signal?.aborted) return;
+        setLoadError(null);
+        setFolders(d.folders || []);
+        setAssets(d.assets || []);
+        setQuota(d.quota);
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setLoadError(
+          getErrorMessage(
+            err,
+            locale === 'pt-BR'
+              ? 'Erro de rede ao carregar armazenamento de mídia.'
+              : locale === 'es'
+                ? 'Error de red al cargar almacenamiento multimedia.'
+                : 'Network error while loading media storage.'
+          )
+        );
+      }
+    },
+    [apiBase, headers, showTrash, locale]
+  );
 
   useEffect(() => {
-    void load();
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
   }, [load]);
 
   const filteredAssets = assets.filter((a) => {
@@ -108,22 +140,29 @@ export const MediaStorageModuleView: React.FC<MediaStorageModuleViewProps> = ({
     reader.onload = async () => {
       const result = String(reader.result || '');
       const base64 = result.includes(',') ? result.split(',')[1] : '';
-      const res = await apiFetch(`${apiBase}/upload`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          name: file.name,
-          mimeType: file.type || 'application/octet-stream',
-          contentBase64: base64,
-          folderId: activeFolderId,
-        }),
-      });
-      if (res.ok) {
-        showToast('ok', L('Arquivo enviado e verificado', 'Archivo subido y verificado', 'File uploaded and verified'));
-        void load();
-      } else {
-        const err = (await res.json().catch(() => ({}))) as { error?: string };
-        showToast('error', err.error || L('Envio rejeitado', 'Subida rechazada', 'Upload rejected'));
+      try {
+        const res = await apiFetch(`${apiBase}/upload`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            name: file.name,
+            mimeType: file.type || 'application/octet-stream',
+            contentBase64: base64,
+            folderId: activeFolderId,
+          }),
+        });
+        if (res.ok) {
+          showToast('ok', L('Arquivo enviado e verificado', 'Archivo subido y verificado', 'File uploaded and verified'));
+          void load();
+        } else {
+          const err = (await res.json().catch(() => ({}))) as { error?: string };
+          showToast('error', err.error || L('Envio rejeitado', 'Subida rechazada', 'Upload rejected'));
+        }
+      } catch (err) {
+        showToast(
+          'error',
+          getErrorMessage(err, L('Erro de rede no upload', 'Error de red en la subida', 'Network error during upload'))
+        );
       }
     };
     reader.readAsDataURL(file);
@@ -140,6 +179,21 @@ export const MediaStorageModuleView: React.FC<MediaStorageModuleViewProps> = ({
 
   return (
     <div className="space-y-4 text-xs">
+      {loadError && (
+        <div
+          role="alert"
+          className="bg-rose-50 border border-rose-200 rounded-xl px-4 py-3 text-rose-800 flex items-center justify-between gap-3"
+        >
+          <span className="font-medium">{loadError}</span>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="px-3 py-1 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700 cursor-pointer shrink-0"
+          >
+            {L('Tentar novamente', 'Reintentar', 'Retry')}
+          </button>
+        </div>
+      )}
       {toast && (
         <div
           className={`fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg shadow-lg font-semibold flex items-center gap-2 ${

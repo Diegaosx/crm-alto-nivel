@@ -92,6 +92,44 @@ const SITE_TAB_TO_KIND: Partial<Record<SitesTabKey, CrmSiteAsset['siteKind']>> =
   webinars: 'webinar',
 };
 
+export function isSafeTurboEmbedUrl(rawUrl: string): boolean {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return false;
+    }
+    const allowedOrigins = new Set<string>(['https://turbo-static.hubagy.com']);
+    if (typeof window !== 'undefined' && window.location?.origin) {
+      allowedOrigins.add(window.location.origin);
+    }
+    const configured = ((import.meta.env.VITE_TURBO_STATIC_ORIGIN as string | undefined) || '')
+      .trim()
+      .replace(/\/+$/, '');
+    if (configured) {
+      try {
+        allowedOrigins.add(new URL(configured).origin);
+      } catch {
+        // ignore invalid configured origin
+      }
+    }
+    if (allowedOrigins.has(parsed.origin)) return true;
+    if (parsed.protocol === 'https:' && parsed.hostname.endsWith('.hubagy.com')) {
+      return true;
+    }
+    if (
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export const SitesModuleView: React.FC<SitesModuleViewProps> = ({
   token,
   locationId,
@@ -648,12 +686,34 @@ export const SitesModuleView: React.FC<SitesModuleViewProps> = ({
             </div>
             <div className="flex-1 bg-slate-50 flex flex-col items-center justify-center p-4 text-xs text-slate-600">
               {ssoModal.remoteSynced ? (
-                <iframe
-                  title="Turbo-Static Visual Builder"
-                  src={ssoModal.redirectUrl}
-                  sandbox="allow-scripts allow-same-origin allow-forms"
-                  className="w-full h-full border border-slate-200 rounded-lg bg-white"
-                />
+                isSafeTurboEmbedUrl(ssoModal.redirectUrl) ? (
+                  <iframe
+                    title="Turbo-Static Visual Builder"
+                    src={ssoModal.redirectUrl}
+                    sandbox="allow-scripts allow-same-origin allow-forms"
+                    className="w-full h-full border border-slate-200 rounded-lg bg-white"
+                  />
+                ) : (
+                  <div
+                    role="alert"
+                    className="max-w-lg text-center space-y-2 bg-rose-50 border border-rose-200 rounded-xl p-6 text-rose-800"
+                  >
+                    <div className="font-bold">
+                      {L(
+                        'URL de embed bloqueada por política de segurança',
+                        'URL de inserción bloqueada por política de seguridad',
+                        'Embed URL blocked by security policy'
+                      )}
+                    </div>
+                    <p className="text-rose-700">
+                      {L(
+                        'Apenas origens confiáveis HTTP/HTTPS do Turbo-Static são permitidas no editor embutido.',
+                        'Solo se permiten orígenes HTTP/HTTPS confiables de Turbo-Static en el editor integrado.',
+                        'Only trusted HTTP/HTTPS Turbo-Static origins are permitted in the embedded builder.'
+                      )}
+                    </p>
+                  </div>
+                )
               ) : (
                 <div className="max-w-lg text-center space-y-3 bg-white border border-slate-200 rounded-xl p-6">
                   <Globe className="w-8 h-8 text-blue-600 mx-auto" />

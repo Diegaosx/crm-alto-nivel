@@ -19,7 +19,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { apiFetch } from '../../api';
+import { apiFetch, getErrorMessage, isAbortError } from '../../api';
 
 interface AiStudioViewProps {
   token: string;
@@ -51,6 +51,7 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ token, locationId, l
   const [editingTitle, setEditingTitle] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   const apiBase = `/api/v1/locations/${encodeURIComponent(locationId)}/ai-studio`;
@@ -67,23 +68,48 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ token, locationId, l
     window.setTimeout(() => setToast(null), 3500);
   }, []);
 
-  const loadProjects = useCallback(async () => {
-    try {
-      const res = await apiFetch(`${apiBase}/projects`, { headers });
-      if (!res.ok) return;
-      const data = (await res.json()) as { projects: CrmAiStudioProject[] };
-      setProjects(data.projects || []);
-      setSelectedId((prev) => {
-        if (prev && data.projects.some((p) => p.id === prev)) return prev;
-        return data.projects[0]?.id ?? null;
-      });
-    } catch {
-      // ignore transient error
-    }
-  }, [apiBase, headers]);
+  const loadProjects = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const res = await apiFetch(`${apiBase}/projects`, { headers, signal });
+        if (!res.ok) {
+          throw new Error(
+            locale === 'pt-BR'
+              ? 'Falha ao carregar projetos do AI Studio.'
+              : locale === 'es'
+                ? 'Error al cargar proyectos de AI Studio.'
+                : 'Failed to load AI Studio projects.'
+          );
+        }
+        const data = (await res.json()) as { projects: CrmAiStudioProject[] };
+        if (signal?.aborted) return;
+        setLoadError(null);
+        setProjects(data.projects || []);
+        setSelectedId((prev) => {
+          if (prev && data.projects.some((p) => p.id === prev)) return prev;
+          return data.projects[0]?.id ?? null;
+        });
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setLoadError(
+          getErrorMessage(
+            err,
+            locale === 'pt-BR'
+              ? 'Erro de rede ao carregar projetos.'
+              : locale === 'es'
+                ? 'Error de red al cargar proyectos.'
+                : 'Network error while loading projects.'
+          )
+        );
+      }
+    },
+    [apiBase, headers, locale]
+  );
 
   useEffect(() => {
-    void loadProjects();
+    const controller = new AbortController();
+    void loadProjects(controller.signal);
+    return () => controller.abort();
   }, [loadProjects]);
 
   const activeProject = useMemo(
@@ -122,6 +148,11 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ token, locationId, l
           ? t.studio.turboSyncedBadge
           : t.studio.localBlueprintBadge
       );
+    } catch (err) {
+      showToast(
+        'error',
+        getErrorMessage(err, L('Erro de rede na geração.', 'Error de red en la generación.', 'Network error during generation.'))
+      );
     } finally {
       setBusy(false);
     }
@@ -137,10 +168,19 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ token, locationId, l
         headers,
         body: JSON.stringify({ instruction: instruction.trim() }),
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        showToast('error', err.error || L('Falha ao iterar projeto.', 'Error al iterar proyecto.', 'Failed to iterate project.'));
+        return;
+      }
       const data = (await res.json()) as { project: CrmAiStudioProject };
       setProjects((prev) => prev.map((p) => (p.id === data.project.id ? data.project : p)));
       setInstruction('');
+    } catch (err) {
+      showToast(
+        'error',
+        getErrorMessage(err, L('Erro de rede ao iterar.', 'Error de red al iterar.', 'Network error while iterating.'))
+      );
     } finally {
       setBusy(false);
     }
@@ -154,10 +194,19 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ token, locationId, l
         method: 'POST',
         headers,
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        showToast('error', err.error || L('Falha ao publicar projeto.', 'Error al publicar proyecto.', 'Failed to publish project.'));
+        return;
+      }
       const data = (await res.json()) as { project: CrmAiStudioProject };
       setProjects((prev) => prev.map((p) => (p.id === data.project.id ? data.project : p)));
       showToast('ok', t.studio.publishedBadge);
+    } catch (err) {
+      showToast(
+        'error',
+        getErrorMessage(err, L('Erro de rede ao publicar.', 'Error de red al publicar.', 'Network error while publishing.'))
+      );
     } finally {
       setBusy(false);
     }
@@ -202,6 +251,21 @@ export const AiStudioView: React.FC<AiStudioViewProps> = ({ token, locationId, l
 
   return (
     <div className="space-y-4">
+      {loadError && (
+        <div
+          role="alert"
+          className="bg-rose-50 border border-rose-200 rounded-xl px-4 py-3 text-xs text-rose-800 flex items-center justify-between gap-3"
+        >
+          <span className="font-medium">{loadError}</span>
+          <button
+            type="button"
+            onClick={() => void loadProjects()}
+            className="px-3 py-1 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700 cursor-pointer shrink-0"
+          >
+            {L('Tentar novamente', 'Reintentar', 'Retry')}
+          </button>
+        </div>
+      )}
       {toast && (
         <div
           className={`fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg shadow-lg text-xs font-semibold flex items-center gap-2 ${

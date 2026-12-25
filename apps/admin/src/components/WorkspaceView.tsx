@@ -12,7 +12,7 @@ import {
   UserRole,
   translations,
 } from '@kore-base/shared';
-import { apiFetch } from '../api';
+import { apiFetch, getErrorMessage, isAbortError } from '../api';
 import { Building2, KeyRound, Plus, Copy, Check, Trash2, UserPlus } from 'lucide-react';
 
 interface WorkspaceViewProps {
@@ -60,27 +60,50 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({ token, user, local
   const [keyErr, setKeyErr] = useState<string | null>(null);
   const [keyBusy, setKeyBusy] = useState(false);
 
-  const loadOrganizations = useCallback(async () => {
-    try {
-      const query = isAdmin ? '?all=true' : '';
-      const res = await apiFetch(`/api/organizations${query}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      const list: Organization[] = Array.isArray(data.organizations) ? data.organizations : [];
-      setOrganizations(list);
-      setSelectedOrgId((prev) => {
-        if (prev && list.some((o) => o.id === prev)) return prev;
-        return list[0]?.id || '';
-      });
-    } catch {
-      // Keep current state on transient failure
-    }
-  }, [token, isAdmin]);
+  const loadOrganizations = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const query = isAdmin ? '?all=true' : '';
+        const res = await apiFetch(`/api/organizations${query}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal,
+        });
+        if (!res.ok) {
+          throw new Error(
+            locale === 'pt-BR'
+              ? 'Falha ao carregar organizações.'
+              : locale === 'es'
+                ? 'Error al cargar organizaciones.'
+                : 'Failed to load organizations.'
+          );
+        }
+        const data = await res.json();
+        if (signal?.aborted) return;
+        const list: Organization[] = Array.isArray(data.organizations) ? data.organizations : [];
+        setOrganizations(list);
+        setSelectedOrgId((prev) => {
+          if (prev && list.some((o) => o.id === prev)) return prev;
+          return list[0]?.id || '';
+        });
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setOrgErr(
+          getErrorMessage(
+            err,
+            locale === 'pt-BR'
+              ? 'Erro de rede ao carregar organizações.'
+              : locale === 'es'
+                ? 'Error de red al cargar organizaciones.'
+                : 'Network error while loading organizations.'
+          )
+        );
+      }
+    },
+    [token, isAdmin, locale]
+  );
 
   const loadMembersForOrg = useCallback(
-    async (orgId: string) => {
+    async (orgId: string, signal?: AbortSignal) => {
       if (!orgId) {
         setMembers([]);
         setPendingInvites([]);
@@ -89,41 +112,87 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({ token, user, local
       try {
         const res = await apiFetch(`/api/organizations/${orgId}/members`, {
           headers: { Authorization: `Bearer ${token}` },
+          signal,
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+          throw new Error(
+            locale === 'pt-BR'
+              ? 'Falha ao carregar membros da organização.'
+              : locale === 'es'
+                ? 'Error al cargar miembros de la organización.'
+                : 'Failed to load organization members.'
+          );
+        }
         const data = await res.json();
+        if (signal?.aborted) return;
         setMembers(Array.isArray(data.members) ? data.members : []);
         setPendingInvites(Array.isArray(data.invites) ? data.invites : []);
-      } catch {
-        // Ignore transient network errors
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setOrgErr(
+          getErrorMessage(
+            err,
+            locale === 'pt-BR'
+              ? 'Erro de rede ao carregar membros.'
+              : locale === 'es'
+                ? 'Error de red al cargar miembros.'
+                : 'Network error while loading members.'
+          )
+        );
       }
     },
-    [token]
+    [token, locale]
   );
 
-  const loadApiKeys = useCallback(async () => {
-    try {
-      const query = isAdmin ? '?all=true' : '';
-      const res = await apiFetch(`/api/api-keys${query}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      setApiKeys(Array.isArray(data.apiKeys) ? data.apiKeys : []);
-    } catch {
-      // Ignore transient network errors
-    }
-  }, [token, isAdmin]);
+  const loadApiKeys = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const query = isAdmin ? '?all=true' : '';
+        const res = await apiFetch(`/api/api-keys${query}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal,
+        });
+        if (!res.ok) {
+          throw new Error(
+            locale === 'pt-BR'
+              ? 'Falha ao carregar chaves de API.'
+              : locale === 'es'
+                ? 'Error al cargar claves de API.'
+                : 'Failed to load API keys.'
+          );
+        }
+        const data = await res.json();
+        if (signal?.aborted) return;
+        setApiKeys(Array.isArray(data.apiKeys) ? data.apiKeys : []);
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setKeyErr(
+          getErrorMessage(
+            err,
+            locale === 'pt-BR'
+              ? 'Erro de rede ao carregar chaves de API.'
+              : locale === 'es'
+                ? 'Error de red al cargar claves de API.'
+                : 'Network error while loading API keys.'
+          )
+        );
+      }
+    },
+    [token, isAdmin, locale]
+  );
 
   useEffect(() => {
-    void loadOrganizations();
-    void loadApiKeys();
+    const controller = new AbortController();
+    void loadOrganizations(controller.signal);
+    void loadApiKeys(controller.signal);
+    return () => controller.abort();
   }, [loadOrganizations, loadApiKeys]);
 
   useEffect(() => {
-    if (selectedOrgId) {
-      void loadMembersForOrg(selectedOrgId);
-    }
+    if (!selectedOrgId) return;
+    const controller = new AbortController();
+    void loadMembersForOrg(selectedOrgId, controller.signal);
+    return () => controller.abort();
   }, [selectedOrgId, loadMembersForOrg]);
 
   const handleCreateOrganization = async (e: React.FormEvent) => {
@@ -325,9 +394,20 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({ token, user, local
         {orgErr && (
           <div
             role="alert"
-            className="p-3 rounded-md bg-red-50 border border-red-200 text-xs font-medium text-red-700"
+            className="p-3 rounded-md bg-red-50 border border-red-200 text-xs font-medium text-red-700 flex items-center justify-between gap-3"
           >
-            {orgErr}
+            <span>{orgErr}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setOrgErr(null);
+                void loadOrganizations();
+                if (selectedOrgId) void loadMembersForOrg(selectedOrgId);
+              }}
+              className="px-2.5 py-1 rounded bg-red-600 text-white font-semibold hover:bg-red-700 cursor-pointer shrink-0"
+            >
+              {locale === 'pt-BR' ? 'Tentar novamente' : locale === 'es' ? 'Reintentar' : 'Retry'}
+            </button>
           </div>
         )}
         {orgMsg && (
@@ -638,9 +718,19 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({ token, user, local
         {keyErr && (
           <div
             role="alert"
-            className="p-3 rounded-md bg-red-50 border border-red-200 text-xs font-medium text-red-700"
+            className="p-3 rounded-md bg-red-50 border border-red-200 text-xs font-medium text-red-700 flex items-center justify-between gap-3"
           >
-            {keyErr}
+            <span>{keyErr}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setKeyErr(null);
+                void loadApiKeys();
+              }}
+              className="px-2.5 py-1 rounded bg-red-600 text-white font-semibold hover:bg-red-700 cursor-pointer shrink-0"
+            >
+              {locale === 'pt-BR' ? 'Tentar novamente' : locale === 'es' ? 'Reintentar' : 'Retry'}
+            </button>
           </div>
         )}
 

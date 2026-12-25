@@ -7,7 +7,7 @@ import {
   getCrmS12Translations,
 } from '@kore-base/shared';
 import { Check, Download, KeyRound, Pencil, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
-import { apiFetch } from '../../api';
+import { apiFetch, getErrorMessage, isAbortError } from '../../api';
 
 interface AgencySettingsModuleViewProps {
   token: string;
@@ -45,6 +45,9 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
   const [editingTokenName, setEditingTokenName] = useState('');
   const [confirmRevokeTokenId, setConfirmRevokeTokenId] = useState<string | null>(null);
   const [revealedSecret, setRevealedSecret] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   const apiBase = `/api/v1/agencies/${encodeURIComponent(agencyId)}/settings`;
@@ -59,33 +62,140 @@ export const AgencySettingsModuleView: React.FC<AgencySettingsModuleViewProps> =
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
     const load = async () => {
-      const res = await apiFetch(apiBase, { headers });
-      if (res.ok) setSettings(((await res.json()) as { settings: CrmAgencySettingsState }).settings);
-      if (settingKey === 'private_integrations' || settingKey === 'api_keys') {
-        const tRes = await apiFetch(`${apiBase}/private-tokens`, { headers });
-        if (tRes.ok) setTokens(((await tRes.json()) as { tokens: CrmPrivateTokenView[] }).tokens);
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const res = await apiFetch(apiBase, { headers, signal: controller.signal });
+        if (!res.ok) {
+          throw new Error(
+            L(
+              'Falha ao carregar configurações da agência.',
+              'Error al cargar ajustes de la agencia.',
+              'Failed to load agency settings.'
+            )
+          );
+        }
+        setSettings(((await res.json()) as { settings: CrmAgencySettingsState }).settings);
+        if (settingKey === 'private_integrations' || settingKey === 'api_keys') {
+          const tRes = await apiFetch(`${apiBase}/private-tokens`, {
+            headers,
+            signal: controller.signal,
+          });
+          if (!tRes.ok) {
+            throw new Error(
+              L(
+                'Falha ao carregar tokens privados.',
+                'Error al cargar tokens privados.',
+                'Failed to load private tokens.'
+              )
+            );
+          }
+          setTokens(((await tRes.json()) as { tokens: CrmPrivateTokenView[] }).tokens);
+        }
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setLoadError(
+          getErrorMessage(
+            err,
+            L(
+              'Erro de rede ao carregar configurações da agência.',
+              'Error de red al cargar ajustes de la agencia.',
+              'Network error while loading agency settings.'
+            )
+          )
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     };
     void load();
-  }, [apiBase, headers, settingKey]);
+    return () => controller.abort();
+  }, [apiBase, headers, settingKey, reloadTick]);
 
-  if (!settings) return null;
+  if (loadError && !settings) {
+    return (
+      <div
+        role="alert"
+        className="bg-rose-50 border border-rose-200 rounded-xl p-5 text-xs text-rose-800 flex flex-wrap items-center justify-between gap-3"
+      >
+        <span className="font-medium">{loadError}</span>
+        <button
+          type="button"
+          onClick={() => setReloadTick((n) => n + 1)}
+          className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700 cursor-pointer"
+        >
+          {L('Tentar novamente', 'Reintentar', 'Retry')}
+        </button>
+      </div>
+    );
+  }
+
+  if (!settings) {
+    return loading ? (
+      <div className="bg-white border border-slate-200 rounded-xl p-5 text-xs text-slate-500">
+        {L('Carregando configurações...', 'Cargando ajustes...', 'Loading settings...')}
+      </div>
+    ) : null;
+  }
 
   const saveSettings = async (patch: Partial<CrmAgencySettingsState>) => {
-    const res = await apiFetch(apiBase, {
-      method: 'PUT',
-      headers,
-      body: JSON.stringify(patch),
-    });
-    if (res.ok) {
-      setSettings(((await res.json()) as { settings: CrmAgencySettingsState }).settings);
-      showToast('ok', L('Configurações da agência salvas', 'Ajustes de la agencia guardados', 'Agency settings saved'));
+    try {
+      const res = await apiFetch(apiBase, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify(patch),
+      });
+      if (res.ok) {
+        setSettings(((await res.json()) as { settings: CrmAgencySettingsState }).settings);
+        showToast('ok', L('Configurações da agência salvas', 'Ajustes de la agencia guardados', 'Agency settings saved'));
+      } else {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        showToast(
+          'error',
+          err.error ||
+            L(
+              'Falha ao salvar configurações da agência.',
+              'Error al guardar ajustes de la agencia.',
+              'Failed to save agency settings.'
+            )
+        );
+      }
+    } catch (err) {
+      showToast(
+        'error',
+        getErrorMessage(
+          err,
+          L(
+            'Erro de rede ao salvar configurações.',
+            'Error de red al guardar ajustes.',
+            'Network error while saving settings.'
+          )
+        )
+      );
     }
   };
 
   return (
     <div className="space-y-4 text-xs">
+      {loadError && (
+        <div
+          role="alert"
+          className="bg-rose-50 border border-rose-200 rounded-xl px-4 py-3 text-rose-800 flex items-center justify-between gap-3"
+        >
+          <span className="font-medium">{loadError}</span>
+          <button
+            type="button"
+            onClick={() => setReloadTick((n) => n + 1)}
+            className="px-3 py-1 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700 cursor-pointer"
+          >
+            {L('Tentar novamente', 'Reintentar', 'Retry')}
+          </button>
+        </div>
+      )}
       {toast && (
         <div
           className={`fixed bottom-4 right-4 z-50 px-4 py-2 rounded-lg font-semibold shadow-lg ${

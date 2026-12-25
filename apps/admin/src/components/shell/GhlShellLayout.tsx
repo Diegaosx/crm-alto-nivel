@@ -21,7 +21,7 @@ import {
   resolveSubAccountRoute,
 } from '@kore-base/shared';
 import { ShieldAlert } from 'lucide-react';
-import { apiFetch } from '../../api';
+import { apiFetch, getErrorMessage, isAbortError } from '../../api';
 import { isChunkLoadError, tryRecoverFromChunkError } from '../../chunkRecovery';
 import { CommandPaletteModal } from './CommandPaletteModal';
 import { CrmModulePlaceholder } from './CrmModulePlaceholder';
@@ -307,6 +307,8 @@ export function GhlShellLayout({
 
   const [notifications, setNotifications] = useState<ShellNotification[]>([]);
   const [changelog, setChangelog] = useState<ShellChangelogEntry[]>([]);
+  const [shellError, setShellError] = useState<string | null>(null);
+  const [shellReloadTick, setShellReloadTick] = useState(0);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [quickActionsOpen, setQuickActionsOpen] = useState(false);
@@ -414,18 +416,37 @@ export function GhlShellLayout({
 
   // Load agencies, locations, preferences
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     const headers = { Authorization: `Bearer ${token}` };
 
-    void Promise.all([
-      apiFetch('/api/v1/agencies', { headers }).then((r) => (r.ok ? r.json() : { agencies: [] })),
-      apiFetch('/api/v1/locations', { headers }).then((r) => (r.ok ? r.json() : { locations: [] })),
-      apiFetch('/api/v1/locations/preferences', { headers }).then((r) =>
-        r.ok ? r.json() : { pinnedLocationIds: [], defaultLocationId: null }
-      ),
-    ])
-      .then(([agData, locData, prefData]) => {
-        if (cancelled) return;
+    void (async () => {
+      try {
+        const [agRes, locRes, prefRes] = await Promise.all([
+          apiFetch('/api/v1/agencies', { headers, signal: controller.signal }),
+          apiFetch('/api/v1/locations', { headers, signal: controller.signal }),
+          apiFetch('/api/v1/locations/preferences', { headers, signal: controller.signal }),
+        ]);
+
+        if (!agRes.ok && !locRes.ok) {
+          throw new Error(
+            locale === 'pt-BR'
+              ? 'Falha ao carregar agências e subcontas.'
+              : locale === 'es'
+                ? 'Error al cargar agencias y subcuentas.'
+                : 'Failed to load agencies and sub-accounts.'
+          );
+        }
+
+        const [agData, locData, prefData] = await Promise.all([
+          agRes.ok ? agRes.json() : Promise.resolve({ agencies: [] }),
+          locRes.ok ? locRes.json() : Promise.resolve({ locations: [] }),
+          prefRes.ok
+            ? prefRes.json()
+            : Promise.resolve({ pinnedLocationIds: [], defaultLocationId: null }),
+        ]);
+
+        if (controller.signal.aborted) return;
+        setShellError(null);
         const agList = (agData?.agencies ?? []) as CrmAgency[];
         const locList = (locData?.locations ?? []) as CrmLocation[];
         const pinned = (prefData?.pinnedLocationIds ?? []) as string[];
@@ -449,56 +470,113 @@ export function GhlShellLayout({
         } else if (preferred) {
           pushBrowserUrl(`/v2/location/${preferred}/dashboard`);
         }
-      })
-      .catch(() => undefined);
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setShellError(
+          getErrorMessage(
+            err,
+            locale === 'pt-BR'
+              ? 'Erro de conexão ao carregar o workspace.'
+              : locale === 'es'
+                ? 'Error de conexión al cargar el workspace.'
+                : 'Connection error while loading workspace.'
+          )
+        );
+      }
+    })();
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, [token, syncFromPathname, pushBrowserUrl]);
+  }, [token, locale, shellReloadTick, syncFromPathname, pushBrowserUrl]);
 
   // Load wallet & onboarding for active location
   useEffect(() => {
     if (!activeLocationId) return;
-    let cancelled = false;
+    const controller = new AbortController();
     const headers = { Authorization: `Bearer ${token}` };
-    void apiFetch(`/api/v1/locations/${encodeURIComponent(activeLocationId)}`, { headers })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (cancelled || !data) return;
+    void (async () => {
+      try {
+        const res = await apiFetch(`/api/v1/locations/${encodeURIComponent(activeLocationId)}`, {
+          headers,
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          throw new Error(
+            locale === 'pt-BR'
+              ? 'Falha ao carregar dados da subconta ativa.'
+              : locale === 'es'
+                ? 'Error al cargar datos de la subcuenta activa.'
+                : 'Failed to load active sub-account details.'
+          );
+        }
+        const data = await res.json();
+        if (controller.signal.aborted || !data) return;
         setWallet(data.wallet ?? null);
         setOnboarding(data.onboarding ?? null);
-      })
-      .catch(() => undefined);
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setShellError(
+          getErrorMessage(
+            err,
+            locale === 'pt-BR'
+              ? 'Erro ao sincronizar saldo e onboarding.'
+              : locale === 'es'
+                ? 'Error al sincronizar saldo y onboarding.'
+                : 'Error syncing wallet and onboarding.'
+          )
+        );
+      }
+    })();
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, [token, activeLocationId]);
+  }, [token, activeLocationId, locale, shellReloadTick]);
 
   // Load notifications & changelog
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     const headers = { Authorization: `Bearer ${token}` };
-    void Promise.all([
-      apiFetch(`/api/v1/notifications?locale=${encodeURIComponent(locale)}`, { headers }).then((r) =>
-        r.ok ? r.json() : { notifications: [] }
-      ),
-      apiFetch(`/api/v1/changelog?locale=${encodeURIComponent(locale)}`, { headers }).then((r) =>
-        r.ok ? r.json() : { entries: [] }
-      ),
-    ])
-      .then(([nData, cData]) => {
-        if (cancelled) return;
+    void (async () => {
+      try {
+        const [nRes, cRes] = await Promise.all([
+          apiFetch(`/api/v1/notifications?locale=${encodeURIComponent(locale)}`, {
+            headers,
+            signal: controller.signal,
+          }),
+          apiFetch(`/api/v1/changelog?locale=${encodeURIComponent(locale)}`, {
+            headers,
+            signal: controller.signal,
+          }),
+        ]);
+        const [nData, cData] = await Promise.all([
+          nRes.ok ? nRes.json() : Promise.resolve({ notifications: [] }),
+          cRes.ok ? cRes.json() : Promise.resolve({ entries: [] }),
+        ]);
+        if (controller.signal.aborted) return;
         setNotifications(nData?.notifications ?? []);
         setChangelog(cData?.entries ?? []);
-      })
-      .catch(() => undefined);
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setShellError(
+          getErrorMessage(
+            err,
+            locale === 'pt-BR'
+              ? 'Não foi possível carregar notificações.'
+              : locale === 'es'
+                ? 'No se pudieron cargar las notificaciones.'
+                : 'Could not load notifications.'
+          )
+        );
+      }
+    })();
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, [token, locale]);
+  }, [token, locale, shellReloadTick]);
 
   const handleTogglePin = (locationId: string, pinned: boolean) => {
+    const previous = pinnedLocationIds;
     setPinnedLocationIds((prev) =>
       pinned ? Array.from(new Set([...prev, locationId])) : prev.filter((id) => id !== locationId)
     );
@@ -509,15 +587,42 @@ export function GhlShellLayout({
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ pinned }),
-    }).catch(() => undefined);
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error('pin_failed');
+      })
+      .catch(() => {
+        setPinnedLocationIds(previous);
+        setShellError(
+          locale === 'pt-BR'
+            ? 'Não foi possível salvar subconta fixada.'
+            : locale === 'es'
+              ? 'No se pudo guardar la subcuenta fijada.'
+              : 'Could not save pinned sub-account.'
+        );
+      });
   };
 
   const handleSetDefaultHome = (locationId: string) => {
+    const previous = defaultLocationId;
     setDefaultLocationId(locationId);
     void apiFetch(`/api/v1/locations/${encodeURIComponent(locationId)}/default`, {
       method: 'PATCH',
       headers: { Authorization: `Bearer ${token}` },
-    }).catch(() => undefined);
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error('default_failed');
+      })
+      .catch(() => {
+        setDefaultLocationId(previous);
+        setShellError(
+          locale === 'pt-BR'
+            ? 'Não foi possível definir a subconta padrão.'
+            : locale === 'es'
+              ? 'No se pudo definir la subcuenta predeterminada.'
+              : 'Could not set default sub-account.'
+        );
+      });
   };
 
   const handleSelectLocation = (locationId: string) => {
@@ -610,11 +715,25 @@ export function GhlShellLayout({
   };
 
   const handleMarkAllRead = () => {
+    const previous = notifications;
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     void apiFetch('/api/v1/notifications/read-all', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
-    }).catch(() => undefined);
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error('read_all_failed');
+      })
+      .catch(() => {
+        setNotifications(previous);
+        setShellError(
+          locale === 'pt-BR'
+            ? 'Não foi possível marcar notificações como lidas.'
+            : locale === 'es'
+              ? 'No se pudieron marcar las notificaciones como leídas.'
+              : 'Could not mark notifications as read.'
+        );
+      });
   };
 
   const handleExitImpersonation = async () => {
@@ -628,13 +747,32 @@ export function GhlShellLayout({
         },
         body: JSON.stringify({ restoreToken: impersonationState.restoreToken }),
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        setShellError(
+          locale === 'pt-BR'
+            ? 'Falha ao encerrar impersonação.'
+            : locale === 'es'
+              ? 'Error al finalizar la suplantación.'
+              : 'Failed to exit impersonation.'
+        );
+        return;
+      }
       const data = (await res.json()) as { token: string; user: User };
       setImpersonationState(null);
+      setShellError(null);
       onTokenUpdated(data.token);
       onUserUpdated(data.user);
-    } catch {
-      // ignore network error
+    } catch (err) {
+      setShellError(
+        getErrorMessage(
+          err,
+          locale === 'pt-BR'
+            ? 'Erro de rede ao encerrar impersonação.'
+            : locale === 'es'
+              ? 'Error de red al finalizar la suplantación.'
+              : 'Network error while exiting impersonation.'
+        )
+      );
     }
   };
 
@@ -1186,6 +1324,34 @@ export function GhlShellLayout({
             >
               {t.profileMenu.switchBack}
             </button>
+          </div>
+        )}
+
+        {shellError && (
+          <div
+            role="alert"
+            className="px-4 py-2 bg-rose-50 border-b border-rose-200 text-rose-800 text-xs flex items-center justify-between gap-2 shrink-0 z-30"
+          >
+            <span className="font-medium truncate">{shellError}</span>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setShellError(null);
+                  setShellReloadTick((n) => n + 1);
+                }}
+                className="px-2.5 py-0.5 rounded bg-rose-600 text-white hover:bg-rose-700 text-[11px] font-semibold cursor-pointer"
+              >
+                {locale === 'pt-BR' ? 'Tentar novamente' : locale === 'es' ? 'Reintentar' : 'Retry'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShellError(null)}
+                className="px-2 py-0.5 rounded border border-rose-300 text-rose-700 hover:bg-rose-100 text-[11px] font-semibold cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
           </div>
         )}
 

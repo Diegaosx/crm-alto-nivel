@@ -36,7 +36,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { apiFetch } from '../../api';
+import { apiFetch, getErrorMessage, isAbortError } from '../../api';
 
 interface WorkflowCanvasBuilderProps {
   token: string;
@@ -116,6 +116,7 @@ export const WorkflowCanvasBuilder: React.FC<WorkflowCanvasBuilderProps> = ({
 
   const [enrollments, setEnrollments] = useState<CrmWorkflowEnrollment[]>([]);
   const [logs, setLogs] = useState<CrmWorkflowExecutionLog[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
   const [testName, setTestName] = useState('Ana Silva');
   const [testEmail, setTestEmail] = useState('ana@example.com');
@@ -144,35 +145,85 @@ export const WorkflowCanvasBuilder: React.FC<WorkflowCanvasBuilderProps> = ({
     setActiveTab(initialTab);
   }, [initialTab]);
 
-  const loadEnrollments = useCallback(async () => {
-    try {
-      const res = await apiFetch(`${apiBase}/enrollments`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as { enrollments: CrmWorkflowEnrollment[] };
-      setEnrollments(data.enrollments || []);
-    } catch {
-      // ignore transient error
-    }
-  }, [apiBase, token]);
+  const loadEnrollments = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const res = await apiFetch(`${apiBase}/enrollments`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal,
+        });
+        if (!res.ok) {
+          throw new Error(
+            locale === 'pt-BR'
+              ? 'Falha ao carregar histórico de inscrições.'
+              : locale === 'es'
+                ? 'Error al cargar el historial de inscripciones.'
+                : 'Failed to load enrollment history.'
+          );
+        }
+        const data = (await res.json()) as { enrollments: CrmWorkflowEnrollment[] };
+        if (signal?.aborted) return;
+        setLoadError(null);
+        setEnrollments(data.enrollments || []);
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setLoadError(
+          getErrorMessage(
+            err,
+            locale === 'pt-BR'
+              ? 'Erro de rede ao carregar inscrições.'
+              : locale === 'es'
+                ? 'Error de red al cargar inscripciones.'
+                : 'Network error while loading enrollments.'
+          )
+        );
+      }
+    },
+    [apiBase, token, locale]
+  );
 
-  const loadLogs = useCallback(async () => {
-    try {
-      const res = await apiFetch(`${apiBase}/logs`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as { logs: CrmWorkflowExecutionLog[] };
-      setLogs(data.logs || []);
-    } catch {
-      // ignore transient error
-    }
-  }, [apiBase, token]);
+  const loadLogs = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const res = await apiFetch(`${apiBase}/logs`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal,
+        });
+        if (!res.ok) {
+          throw new Error(
+            locale === 'pt-BR'
+              ? 'Falha ao carregar logs de execução.'
+              : locale === 'es'
+                ? 'Error al cargar los registros de ejecución.'
+                : 'Failed to load execution logs.'
+          );
+        }
+        const data = (await res.json()) as { logs: CrmWorkflowExecutionLog[] };
+        if (signal?.aborted) return;
+        setLoadError(null);
+        setLogs(data.logs || []);
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setLoadError(
+          getErrorMessage(
+            err,
+            locale === 'pt-BR'
+              ? 'Erro de rede ao carregar logs de execução.'
+              : locale === 'es'
+                ? 'Error de red al cargar registros de ejecución.'
+                : 'Network error while loading execution logs.'
+          )
+        );
+      }
+    },
+    [apiBase, token, locale]
+  );
 
   useEffect(() => {
-    if (activeTab === 'enrollment_history') void loadEnrollments();
-    if (activeTab === 'execution_logs') void loadLogs();
+    const controller = new AbortController();
+    if (activeTab === 'enrollment_history') void loadEnrollments(controller.signal);
+    if (activeTab === 'execution_logs') void loadLogs(controller.signal);
+    return () => controller.abort();
   }, [activeTab, loadEnrollments, loadLogs]);
 
   const handleSave = async (overrideStatus?: 'draft' | 'published') => {
@@ -239,6 +290,8 @@ export const WorkflowCanvasBuilder: React.FC<WorkflowCanvasBuilderProps> = ({
       }
       setActiveTab('execution_logs');
       showBanner('ok', 'Test run completed.');
+    } catch (err) {
+      showBanner('error', getErrorMessage(err, 'Network error while running workflow test'));
     } finally {
       setTesting(false);
     }
@@ -263,6 +316,8 @@ export const WorkflowCanvasBuilder: React.FC<WorkflowCanvasBuilderProps> = ({
       setAiModalOpen(false);
       setAiPrompt('');
       showBanner('ok', 'Workflow updated from AI prompt.');
+    } catch (err) {
+      showBanner('error', getErrorMessage(err, 'Network error during AI workflow generation'));
     } finally {
       setAiLoading(false);
     }
@@ -521,6 +576,28 @@ export const WorkflowCanvasBuilder: React.FC<WorkflowCanvasBuilderProps> = ({
         <div className="px-4 py-2 bg-rose-50 border-b border-rose-200 text-xs font-medium text-rose-700 flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           {t.builder.loopWarning}
+        </div>
+      )}
+
+      {loadError && (
+        <div
+          role="alert"
+          className="px-4 py-2 bg-rose-50 border-b border-rose-200 text-xs font-medium text-rose-800 flex items-center justify-between gap-2"
+        >
+          <span className="inline-flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            {loadError}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              if (activeTab === 'enrollment_history') void loadEnrollments();
+              if (activeTab === 'execution_logs') void loadLogs();
+            }}
+            className="px-2.5 py-1 rounded bg-rose-600 text-white font-semibold hover:bg-rose-700 cursor-pointer shrink-0"
+          >
+            {locale === 'pt-BR' ? 'Tentar novamente' : locale === 'es' ? 'Reintentar' : 'Retry'}
+          </button>
         </div>
       )}
 

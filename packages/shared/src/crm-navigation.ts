@@ -1946,5 +1946,8 @@ export function isValidAdminSpaRoute(pathname: string): boolean {
   if (normalized.startsWith('/v2/location/')) {
     return /^\/v2\/location\/[A-Za-z0-9._-]+(\/[A-Za-z0-9._~-]+)*$/.test(normalized);
   }
+  if (normalized.startsWith('/widget/booking/')) {
+    return /^\/widget\/booking\/[A-Za-z0-9._-]+$/.test(normalized);
+  }
   return false;
 }

@@ -14,7 +14,7 @@ import {
   getCrmS11Translations,
 } from '@kore-base/shared';
 import { Award, CheckCircle2, Globe, KeyRound, Pencil, Plus, Sparkles, Trash2, Trophy, Users, X, Check } from 'lucide-react';
-import { apiFetch } from '../../api';
+import { apiFetch, getErrorMessage, isAbortError } from '../../api';
 
 interface MembershipsModuleViewProps {
   token: string;
@@ -85,6 +85,7 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
   const [confirmDeleteCredId, setConfirmDeleteCredId] = useState<string | null>(null);
 
   const [gokollab, setGokollab] = useState<CrmGokollabListing[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const apiBase = `/api/v1/locations/${encodeURIComponent(locationId)}/memberships`;
   const headers = useMemo(
@@ -105,46 +106,85 @@ export const MembershipsModuleView: React.FC<MembershipsModuleViewProps> = ({
   }, [activeSubPath]);
 
   const loadCurrent = useCallback(
-    async (tab: MembershipsTabKey) => {
-      if (tab === 'client_portal') {
-        const res = await apiFetch(`${apiBase}/portal`, { headers });
-        if (res.ok) setPortal(((await res.json()) as { portal: CrmPortalState }).portal);
-      } else if (tab === 'courses') {
-        const res = await apiFetch(`${apiBase}/courses`, { headers });
-        if (res.ok) {
+    async (tab: MembershipsTabKey, signal?: AbortSignal) => {
+      try {
+        if (tab === 'client_portal') {
+          const res = await apiFetch(`${apiBase}/portal`, { headers, signal });
+          if (!res.ok) throw new Error(L('Falha ao carregar portal do cliente.', 'Error al cargar portal del cliente.', 'Failed to load client portal.'));
+          const data = (await res.json()) as { portal: CrmPortalState };
+          if (!signal?.aborted) setPortal(data.portal);
+        } else if (tab === 'courses') {
+          const res = await apiFetch(`${apiBase}/courses`, { headers, signal });
+          if (!res.ok) throw new Error(L('Falha ao carregar cursos.', 'Error al cargar cursos.', 'Failed to load courses.'));
           const d = (await res.json()) as {
             kpis: CrmCourseDashboardKpis;
             courses: CrmCourseProduct[];
             offers: CrmCourseOffer[];
           };
-          setCourseKpis(d.kpis);
-          setCourses(d.courses || []);
-          setOffers(d.offers || []);
+          if (!signal?.aborted) {
+            setCourseKpis(d.kpis);
+            setCourses(d.courses || []);
+            setOffers(d.offers || []);
+          }
+        } else if (tab === 'communities') {
+          const res = await apiFetch(`${apiBase}/communities`, { headers, signal });
+          if (!res.ok) throw new Error(L('Falha ao carregar comunidades.', 'Error al cargar comunidades.', 'Failed to load communities.'));
+          const d = (await res.json()) as { groups: CrmCommunityGroup[] };
+          if (!signal?.aborted) setGroups(d.groups || []);
+        } else if (tab === 'credentials') {
+          const res = await apiFetch(`${apiBase}/credentials`, { headers, signal });
+          if (!res.ok) throw new Error(L('Falha ao carregar certificados.', 'Error al cargar certificados.', 'Failed to load credentials.'));
+          const d = (await res.json()) as { credentials: CrmCredentialRecord[] };
+          if (!signal?.aborted) setCredentials(d.credentials || []);
+        } else if (tab === 'gokollab') {
+          const res = await apiFetch(`${apiBase}/gokollab`, { headers, signal });
+          if (!res.ok) throw new Error(L('Falha ao carregar marketplace.', 'Error al cargar marketplace.', 'Failed to load marketplace.'));
+          const d = (await res.json()) as { listings: CrmGokollabListing[] };
+          if (!signal?.aborted) setGokollab(d.listings || []);
         }
-      } else if (tab === 'communities') {
-        const res = await apiFetch(`${apiBase}/communities`, { headers });
-        if (res.ok) setGroups(((await res.json()) as { groups: CrmCommunityGroup[] }).groups || []);
-      } else if (tab === 'credentials') {
-        const res = await apiFetch(`${apiBase}/credentials`, { headers });
-        if (res.ok) {
-          setCredentials(((await res.json()) as { credentials: CrmCredentialRecord[] }).credentials || []);
-        }
-      } else if (tab === 'gokollab') {
-        const res = await apiFetch(`${apiBase}/gokollab`, { headers });
-        if (res.ok) setGokollab(((await res.json()) as { listings: CrmGokollabListing[] }).listings || []);
+        if (!signal?.aborted) setLoadError(null);
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setLoadError(
+          getErrorMessage(
+            err,
+            L(
+              'Erro de rede ao carregar módulo de membros.',
+              'Error de red al cargar el módulo de membresías.',
+              'Network error while loading memberships module.'
+            )
+          )
+        );
       }
     },
-    [apiBase, headers]
+    [apiBase, headers, locale]
   );
 
   useEffect(() => {
-    void loadCurrent(activeTab);
+    const controller = new AbortController();
+    void loadCurrent(activeTab, controller.signal);
+    return () => controller.abort();
   }, [activeTab, loadCurrent]);
 
   const fmtMoney = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
   return (
     <div className="space-y-4">
+      {loadError && (
+        <div
+          role="alert"
+          className="bg-rose-50 border border-rose-200 rounded-xl px-4 py-3 text-xs text-rose-800 flex items-center justify-between gap-3"
+        >
+          <span className="font-medium">{loadError}</span>
+          <button
+            type="button"
+            onClick={() => void loadCurrent(activeTab)}
+            className="px-3 py-1 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700 cursor-pointer shrink-0"
+          >
+            {L('Tentar novamente', 'Reintentar', 'Retry')}
+          </button>
+        </div>
+      )}
       {toast && (
         <div
           className={`fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg shadow-lg text-xs font-semibold flex items-center gap-2 ${

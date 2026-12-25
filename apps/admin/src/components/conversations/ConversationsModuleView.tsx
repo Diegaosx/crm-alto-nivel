@@ -25,7 +25,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { apiFetch } from '../../api';
+import { apiFetch, getErrorMessage, isAbortError } from '../../api';
 import { ConversationsInboxView } from './ConversationsInboxView';
 
 interface ConversationsModuleViewProps {
@@ -74,6 +74,7 @@ export function ConversationsModuleView({
   const [analytics, setAnalytics] = useState<CrmConversationsAnalytics | null>(null);
   const [settings, setSettings] = useState<CrmConversationsSettings | null>(null);
   const [savedBanner, setSavedBanner] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Manual Actions state
   const [maWorkflow, setMaWorkflow] = useState('all');
@@ -103,49 +104,109 @@ export function ConversationsModuleView({
   const [tlForm, setTlForm] = useState({ name: '', targetUrl: '' });
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const loadAuxData = useCallback(async () => {
-    const base = `/api/v1/locations/${encodeURIComponent(locationId)}`;
-    const h = { Authorization: `Bearer ${token}` };
-    const [maRes, snpRes, tlRes, setRes] = await Promise.all([
-      apiFetch(`${base}/manual-actions`, { headers: h }),
-      apiFetch(`${base}/snippets`, { headers: h }),
-      apiFetch(`${base}/trigger-links`, { headers: h }),
-      apiFetch(`${base}/conversations/settings`, { headers: h }),
-    ]);
-    if (maRes.ok) {
-      const d = (await maRes.json()) as { manualActions: CrmManualAction[] };
-      setManualActions(d.manualActions || []);
-    }
-    if (snpRes.ok) {
-      const d = (await snpRes.json()) as { snippets: CrmSnippet[] };
-      setSnippets(d.snippets || []);
-    }
-    if (tlRes.ok) {
-      const d = (await tlRes.json()) as { triggerLinks: CrmTriggerLink[] };
-      setTriggerLinks(d.triggerLinks || []);
-    }
-    if (setRes.ok) {
-      const d = (await setRes.json()) as { settings: CrmConversationsSettings };
-      setSettings(d.settings || null);
-    }
-  }, [locationId, token]);
+  const loadAuxData = useCallback(
+    async (signal?: AbortSignal) => {
+      const base = `/api/v1/locations/${encodeURIComponent(locationId)}`;
+      const h = { Authorization: `Bearer ${token}` };
+      try {
+        const [maRes, snpRes, tlRes, setRes] = await Promise.all([
+          apiFetch(`${base}/manual-actions`, { headers: h, signal }),
+          apiFetch(`${base}/snippets`, { headers: h, signal }),
+          apiFetch(`${base}/trigger-links`, { headers: h, signal }),
+          apiFetch(`${base}/conversations/settings`, { headers: h, signal }),
+        ]);
+        if (signal?.aborted) return;
+        if (!maRes.ok && !snpRes.ok && !tlRes.ok && !setRes.ok) {
+          throw new Error(
+            locale === 'pt-BR'
+              ? 'Falha ao carregar dados de conversas.'
+              : locale === 'es'
+                ? 'Error al cargar datos de conversaciones.'
+                : 'Failed to load conversations data.'
+          );
+        }
+        setLoadError(null);
+        if (maRes.ok) {
+          const d = (await maRes.json()) as { manualActions: CrmManualAction[] };
+          setManualActions(d.manualActions || []);
+        }
+        if (snpRes.ok) {
+          const d = (await snpRes.json()) as { snippets: CrmSnippet[] };
+          setSnippets(d.snippets || []);
+        }
+        if (tlRes.ok) {
+          const d = (await tlRes.json()) as { triggerLinks: CrmTriggerLink[] };
+          setTriggerLinks(d.triggerLinks || []);
+        }
+        if (setRes.ok) {
+          const d = (await setRes.json()) as { settings: CrmConversationsSettings };
+          setSettings(d.settings || null);
+        }
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setLoadError(
+          getErrorMessage(
+            err,
+            locale === 'pt-BR'
+              ? 'Erro de rede ao carregar conversas.'
+              : locale === 'es'
+                ? 'Error de red al cargar conversaciones.'
+                : 'Network error while loading conversations.'
+          )
+        );
+      }
+    },
+    [locationId, token, locale]
+  );
 
-  const loadAnalytics = useCallback(async () => {
-    const res = await apiFetch(
-      `/api/v1/locations/${encodeURIComponent(locationId)}/conversations/analytics`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
-    if (!res.ok) return;
-    const d = (await res.json()) as { analytics: CrmConversationsAnalytics };
-    setAnalytics(d.analytics);
-  }, [locationId, token]);
+  const loadAnalytics = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const res = await apiFetch(
+          `/api/v1/locations/${encodeURIComponent(locationId)}/conversations/analytics`,
+          { headers: { Authorization: `Bearer ${token}` }, signal }
+        );
+        if (!res.ok) {
+          throw new Error(
+            locale === 'pt-BR'
+              ? 'Falha ao carregar analytics de conversas.'
+              : locale === 'es'
+                ? 'Error al cargar analíticas de conversaciones.'
+                : 'Failed to load conversations analytics.'
+          );
+        }
+        const d = (await res.json()) as { analytics: CrmConversationsAnalytics };
+        if (signal?.aborted) return;
+        setLoadError(null);
+        setAnalytics(d.analytics);
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setLoadError(
+          getErrorMessage(
+            err,
+            locale === 'pt-BR'
+              ? 'Erro de rede ao carregar analytics.'
+              : locale === 'es'
+                ? 'Error de red al cargar analíticas.'
+                : 'Network error while loading analytics.'
+          )
+        );
+      }
+    },
+    [locationId, token, locale]
+  );
 
   useEffect(() => {
-    void loadAuxData();
+    const controller = new AbortController();
+    void loadAuxData(controller.signal);
+    return () => controller.abort();
   }, [loadAuxData]);
 
   useEffect(() => {
-    if (activeTab === 'analytics') void loadAnalytics();
+    if (activeTab !== 'analytics') return;
+    const controller = new AbortController();
+    void loadAnalytics(controller.signal);
+    return () => controller.abort();
   }, [activeTab, loadAnalytics]);
 
   // Live timer inside Power Dialer modal
@@ -301,19 +362,41 @@ export function ConversationsModuleView({
     window.setTimeout(() => setSavedBanner(false), 2600);
   };
 
+  const errorBanner = loadError ? (
+    <div
+      role="alert"
+      className="bg-rose-50 border border-rose-200 rounded-xl px-4 py-3 text-xs text-rose-800 flex items-center justify-between gap-3 mb-4"
+    >
+      <span className="font-medium">{loadError}</span>
+      <button
+        type="button"
+        onClick={() => {
+          void loadAuxData();
+          if (activeTab === 'analytics') void loadAnalytics();
+        }}
+        className="px-3 py-1 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700 cursor-pointer shrink-0"
+      >
+        {locale === 'pt-BR' ? 'Tentar novamente' : locale === 'es' ? 'Reintentar' : 'Retry'}
+      </button>
+    </div>
+  ) : null;
+
   // TAB 1: OMNICHANNEL INBOX
   if (activeTab === 'conversations') {
     return (
-      <ConversationsInboxView
-        token={token}
-        locationId={locationId}
-        locale={locale}
-        snippets={snippets}
-        triggerLinks={triggerLinks}
-        defaultReplyChannel={settings?.defaultReplyChannel || 'sms'}
-        showSystemMessages={settings?.showSystemMessages ?? true}
-        onNavigateSubPath={onNavigateSubPath}
-      />
+      <>
+        {errorBanner}
+        <ConversationsInboxView
+          token={token}
+          locationId={locationId}
+          locale={locale}
+          snippets={snippets}
+          triggerLinks={triggerLinks}
+          defaultReplyChannel={settings?.defaultReplyChannel || 'sms'}
+          showSystemMessages={settings?.showSystemMessages ?? true}
+          onNavigateSubPath={onNavigateSubPath}
+        />
+      </>
     );
   }
 
@@ -321,6 +404,7 @@ export function ConversationsModuleView({
   if (activeTab === 'manual_actions') {
     return (
       <div className="space-y-4">
+        {errorBanner}
         <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1 max-w-2xl">
             <h2 className="text-base font-semibold text-slate-900">{t.tabs.manualActions}</h2>
@@ -559,6 +643,7 @@ export function ConversationsModuleView({
   if (activeTab === 'templates') {
     return (
       <div className="space-y-4">
+        {errorBanner}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <select
             value={snippetFolder}
@@ -750,6 +835,7 @@ export function ConversationsModuleView({
     const maxClicks = Math.max(1, ...triggerLinks.map((tl) => tl.clickCount));
     return (
       <div className="space-y-4">
+        {errorBanner}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex bg-slate-100 p-0.5 rounded-lg">
             <button
@@ -966,6 +1052,7 @@ export function ConversationsModuleView({
     );
     return (
       <div className="space-y-4">
+        {errorBanner}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {[
             { label: t.analytics.totalMessages, value: analytics?.totalMessages ?? 0 },

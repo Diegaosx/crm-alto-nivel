@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import QRCode from 'qrcode';
 import { env } from './config/env';
+import { CORS_ALLOWED_METHODS, isOriginAllowed as checkOriginAllowed } from './security/cors-policy';
 import { asyncHandler as wrapAsyncHandler } from './utils/async-handler';
 import { AuthenticatedRequest, createAuthMiddlewares } from './security/auth-middleware';
 import {
@@ -247,12 +248,11 @@ function clearOAuthStateCookie(res: Response): void {
   res.append('Set-Cookie', parts.join('; '));
 }
 
-function isOriginAllowed(originHeader: string, req: Request): boolean {
-  const cleanOrigin = originHeader.trim().replace(/\/+$/, '');
-  if (env.ALLOWED_ORIGINS.includes(cleanOrigin)) return true;
-  const host = req.get('host');
-  if (host && cleanOrigin === `${req.protocol}://${host}`) return true;
-  return false;
+export function isOriginAllowed(
+  originHeader: string,
+  allowedOrigins: readonly string[] = env.ALLOWED_ORIGINS
+): boolean {
+  return checkOriginAllowed(originHeader, allowedOrigins);
 }
 
 function invalidateDashboardCache(): void {
@@ -462,7 +462,7 @@ async function startServer() {
       const isPublicRead = req.method === 'GET' && req.path.startsWith('/public/');
 
       if (typeof origin === 'string' && origin.length > 0 && !isWebhookRoute) {
-        if (!isPublicRead && !isOriginAllowed(origin, req)) {
+        if (!isPublicRead && !isOriginAllowed(origin)) {
           res.status(403).json({ error: 'Origin not allowed by CORS policy' });
           return;
         }
@@ -471,7 +471,7 @@ async function startServer() {
         if (!isPublicRead) {
           res.setHeader('Access-Control-Allow-Credentials', 'true');
         }
-        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+        res.setHeader('Access-Control-Allow-Methods', CORS_ALLOWED_METHODS);
         res.setHeader(
           'Access-Control-Allow-Headers',
           'Authorization, Content-Type, X-API-Key, X-Requested-With, X-Request-Id, X-Location-Id, X-Agency-Id'
