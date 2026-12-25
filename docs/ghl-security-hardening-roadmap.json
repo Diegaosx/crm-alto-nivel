@@ -47,11 +47,11 @@
       "title": "Isolamento de Audit Logs/Metricas por Tenant, Correcao IDOR SSO Turbo-Static, Download Autenticado de Anexos, RBAC onlyAssignedData/Onboarding/Roles e Upload/Snapshots Hardening",
       "severityScope": ["CRITICAL", "HIGH", "MEDIUM", "LOW"],
       "findingIds": ["C-03", "H-01", "H-06", "H-07", "M-06", "M-07-SHADOW", "L-02-ORG"],
-      "status": "pending",
-      "attempts": 0,
+      "status": "completed",
+      "attempts": 1,
       "lastError": null,
-      "commit": null,
-      "completedAt": null
+      "commit": "ec355e4",
+      "completedAt": "2026-12-25T06:15:38Z"
     },
     {
       "id": "SEC-04-PAYMENTS-WEBHOOKS-SSRF-XSS-CRYPTO",

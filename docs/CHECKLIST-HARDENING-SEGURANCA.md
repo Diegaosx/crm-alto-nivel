@@ -11,7 +11,7 @@
 | :--- | :--- | :--- | :---: | :--- | :--- |
 | `SEC-01` | Guarda Monorepo, `asyncHandler` Express 4 (API+Web), Error Middleware e Shutdown Web | `completed` | 1 | `4e0ea8e` | `2026-12-25T05:35:45Z` |
 | `SEC-02` | Impersonation Seguro, Deny-by-Default API Keys, Revogação 2FA/`sid`, Pin Preferences e Dev Sandbox Opt-in | `completed` | 1 | `6337b54` | `2026-12-25T05:49:10Z` |
-| `SEC-03` | Isolamento Audit Logs/Métricas, IDOR SSO Turbo-Static, Storage Privado, RBAC `onlyAssignedData`/Roles e Uploads | `pending` | 0 | — | — |
+| `SEC-03` | Isolamento Audit Logs/Métricas, IDOR SSO Turbo-Static, Storage Privado, RBAC `onlyAssignedData`/Roles e Uploads | `completed` | 1 | `ec355e4` | `2026-12-25T06:15:38Z` |
 | `SEC-04` | Faturas/Wallet/Contratos, Workflow Webhook Fail-Closed, SSRF Centralizado, XSS/Mass Assignment, Cripto e CSV | `pending` | 0 | — | — |
 | `SEC-05` | Rate Limiters em Camadas (Auth/Public/AI+Spending/Uploads/Exports/Webhooks), Redis Store e `TRUST_PROXY` | `pending` | 0 | — | — |
 | `SEC-06` | Persistência PostgreSQL (`S06`/`S07`, Cold Start, Erros SQL, Readiness, Shutdown Flush, Fila, Caps e TLS) | `pending` | 0 | — | — |
@@ -42,11 +42,11 @@
 - [x] Adicionar suíte `sec02-auth-impersonation-apikeys.test.ts` e validar `npm run lint && npm test && npm run build`
 
 ### `SEC-03` — Isolamento Multi-Tenant, Audit Logs, RBAC e Storage
-- [ ] Persistir e filtrar `audit_logs` por `locationId`/`agencyId` e escopar `/api/dashboard/metrics` para não-`ADMIN`
-- [ ] Validar pertencimento de `siteId` à `locationId` e `parentOrigin` em `ALLOWED_ORIGINS` nos endpoints SSO do Turbo-Static
-- [ ] Restringir `/api/public/uploads/:key` a `avatar`, servir `attachment` via download autenticado com `canAccessResource` e elevar entropia de chave para 128 bits
-- [ ] Aplicar `onlyAssignedData` em S04/S05/S06, exigir escrita em onboarding, bloquear escalada de papéis em members/locations/orgs, validar WebP bytes 8–11, path traversal e unificar `/agencies/:agencyId/snapshots`
-- [ ] Adicionar suíte `sec03-isolation-rbac-storage.test.ts` e validar `npm run lint && npm test && npm run build`
+- [x] Persistir e filtrar `audit_logs` por `locationId`/`agencyId` e escopar `/api/dashboard/metrics` para não-`ADMIN`
+- [x] Validar pertencimento de `siteId` à `locationId` e `parentOrigin` em `ALLOWED_ORIGINS` nos endpoints SSO do Turbo-Static
+- [x] Restringir `/api/public/uploads/:key` a `avatar`, servir `attachment` via download autenticado com `canAccessResource` e elevar entropia de chave para 128 bits
+- [x] Aplicar `onlyAssignedData` em S04/S05/S06, exigir escrita em onboarding, bloquear escalada de papéis em members/locations/orgs, validar WebP bytes 8–11, path traversal e unificar `/agencies/:agencyId/snapshots`
+- [x] Adicionar suíte `sec03-isolation-rbac-storage.test.ts` e validar `npm run lint && npm test && npm run build`
 
 ### `SEC-04` — Pagamentos, Webhooks, SSRF, XSS e Criptografia
 - [ ] Impedir baixa direta não autenticada em `/api/public/pay/invoice/:token/pay` e restringir créditos manuais na wallet a `ADMIN`/webhooks assinados
