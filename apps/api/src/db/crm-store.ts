@@ -344,12 +344,23 @@ function createDemoSeedState(): CrmDatabaseState {
 }
 
 export class CrmMultiTenantStore {
-  private state: CrmDatabaseState;
+  private _state: CrmDatabaseState | null = null;
   private persistTimer: NodeJS.Timeout | null = null;
   private initialized = false;
 
   constructor() {
-    this.state = this.loadLocalOrSeed();
+    // SEC-06: Defer local load/seed until `initialize()` hydrates from PostgreSQL or first sync access
+  }
+
+  private get state(): CrmDatabaseState {
+    if (!this._state) {
+      this._state = this.loadLocalOrSeed();
+    }
+    return this._state;
+  }
+
+  private set state(next: CrmDatabaseState) {
+    this._state = next;
   }
 
   private loadLocalOrSeed(): CrmDatabaseState {
@@ -373,15 +384,20 @@ export class CrmMultiTenantStore {
   public async initialize(): Promise<void> {
     if (this.initialized) return;
     if (pgDriver.isActive()) {
+      // Propagates SQL/network errors (Crit-4) instead of overwriting PG with empty/seed state
       const snapshot = await pgDriver.loadSnapshot<Partial<CrmDatabaseState>>(PG_SNAPSHOT_ID);
       if (snapshot && Array.isArray(snapshot.agencies)) {
-        this.state = {
+        this._state = {
           ...createEmptyState(),
           ...snapshot,
         };
       } else {
-        await pgDriver.saveSnapshot(this.state, PG_SNAPSHOT_ID);
+        const local = this.loadLocalOrSeed();
+        this._state = local;
+        await pgDriver.saveSnapshot(this._state, PG_SNAPSHOT_ID);
       }
+    } else {
+      void this.state;
     }
     this.initialized = true;
   }
@@ -421,21 +437,32 @@ export class CrmMultiTenantStore {
     this.persistTimer.unref?.();
   }
 
+  public async flushToPostgres(): Promise<boolean> {
+    if (this.persistTimer) {
+      clearTimeout(this.persistTimer);
+      this.persistTimer = null;
+    }
+    if (!pgDriver.isActive() || !this._state) return false;
+    return pgDriver.saveSnapshot(this._state, PG_SNAPSHOT_ID);
+  }
+
   public flushSync(): void {
     if (this.persistTimer) {
       clearTimeout(this.persistTimer);
       this.persistTimer = null;
     }
+    if (!this._state) return;
+    if (pgDriver.isActive()) {
+      void pgDriver.saveSnapshot(this._state, PG_SNAPSHOT_ID);
+      return;
+    }
     try {
       fs.mkdirSync(path.dirname(CRM_DB_FILE), { recursive: true });
-      const tmpPath = `${CRM_DB_FILE}.${process.pid}.${Date.now()}.tmp`;
-      fs.writeFileSync(tmpPath, JSON.stringify(this.state, null, 2), 'utf8');
+      const tmpPath = `${CRM_DB_FILE}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+      fs.writeFileSync(tmpPath, JSON.stringify(this._state), 'utf8');
       fs.renameSync(tmpPath, CRM_DB_FILE);
     } catch (err) {
       console.error('[crm-store] Failed atomic persist:', err instanceof Error ? err.message : err);
-    }
-    if (pgDriver.isActive()) {
-      void pgDriver.saveSnapshot(this.state, PG_SNAPSHOT_ID);
     }
   }
 
@@ -444,7 +471,7 @@ export class CrmMultiTenantStore {
       clearTimeout(this.persistTimer);
       this.persistTimer = null;
     }
-    this.state = seed ? createDemoSeedState() : createEmptyState();
+    this._state = seed ? createDemoSeedState() : createEmptyState();
     this.initialized = true;
   }
 

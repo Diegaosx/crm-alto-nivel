@@ -31,6 +31,7 @@ import {
   TransactionStatus,
 } from '@kore-base/shared';
 import { env } from '../config/env';
+import { pgDriver } from './pg-driver';
 import { pgModulePersistence } from './pg-module-persistence';
 import { encryptSecretAtRest, sanitizeCsvCell } from '../security/crypto-shield';
 
@@ -192,16 +193,20 @@ function computeSha256Hex(payload: string): string {
   return crypto.createHash('sha256').update(payload, 'utf8').digest('hex');
 }
 
-class CrmS07Store {
+export class CrmS07Store {
+  private readonly storeFile: string;
   private state: S07State = emptyState();
   private loaded = false;
 
+  constructor(storeFile = STORE_FILE) {
+    this.storeFile = storeFile;
+  }
+
   private ensureLoaded(): void {
     if (this.loaded) return;
-    this.loaded = true;
     try {
-      if (fs.existsSync(STORE_FILE)) {
-        const raw = fs.readFileSync(STORE_FILE, 'utf8');
+      if (fs.existsSync(this.storeFile)) {
+        const raw = fs.readFileSync(this.storeFile, 'utf8');
         const parsed = JSON.parse(raw) as Partial<S07State>;
         this.state = {
           invoices: Array.isArray(parsed.invoices) ? parsed.invoices : [],
@@ -224,14 +229,18 @@ class CrmS07Store {
       }
     } catch {
       this.state = emptyState();
+    } finally {
+      this.loaded = true;
     }
   }
 
   public async initializeFromPostgres() {
-    this.loaded = true;
-    return pgModulePersistence.initializeStore<S07State>({
+    // SEC-06 (Crit-2): Load local disk state before calling PG coordinator so local_json mode
+    // never drops persisted invoices/contracts/orders by prematurely setting loaded=true.
+    this.ensureLoaded();
+    const result = await pgModulePersistence.initializeStore<S07State>({
       storeKey: 'crm_s07',
-      legacyFilePath: STORE_FILE,
+      legacyFilePath: this.storeFile,
       getState: () => this.state,
       setState: (next) => {
         this.state = next;
@@ -255,6 +264,8 @@ class CrmS07Store {
         seededLocations: Array.isArray(parsed.seededLocations) ? parsed.seededLocations : [],
       }),
     });
+    this.loaded = true;
+    return result;
   }
 
   public async flushToPostgres(): Promise<boolean> {
@@ -264,15 +275,18 @@ class CrmS07Store {
 
   public flushSync(): void {
     if (!this.loaded) return;
-    try {
-      if (!fs.existsSync(DATA_DIR)) {
-        fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!pgDriver.isActive()) {
+      try {
+        const dir = path.dirname(this.storeFile);
+        if (!fs.existsSync(dir)) {
+          fs.mkdirSync(dir, { recursive: true });
+        }
+        const tmp = `${this.storeFile}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(this.state), 'utf8');
+        fs.renameSync(tmp, this.storeFile);
+      } catch {
+        // ignore disk errors in constrained environments
       }
-      const tmp = `${STORE_FILE}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), 'utf8');
-      fs.renameSync(tmp, STORE_FILE);
-    } catch {
-      // ignore disk errors in constrained environments
     }
     pgModulePersistence.scheduleSave('crm_s07', this.state);
   }
@@ -280,9 +294,9 @@ class CrmS07Store {
   public resetForTest(clearDisk = false): void {
     this.state = emptyState();
     this.loaded = true;
-    if (clearDisk && fs.existsSync(STORE_FILE)) {
+    if (clearDisk && fs.existsSync(this.storeFile)) {
       try {
-        fs.unlinkSync(STORE_FILE);
+        fs.unlinkSync(this.storeFile);
       } catch {
         // ignore
       }

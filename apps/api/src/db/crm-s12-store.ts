@@ -31,6 +31,7 @@ import {
   TemplateLibraryTabKey,
 } from '@kore-base/shared';
 import { env } from '../config/env';
+import { pgDriver } from './pg-driver';
 import { pgModulePersistence } from './pg-module-persistence';
 import {
   encryptSecretAtRest,
@@ -192,13 +193,15 @@ class CrmS12Store {
 
   public flushSync(): void {
     if (this.skipDisk) return;
-    try {
-      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-      const tmp = `${STORE_FILE}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), 'utf8');
-      fs.renameSync(tmp, STORE_FILE);
-    } catch {
-      // Non-fatal in test mode
+    if (!pgDriver.isActive()) {
+      try {
+        if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+        const tmp = `${STORE_FILE}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(this.state), 'utf8');
+        fs.renameSync(tmp, STORE_FILE);
+      } catch {
+        // Non-fatal in test mode
+      }
     }
     pgModulePersistence.scheduleSave('crm_s12', this.state);
   }

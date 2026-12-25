@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { pgDriver } from './pg-driver';
 import { pgModulePersistence } from './pg-module-persistence';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -68,11 +69,25 @@ function isoHoursAgo(hours: number): string {
   return new Date(Date.now() - hours * 3_600_000).toISOString();
 }
 
+export const MAX_S09_EXECUTION_LOGS = 5000;
+export const MAX_S09_PROJECT_MESSAGES = 500;
+
 export class CrmS09Store {
   private state: S09State;
 
   constructor() {
     this.state = this.loadFromDisk();
+  }
+
+  private enforceRingBufferCaps(): void {
+    if (this.state.logs.length > MAX_S09_EXECUTION_LOGS) {
+      this.state.logs.length = MAX_S09_EXECUTION_LOGS;
+    }
+    for (const proj of this.state.studioProjects) {
+      if (proj.messages.length > MAX_S09_PROJECT_MESSAGES) {
+        proj.messages = proj.messages.slice(-MAX_S09_PROJECT_MESSAGES);
+      }
+    }
   }
 
   private loadFromDisk(): S09State {
@@ -105,14 +120,17 @@ export class CrmS09Store {
   }
 
   public flushSync(): void {
-    try {
-      const dir = path.dirname(STORE_FILE);
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      const tmp = `${STORE_FILE}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), 'utf8');
-      fs.renameSync(tmp, STORE_FILE);
-    } catch {
-      // ignore persistence errors in read-only sandboxes
+    this.enforceRingBufferCaps();
+    if (!pgDriver.isActive()) {
+      try {
+        const dir = path.dirname(STORE_FILE);
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        const tmp = `${STORE_FILE}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(this.state), 'utf8');
+        fs.renameSync(tmp, STORE_FILE);
+      } catch {
+        // ignore persistence errors in read-only sandboxes
+      }
     }
     pgModulePersistence.scheduleSave('crm_s09', this.state);
   }

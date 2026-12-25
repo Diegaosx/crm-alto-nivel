@@ -12,13 +12,22 @@ export interface ModulePersistenceStatus {
   source: ModulePersistenceSource;
   migratedFromJson: boolean;
   lastSavedAt: string | null;
+  version?: number;
+  retryCount?: number;
+  lastError?: string | null;
 }
 
 export interface ModuleStateBackend {
   isActive(): boolean;
   loadModuleState<T>(
     storeKey: string
-  ): Promise<{ payload: T; source: string; byteSize: number; updatedAt: string } | null>;
+  ): Promise<{
+    payload: T;
+    source: string;
+    byteSize: number;
+    updatedAt: string;
+    version?: number;
+  } | null>;
   saveModuleState<T>(
     storeKey: string,
     payload: T,
@@ -26,14 +35,27 @@ export interface ModuleStateBackend {
   ): Promise<boolean>;
 }
 
+export interface PgModuleCoordinatorOptions {
+  maxRetries?: number;
+  retryBaseMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    timer.unref?.();
+  });
+}
+
 /**
  * Unified PostgreSQL persistence coordinator for CRM module stores (S04–S12).
  *
  * - When PostgreSQL is active (`POSTGRES_ENABLED=true` and connected), PostgreSQL
  *   table `crm_module_state` is the primary source of truth.
- * - On first boot with an empty row for a store, any existing legacy JSON file in
- *   `env.DATA_DIR/*.json` is automatically migrated into PostgreSQL (`source: 'migrated_from_json'`).
- * - Writes are serialized per store key so rapid bursts never drop or reorder state.
+ * - Propagates SQL/network load errors (`Crit-4`) instead of overwriting existing data with seeds.
+ * - Serializes writes strictly single-flight per `storeKey` (preventing concurrent double-drains)
+ *   and re-enqueues failed writes with bounded exponential backoff retries (`High-8`).
  * - When PostgreSQL is inactive (local dev / unit tests), stores seamlessly use atomic JSON files.
  */
 export class PgModulePersistenceCoordinator {
@@ -41,9 +63,15 @@ export class PgModulePersistenceCoordinator {
   private readonly statuses = new Map<string, ModulePersistenceStatus>();
   private readonly inFlight = new Map<string, Promise<boolean>>();
   private readonly pendingPayload = new Map<string, unknown>();
+  private readonly maxRetries: number;
+  private readonly retryBaseMs: number;
+  private readonly sleep: (ms: number) => Promise<void>;
 
-  constructor(backend: ModuleStateBackend = pgDriver) {
+  constructor(backend: ModuleStateBackend = pgDriver, options?: PgModuleCoordinatorOptions) {
     this.backend = backend;
+    this.maxRetries = Math.max(0, options?.maxRetries ?? 3);
+    this.retryBaseMs = Math.max(1, options?.retryBaseMs ?? 150);
+    this.sleep = options?.sleep ?? defaultSleep;
   }
 
   public async initializeStore<T>(options: {
@@ -61,10 +89,12 @@ export class PgModulePersistenceCoordinator {
         source: 'local_json',
         migratedFromJson: false,
         lastSavedAt: null,
+        lastError: null,
       });
       return { source: 'local_json', migratedFromJson: false };
     }
 
+    // Propagates SQL/network errors (Crit-4) — returns null only when no row exists in PG
     const existing = await this.backend.loadModuleState<Partial<T>>(storeKey);
     if (existing && existing.payload && typeof existing.payload === 'object') {
       setState(normalizeState(existing.payload));
@@ -73,6 +103,9 @@ export class PgModulePersistenceCoordinator {
         source: 'postgres',
         migratedFromJson: false,
         lastSavedAt: existing.updatedAt,
+        version: existing.version ?? 1,
+        retryCount: 0,
+        lastError: null,
       });
       return { source: 'postgres', migratedFromJson: false };
     }
@@ -94,6 +127,9 @@ export class PgModulePersistenceCoordinator {
             source: 'migrated_from_json',
             migratedFromJson: true,
             lastSavedAt: new Date().toISOString(),
+            version: 1,
+            retryCount: 0,
+            lastError: null,
           });
           console.log(
             JSON.stringify({
@@ -120,6 +156,9 @@ export class PgModulePersistenceCoordinator {
       source: 'seeded',
       migratedFromJson: false,
       lastSavedAt: new Date().toISOString(),
+      version: 1,
+      retryCount: 0,
+      lastError: null,
     });
     return { source: 'seeded', migratedFromJson: false };
   }
@@ -131,32 +170,99 @@ export class PgModulePersistenceCoordinator {
     void this.drainQueue(storeKey);
   }
 
+  /**
+   * Flushes `payload` to PostgreSQL while guaranteeing strict single-flight queue draining
+   * per `storeKey` (eliminates concurrent `drainQueue()` races when multiple callers flush).
+   */
   public async flushNow<T>(storeKey: string, payload: T): Promise<boolean> {
     if (!this.backend.isActive()) return false;
     this.pendingPayload.set(storeKey, payload);
-    const active = this.inFlight.get(storeKey);
-    if (active) {
-      await active;
+
+    while (this.inFlight.has(storeKey)) {
+      const active = this.inFlight.get(storeKey);
+      if (active) {
+        await active;
+      }
     }
+
+    if (!this.pendingPayload.has(storeKey)) {
+      const status = this.statuses.get(storeKey);
+      return !status?.lastError;
+    }
+
     return this.drainQueue(storeKey);
   }
 
   private drainQueue(storeKey: string): Promise<boolean> {
+    const existing = this.inFlight.get(storeKey);
+    if (existing) return existing;
+
     const run = async (): Promise<boolean> => {
       let lastResult = true;
+      let consecutiveFailures = 0;
+
       while (this.pendingPayload.has(storeKey)) {
         const nextPayload = this.pendingPayload.get(storeKey);
         this.pendingPayload.delete(storeKey);
-        const ok = await this.backend.saveModuleState(storeKey, nextPayload, 'postgres');
+
+        let ok = false;
+        let errorMessage: string | null = null;
+        try {
+          ok = await this.backend.saveModuleState(storeKey, nextPayload, 'postgres');
+          if (!ok) {
+            errorMessage = `saveModuleState returned false for ${storeKey}`;
+          }
+        } catch (err) {
+          ok = false;
+          errorMessage = err instanceof Error ? err.message : String(err);
+        }
+
         lastResult = ok;
+        const prev = this.statuses.get(storeKey);
+
         if (ok) {
-          const prev = this.statuses.get(storeKey);
+          consecutiveFailures = 0;
           this.statuses.set(storeKey, {
             storeKey,
             source: 'postgres',
             migratedFromJson: prev?.migratedFromJson ?? false,
             lastSavedAt: new Date().toISOString(),
+            version: (prev?.version ?? 0) + 1,
+            retryCount: 0,
+            lastError: null,
           });
+        } else {
+          consecutiveFailures += 1;
+          this.statuses.set(storeKey, {
+            storeKey,
+            source: prev?.source ?? 'postgres',
+            migratedFromJson: prev?.migratedFromJson ?? false,
+            lastSavedAt: prev?.lastSavedAt ?? null,
+            version: prev?.version,
+            retryCount: consecutiveFailures,
+            lastError: errorMessage,
+          });
+
+          if (consecutiveFailures <= this.maxRetries) {
+            // Re-enqueue only if no newer mutation replaced the payload during the failed write
+            if (!this.pendingPayload.has(storeKey)) {
+              this.pendingPayload.set(storeKey, nextPayload);
+            }
+            const backoffMs = Math.min(5000, this.retryBaseMs * 2 ** (consecutiveFailures - 1));
+            await this.sleep(backoffMs);
+          } else {
+            console.error(
+              JSON.stringify({
+                level: 'error',
+                service: '@kore-base/api',
+                msg: 'Exhausted retries persisting CRM module state to PostgreSQL',
+                storeKey,
+                attempts: consecutiveFailures,
+                error: errorMessage,
+              })
+            );
+            break;
+          }
         }
       }
       return lastResult;
@@ -164,6 +270,13 @@ export class PgModulePersistenceCoordinator {
 
     const promise = run().finally(() => {
       this.inFlight.delete(storeKey);
+      // If a new write arrived in the microtask between loop exit and finally, drain it too
+      if (this.pendingPayload.has(storeKey) && this.backend.isActive()) {
+        const st = this.statuses.get(storeKey);
+        if (!st?.lastError) {
+          void this.drainQueue(storeKey);
+        }
+      }
     });
     this.inFlight.set(storeKey, promise);
     return promise;

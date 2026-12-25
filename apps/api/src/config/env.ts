@@ -234,7 +234,14 @@ export const env = {
   POSTGRES_PASSWORD: process.env.POSTGRES_PASSWORD || '',
   POSTGRES_DB: process.env.POSTGRES_DB || 'kore_base',
   POSTGRES_SSL: parseBoolean(process.env.POSTGRES_SSL, false),
+  POSTGRES_SSL_REJECT_UNAUTHORIZED: parseBoolean(
+    process.env.POSTGRES_SSL_REJECT_UNAUTHORIZED,
+    true
+  ),
+  POSTGRES_SSL_CA: (process.env.POSTGRES_SSL_CA || '').trim(),
   POSTGRES_POOL_MAX: parseNumber(process.env.POSTGRES_POOL_MAX, 10),
+  POSTGRES_CONNECT_MAX_RETRIES: parseNumber(process.env.POSTGRES_CONNECT_MAX_RETRIES, 5),
+  POSTGRES_CONNECT_RETRY_BASE_MS: parseNumber(process.env.POSTGRES_CONNECT_RETRY_BASE_MS, 500),
 
   // Optional Redis + BullMQ Configuration
   REDIS_ENABLED: parseBoolean(

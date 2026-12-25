@@ -33,6 +33,7 @@ import {
   ReputationWidgetLayout,
 } from '@kore-base/shared';
 import { env } from '../config/env';
+import { pgDriver } from './pg-driver';
 import { pgModulePersistence } from './pg-module-persistence';
 import {
   encryptSecretAtRest,
@@ -274,6 +275,10 @@ function inferMediaKind(mimeType: string): MediaFileKind {
   return 'document';
 }
 
+export const MAX_S11_ATTRIBUTION_EVENTS = 5000;
+export const MAX_S11_REVIEW_REQUESTS = 2000;
+export const MAX_S11_REVIEWS = 5000;
+
 export class CrmS11Store {
   private filePath: string;
   private state: S11StoreState;
@@ -281,6 +286,18 @@ export class CrmS11Store {
   constructor(filePath = DEFAULT_STORE_FILE) {
     this.filePath = filePath;
     this.state = this.load();
+  }
+
+  private enforceRingBufferCaps(): void {
+    if (this.state.attributionEvents.length > MAX_S11_ATTRIBUTION_EVENTS) {
+      this.state.attributionEvents = this.state.attributionEvents.slice(-MAX_S11_ATTRIBUTION_EVENTS);
+    }
+    if (this.state.reviewRequests.length > MAX_S11_REVIEW_REQUESTS) {
+      this.state.reviewRequests.length = MAX_S11_REVIEW_REQUESTS;
+    }
+    if (this.state.reviews.length > MAX_S11_REVIEWS) {
+      this.state.reviews.length = MAX_S11_REVIEWS;
+    }
   }
 
   private load(): S11StoreState {
@@ -313,13 +330,23 @@ export class CrmS11Store {
   }
 
   public flushSync(): void {
-    const dir = path.dirname(this.filePath);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
+    this.enforceRingBufferCaps();
+    if (!pgDriver.isActive()) {
+      try {
+        const dir = path.dirname(this.filePath);
+        if (!fs.existsSync(dir)) {
+          fs.mkdirSync(dir, { recursive: true });
+        }
+        const tmp = `${this.filePath}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(this.state), 'utf-8');
+        fs.renameSync(tmp, this.filePath);
+      } catch (err) {
+        console.error(
+          '[crm-s11] Failed local disk persist:',
+          err instanceof Error ? err.message : err
+        );
+      }
     }
-    const tmp = `${this.filePath}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), 'utf-8');
-    fs.renameSync(tmp, this.filePath);
     pgModulePersistence.scheduleSave('crm_s11', this.state);
   }
 

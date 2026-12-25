@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { pgDriver } from './pg-driver';
 import { pgModulePersistence } from './pg-module-persistence';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -179,6 +180,9 @@ const DEFAULT_STATE = (): CrmS10State => ({
   redirects: [],
 });
 
+export const MAX_S10_CAPTURE_SUBMISSIONS = 5000;
+export const MAX_S10_PROSPECT_AUDITS = 2000;
+
 export class CrmS10Store {
   private readonly filePath: string;
   private state: CrmS10State;
@@ -186,6 +190,15 @@ export class CrmS10Store {
   constructor(customPath?: string) {
     this.filePath = customPath ?? path.join(env.DATA_DIR, 'crm-s10-store.json');
     this.state = this.load();
+  }
+
+  private enforceRingBufferCaps(): void {
+    if (this.state.captureSubmissions.length > MAX_S10_CAPTURE_SUBMISSIONS) {
+      this.state.captureSubmissions.length = MAX_S10_CAPTURE_SUBMISSIONS;
+    }
+    if (this.state.prospectAudits.length > MAX_S10_PROSPECT_AUDITS) {
+      this.state.prospectAudits.length = MAX_S10_PROSPECT_AUDITS;
+    }
   }
 
   private load(): CrmS10State {
@@ -217,13 +230,16 @@ export class CrmS10Store {
   }
 
   public flushSync(): void {
-    try {
-      fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
-      const tmp = `${this.filePath}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), 'utf8');
-      fs.renameSync(tmp, this.filePath);
-    } catch {
-      // ignore disk errors during test
+    this.enforceRingBufferCaps();
+    if (!pgDriver.isActive()) {
+      try {
+        fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+        const tmp = `${this.filePath}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(this.state), 'utf8');
+        fs.renameSync(tmp, this.filePath);
+      } catch {
+        // ignore disk errors during test
+      }
     }
     pgModulePersistence.scheduleSave('crm_s10', this.state);
   }

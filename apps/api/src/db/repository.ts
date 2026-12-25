@@ -634,31 +634,58 @@ function normalizeLoadedState(parsed: Partial<DatabaseSchemaState>): DatabaseSch
   };
 }
 
-class PostgresRepository {
-  private state: DatabaseSchemaState;
+export class PostgresRepository {
+  private _state: DatabaseSchemaState | null = null;
   private persistTimer: NodeJS.Timeout | null = null;
   private writing: Promise<void> = Promise.resolve();
   private dirty = false;
 
   constructor() {
-    this.state = this.loadOrInitializeLocal();
-    this.assertNoDemoCredentialsInProduction();
+    // SEC-06 (Crit-3): Defer local disk load / bootstrap seed until either
+    // `initializeExternalDrivers()` hydrates from PostgreSQL or the first sync access occurs.
+  }
+
+  private get state(): DatabaseSchemaState {
+    if (!this._state) {
+      this._state = this.loadOrInitializeLocal();
+      this.assertNoDemoCredentialsInProduction();
+    }
+    return this._state;
+  }
+
+  private set state(next: DatabaseSchemaState) {
+    this._state = next;
+  }
+
+  /**
+   * Returns `true` if state has been hydrated from PostgreSQL or loaded locally.
+   */
+  public isStateLoaded(): boolean {
+    return this._state !== null;
   }
 
   /**
    * Connects the real PostgreSQL pool (`pgDriver`) when `POSTGRES_ENABLED=true`,
    * executes SQL migrations, and hydrates or seeds the primary state in PostgreSQL.
+   * Propagates SQL/network load errors (`Crit-4`) so transient failures never overwrite PG with seed.
    */
   public async initializeExternalDrivers(): Promise<void> {
     const pgConnected = await pgDriver.initialize();
-    if (!pgConnected) return;
+    if (!pgConnected) {
+      // Dev/local fallback: hydrate from local JSON or bootstrap seed now
+      void this.state;
+      return;
+    }
 
     const remoteSnapshot = await pgDriver.loadSnapshot<Partial<DatabaseSchemaState>>();
     if (remoteSnapshot && Array.isArray(remoteSnapshot.users) && remoteSnapshot.users.length > 0) {
-      this.state = normalizeLoadedState(remoteSnapshot);
+      this._state = normalizeLoadedState(remoteSnapshot);
       this.assertNoDemoCredentialsInProduction();
     } else {
-      await pgDriver.saveSnapshot(this.state);
+      const initial = this.loadOrInitializeLocal();
+      this._state = initial;
+      this.assertNoDemoCredentialsInProduction();
+      await pgDriver.saveSnapshot(this._state);
     }
   }
 
@@ -683,13 +710,15 @@ class PostgresRepository {
     }
 
     const seed = createInitialSeed();
-    this.writeAtomicSync(seed);
+    if (!pgDriver.isActive()) {
+      this.writeAtomicSync(seed);
+    }
     return seed;
   }
 
   private assertNoDemoCredentialsInProduction(): void {
-    if (!env.IS_PRODUCTION) return;
-    const demoAdmin = this.state.users.find((u) => u.email === DEMO_ADMIN_EMAIL);
+    if (!env.IS_PRODUCTION || !this._state) return;
+    const demoAdmin = this._state.users.find((u) => u.email === DEMO_ADMIN_EMAIL);
     if (!demoAdmin) return;
     const [, salt, hex] = demoAdmin.passwordHash.split('$');
     if (!salt || !hex) return;
@@ -708,7 +737,7 @@ class PostgresRepository {
   }
 
   private writeAtomicSync(state: DatabaseSchemaState): void {
-    const tmp = `${DB_FILE}.${process.pid}.tmp`;
+    const tmp = `${DB_FILE}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(state), { encoding: 'utf8', mode: 0o600 });
     fs.renameSync(tmp, DB_FILE);
   }
@@ -724,20 +753,38 @@ class PostgresRepository {
   }
 
   private async flushAsync(): Promise<void> {
-    if (!this.dirty) return;
+    if (!this.dirty || !this._state) return;
     this.dirty = false;
-    const tmp = `${DB_FILE}.${process.pid}.tmp`;
     try {
-      const serialized = JSON.stringify(this.state);
+      if (pgDriver.isActive()) {
+        const ok = await pgDriver.saveSnapshot(this._state);
+        if (!ok) {
+          this.dirty = true;
+        }
+        return;
+      }
+      const tmp = `${DB_FILE}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+      const serialized = JSON.stringify(this._state);
       await fs.promises.writeFile(tmp, serialized, { encoding: 'utf8', mode: 0o600 });
       await fs.promises.rename(tmp, DB_FILE);
-      if (pgDriver.isActive()) {
-        await pgDriver.saveSnapshot(this.state);
-      }
     } catch (err) {
       this.dirty = true;
       console.error('[db] Failed to persist store', err);
     }
+  }
+
+  public async flushToPostgres(): Promise<boolean> {
+    if (this.persistTimer) {
+      clearTimeout(this.persistTimer);
+      this.persistTimer = null;
+    }
+    await this.writing.catch(() => undefined);
+    if (!pgDriver.isActive() || !this._state) return false;
+    const ok = await pgDriver.saveSnapshot(this._state);
+    if (ok) {
+      this.dirty = false;
+    }
+    return ok;
   }
 
   public flushSync(): void {
@@ -745,11 +792,12 @@ class PostgresRepository {
       clearTimeout(this.persistTimer);
       this.persistTimer = null;
     }
-    if (!this.dirty) return;
+    if (!this.dirty || !this._state) return;
     try {
-      this.writeAtomicSync(this.state);
       if (pgDriver.isActive()) {
-        void pgDriver.saveSnapshot(this.state);
+        void pgDriver.saveSnapshot(this._state);
+      } else {
+        this.writeAtomicSync(this._state);
       }
       this.dirty = false;
     } catch (err) {

@@ -384,24 +384,44 @@ async function startServer() {
   app.use(compression());
 
   // ==========================================================================
-  // 2. LIVENESS / READINESS PROBE
+  // 2. LIVENESS / READINESS PROBES (SEC-06: High-7 real PostgreSQL ping)
   // ==========================================================================
   const healthHandler = (_req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({
-      status: 'ok',
+    const pgRequired = env.POSTGRES_ENABLED;
+    const pgConnected = pgDriver.isActive();
+    const healthy = !pgRequired || pgConnected;
+
+    res.status(healthy ? 200 : 503).json({
+      status: healthy ? 'ok' : 'degraded',
       service: '@kore-base/api',
       env: env.NODE_ENV,
       persistence: {
-        engine: pgDriver.isActive() ? 'postgresql' : 'local_json',
-        pgConnected: pgDriver.isActive(),
+        engine: pgConnected ? 'postgresql' : 'local_json',
+        pgEnabled: pgRequired,
+        pgConnected,
       },
       uptimeSec: Math.floor(process.uptime()),
       timestamp: new Date().toISOString(),
     });
   };
+  const readyHandler = asyncHandler(async (_req: AuthenticatedRequest, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const pgRequired = env.POSTGRES_ENABLED;
+    const pgOk = pgRequired ? await pgDriver.ping() : true;
+    res.status(pgOk ? 200 : 503).json({
+      status: pgOk ? 'ready' : 'not_ready',
+      service: '@kore-base/api',
+      checks: {
+        postgres: pgRequired ? (pgOk ? 'ok' : 'unreachable') : 'disabled',
+      },
+      timestamp: new Date().toISOString(),
+    });
+  });
   app.get('/healthz', healthHandler);
   app.get('/api/health', healthHandler);
+  app.get('/readyz', readyHandler);
+  app.get('/api/ready', readyHandler);
 
   // Larger JSON body limit exclusively for Base64-encoded file uploads (/api/storage/upload and media-storage/upload)
   const uploadJsonParser = express.json({ limit: '15mb' });
@@ -3721,6 +3741,8 @@ async function startServer() {
 
   const flushAllStoresPostgres = () =>
     Promise.all([
+      dbRepo.flushToPostgres(),
+      crmStore.flushToPostgres(),
       crmS04Store.flushToPostgres(),
       crmS05Store.flushToPostgres(),
       crmS06Store.flushToPostgres(),

@@ -16,6 +16,7 @@ import {
   WorkflowStatus,
 } from '@kore-base/shared';
 import { env } from '../config/env';
+import { pgDriver } from './pg-driver';
 import { pgModulePersistence } from './pg-module-persistence';
 import { queueCacheManager } from '../infra/queue-cache';
 import {
@@ -127,6 +128,9 @@ function toPublicWorkflow(w: StoredWorkflow): CrmWorkflow {
   };
 }
 
+export const MAX_S08_EXECUTION_LOGS = 5000;
+export const MAX_S08_ENROLLMENTS = 5000;
+
 class CrmS08Store {
   private state: S08State = emptyState();
   private webhookReplayGuard = new ReplayGuard(300_000, 10_000);
@@ -134,6 +138,15 @@ class CrmS08Store {
   constructor() {
     registerReplayGuardForRedis(this.webhookReplayGuard, 'kore:replay:wf_wh');
     this.loadFromDisk();
+  }
+
+  private enforceRingBufferCaps(): void {
+    if (this.state.logs.length > MAX_S08_EXECUTION_LOGS) {
+      this.state.logs.length = MAX_S08_EXECUTION_LOGS;
+    }
+    if (this.state.enrollments.length > MAX_S08_ENROLLMENTS) {
+      this.state.enrollments.length = MAX_S08_ENROLLMENTS;
+    }
   }
 
   private loadFromDisk(): void {
@@ -164,14 +177,17 @@ class CrmS08Store {
   }
 
   public flushSync(): void {
-    try {
-      const dir = path.dirname(STORE_FILE);
-      fs.mkdirSync(dir, { recursive: true });
-      const tmp = `${STORE_FILE}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), 'utf8');
-      fs.renameSync(tmp, STORE_FILE);
-    } catch {
-      // ignore disk write issues in read-only environments
+    this.enforceRingBufferCaps();
+    if (!pgDriver.isActive()) {
+      try {
+        const dir = path.dirname(STORE_FILE);
+        fs.mkdirSync(dir, { recursive: true });
+        const tmp = `${STORE_FILE}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(this.state), 'utf8');
+        fs.renameSync(tmp, STORE_FILE);
+      } catch {
+        // ignore disk write issues in read-only environments
+      }
     }
     pgModulePersistence.scheduleSave('crm_s08', this.state);
   }

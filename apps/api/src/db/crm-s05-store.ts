@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { pgDriver } from './pg-driver';
 import { pgModulePersistence } from './pg-module-persistence';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -101,6 +102,7 @@ class CrmS05Store {
       this.persistTimer = null;
       this.flushSync();
     }, 150);
+    this.persistTimer.unref?.();
   }
 
   public async initializeFromPostgres() {
@@ -135,13 +137,15 @@ class CrmS05Store {
 
   public flushSync(): void {
     if (this.isTestMode) return;
-    try {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-      const tmp = `${DATA_FILE}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(this.state), 'utf8');
-      fs.renameSync(tmp, DATA_FILE);
-    } catch {
-      // ignore disk write error
+    if (!pgDriver.isActive()) {
+      try {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+        const tmp = `${DATA_FILE}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(this.state), 'utf8');
+        fs.renameSync(tmp, DATA_FILE);
+      } catch {
+        // ignore disk write error
+      }
     }
     pgModulePersistence.scheduleSave('crm_s05', this.state);
   }

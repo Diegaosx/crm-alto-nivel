@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { pgDriver } from './pg-driver';
 import { pgModulePersistence } from './pg-module-persistence';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -97,6 +98,9 @@ function csvSafeCell(value: string): string {
   return sanitizeCsvCell(value);
 }
 
+export const MAX_S04_ACTIVITIES = 5000;
+export const MAX_S04_BULK_ACTIONS = 1000;
+
 class CrmS04Store {
   private state: S04PersistedState = emptyState();
   private persistTimer: NodeJS.Timeout | null = null;
@@ -104,6 +108,15 @@ class CrmS04Store {
 
   constructor() {
     this.loadFromDisk();
+  }
+
+  private enforceRingBufferCaps(): void {
+    if (this.state.activities.length > MAX_S04_ACTIVITIES) {
+      this.state.activities.length = MAX_S04_ACTIVITIES;
+    }
+    if (this.state.bulkActions.length > MAX_S04_BULK_ACTIONS) {
+      this.state.bulkActions.length = MAX_S04_BULK_ACTIONS;
+    }
   }
 
   private loadFromDisk(): void {
@@ -129,12 +142,14 @@ class CrmS04Store {
   }
 
   private schedulePersist(): void {
+    this.enforceRingBufferCaps();
     if (this.isTestMode) return;
     if (this.persistTimer) return;
     this.persistTimer = setTimeout(() => {
       this.persistTimer = null;
       this.flushSync();
     }, 150);
+    this.persistTimer.unref?.();
   }
 
   public async initializeFromPostgres() {
@@ -165,14 +180,17 @@ class CrmS04Store {
   }
 
   public flushSync(): void {
+    this.enforceRingBufferCaps();
     if (this.isTestMode) return;
-    try {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-      const tmp = `${DATA_FILE}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(this.state), 'utf8');
-      fs.renameSync(tmp, DATA_FILE);
-    } catch {
-      // ignore disk write failure during graceful shutdown
+    if (!pgDriver.isActive()) {
+      try {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+        const tmp = `${DATA_FILE}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(this.state), 'utf8');
+        fs.renameSync(tmp, DATA_FILE);
+      } catch {
+        // ignore disk write failure during graceful shutdown
+      }
     }
     pgModulePersistence.scheduleSave('crm_s04', this.state);
   }

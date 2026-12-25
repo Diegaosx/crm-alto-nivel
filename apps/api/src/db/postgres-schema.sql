@@ -15,8 +15,12 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 CREATE TABLE IF NOT EXISTS kore_state_snapshots (
   id VARCHAR(32) PRIMARY KEY DEFAULT 'primary',
   payload JSONB NOT NULL,
+  version BIGINT NOT NULL DEFAULT 1,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE kore_state_snapshots
+  ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 1;
 
 -- 1. USERS TABLE (RBAC, TOTP 2FA, OAuth PKCE Account Linking, Email Verification, Avatar)
 CREATE TABLE IF NOT EXISTS users (
@@ -391,7 +395,11 @@ CREATE TABLE IF NOT EXISTS crm_module_state (
   source VARCHAR(32) NOT NULL DEFAULT 'postgres'
     CHECK (source IN ('postgres', 'migrated_from_json', 'seeded')),
   schema_version VARCHAR(32) NOT NULL DEFAULT 'v2.2',
+  version BIGINT NOT NULL DEFAULT 1,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE crm_module_state
+  ADD COLUMN IF NOT EXISTS version BIGINT NOT NULL DEFAULT 1;
 
 CREATE INDEX IF NOT EXISTS idx_crm_module_state_updated ON crm_module_state (updated_at DESC);

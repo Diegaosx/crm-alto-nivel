@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { pgDriver } from './pg-driver';
 import { pgModulePersistence } from './pg-module-persistence';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -55,16 +56,20 @@ function makeShortCode(): string {
   return crypto.randomBytes(4).toString('base64url').slice(0, 6);
 }
 
-class CrmS06Store {
+export class CrmS06Store {
+  private readonly storeFile: string;
   private state: S06State = emptyState();
   private loaded = false;
 
+  constructor(storeFile = STORE_FILE) {
+    this.storeFile = storeFile;
+  }
+
   private ensureLoaded(): void {
     if (this.loaded) return;
-    this.loaded = true;
     try {
-      if (fs.existsSync(STORE_FILE)) {
-        const raw = fs.readFileSync(STORE_FILE, 'utf8');
+      if (fs.existsSync(this.storeFile)) {
+        const raw = fs.readFileSync(this.storeFile, 'utf8');
         const parsed = JSON.parse(raw) as Partial<S06State>;
         this.state = {
           threads: Array.isArray(parsed.threads) ? parsed.threads : [],
@@ -78,14 +83,18 @@ class CrmS06Store {
       }
     } catch {
       this.state = emptyState();
+    } finally {
+      this.loaded = true;
     }
   }
 
   public async initializeFromPostgres() {
-    this.loaded = true;
-    return pgModulePersistence.initializeStore<S06State>({
+    // SEC-06 (Crit-2): Always load local disk state before delegating to PG coordinator
+    // so local_json mode never wipes persisted threads/messages by prematurely setting loaded=true.
+    this.ensureLoaded();
+    const result = await pgModulePersistence.initializeStore<S06State>({
       storeKey: 'crm_s06',
-      legacyFilePath: STORE_FILE,
+      legacyFilePath: this.storeFile,
       getState: () => this.state,
       setState: (next) => {
         this.state = next;
@@ -100,6 +109,8 @@ class CrmS06Store {
         seededLocations: Array.isArray(parsed.seededLocations) ? parsed.seededLocations : [],
       }),
     });
+    this.loaded = true;
+    return result;
   }
 
   public async flushToPostgres(): Promise<boolean> {
@@ -109,15 +120,18 @@ class CrmS06Store {
 
   public flushSync(): void {
     if (!this.loaded) return;
-    try {
-      if (!fs.existsSync(DATA_DIR)) {
-        fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!pgDriver.isActive()) {
+      try {
+        const dir = path.dirname(this.storeFile);
+        if (!fs.existsSync(dir)) {
+          fs.mkdirSync(dir, { recursive: true });
+        }
+        const tmp = `${this.storeFile}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(this.state), 'utf8');
+        fs.renameSync(tmp, this.storeFile);
+      } catch {
+        // ignore disk errors in constrained environments
       }
-      const tmp = `${STORE_FILE}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), 'utf8');
-      fs.renameSync(tmp, STORE_FILE);
-    } catch {
-      // ignore disk errors in constrained environments
     }
     pgModulePersistence.scheduleSave('crm_s06', this.state);
   }
@@ -125,9 +139,9 @@ class CrmS06Store {
   public resetForTest(clearDisk = false): void {
     this.state = emptyState();
     this.loaded = true;
-    if (clearDisk && fs.existsSync(STORE_FILE)) {
+    if (clearDisk && fs.existsSync(this.storeFile)) {
       try {
-        fs.unlinkSync(STORE_FILE);
+        fs.unlinkSync(this.storeFile);
       } catch {
         // ignore
       }
