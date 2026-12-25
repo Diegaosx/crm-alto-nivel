@@ -11,6 +11,10 @@ import {
 import { dbRepo } from '../db/repository';
 import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
 import { validateFileUpload } from '../security/crypto-shield';
+import {
+  createPublicRouteRateLimitMiddleware,
+  createResourceRateLimitMiddleware,
+} from '../security/rate-limit-layers';
 
 function auditS11(
   req: CrmAuthenticatedRequest,
@@ -37,7 +41,7 @@ export function createPublicS11Router(): Router {
   const router = Router();
 
   // Public certificate authenticity verification
-  router.get('/verify/certificate/:code', (req: Request, res: Response) => {
+  router.get('/verify/certificate/:code', createPublicRouteRateLimitMiddleware('verify'), (req: Request, res: Response) => {
     const rec = crmS11Store.verifyCredentialPublic(req.params.code);
     if (!rec) {
       res.status(404).json({ valid: false, error: 'Certificate not found' });
@@ -47,7 +51,7 @@ export function createPublicS11Router(): Router {
   });
 
   // Public video testimonial collection/embed metadata
-  router.get('/video-testimonial/:slug', (req: Request, res: Response) => {
+  router.get('/video-testimonial/:slug', createPublicRouteRateLimitMiddleware('video-testimonial'), (req: Request, res: Response) => {
     const vt = crmS11Store.getPublicVideoTestimonial(req.params.slug);
     if (!vt) {
       res.status(404).json({ error: 'Video testimonial not found' });
@@ -378,6 +382,7 @@ export function createCrmS11Router(requireAuth: RequestHandler): Router {
   router.post(
     '/locations/:locationId/media-storage/upload',
     requireLocationAccess('media_storage', 'write'),
+    createResourceRateLimitMiddleware('upload'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const name = String(req.body?.name || '').trim();
@@ -859,6 +864,7 @@ export function createCrmS11Router(requireAuth: RequestHandler): Router {
   router.get(
     '/locations/:locationId/reporting/attribution/export.csv',
     requireLocationAccess('reporting', 'read'),
+    createResourceRateLimitMiddleware('export'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="attribution-events.csv"');

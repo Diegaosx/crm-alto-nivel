@@ -8,6 +8,17 @@ import { env } from './config/env';
 import { asyncHandler as wrapAsyncHandler } from './utils/async-handler';
 import { AuthenticatedRequest, createAuthMiddlewares } from './security/auth-middleware';
 import {
+  RateLimitedRequest,
+  attachRedisToSecurityLayers,
+  authIdentityLimiter,
+  buildAuthIdentityKey,
+  classifyApiRouteLayer,
+  createAiGuardMiddleware,
+  createCredentialRateLimitMiddleware,
+  createResourceRateLimitMiddleware,
+  registerReplayGuardForRedis,
+} from './security/rate-limit-layers';
+import {
   signJwt,
   verifyJwt,
   sanitizeInput,
@@ -19,7 +30,6 @@ import {
   ReplayGuard,
   validateFileUpload,
   canAccessResource,
-  RateLimiter,
   verifyPassword,
   verifyAgainstDummyHash,
   validatePasswordPolicy,
@@ -120,23 +130,19 @@ const VALID_ADMIN_SPA_PATHS = new Set([
   '/profile',
 ]);
 
-const globalRateLimiter = new RateLimiter(env.RATE_LIMIT_WINDOW_MS, env.RATE_LIMIT_MAX_REQUESTS);
-const authRateLimiter = new RateLimiter(env.RATE_LIMIT_WINDOW_MS, env.AUTH_RATE_LIMIT_MAX_REQUESTS);
-const authIdentityLimiter = new RateLimiter(
-  env.AUTH_IDENTITY_WINDOW_MS,
-  env.AUTH_IDENTITY_MAX_ATTEMPTS
-);
 const webhookReplayGuard = new ReplayGuard(WEBHOOK_TOLERANCE_SECONDS * 1000);
 const purposeTokenReplayGuard = new ReplayGuard(10 * 60 * 1000);
+registerReplayGuardForRedis(webhookReplayGuard, 'kore:replay:webhook');
+registerReplayGuardForRedis(purposeTokenReplayGuard, 'kore:replay:purpose');
 
 function getClientIp(req: Request): string {
   return req.ip || req.socket.remoteAddress || '127.0.0.1';
 }
 
-function asyncHandler(
-  fn: (req: AuthenticatedRequest, res: Response, next: NextFunction) => Promise<void>
+function asyncHandler<Req extends Request = AuthenticatedRequest>(
+  fn: (req: Req, res: Response, next: NextFunction) => Promise<void>
 ): RequestHandler {
-  return wrapAsyncHandler<AuthenticatedRequest>(fn);
+  return wrapAsyncHandler<Req>(fn);
 }
 
 function parseCookies(cookieHeader: string | undefined): Record<string, string> {
@@ -309,6 +315,7 @@ async function startServer() {
     crmStore.ensureInitialWorkspace(primaryAdmin.id, primaryAdmin.email);
   }
   await queueCacheManager.initialize();
+  attachRedisToSecurityLayers(() => queueCacheManager.getRedisClient());
 
   const app = express();
   app.disable('x-powered-by');
@@ -417,70 +424,74 @@ async function startServer() {
   });
 
   // ==========================================================================
-  // 3. STRICT CORS & RATE LIMITING
+  // 3. STRICT CORS & LAYERED RATE LIMITING (SEC-05: H-09 + M-01)
   // ==========================================================================
-  app.use('/api', (req: Request, res: Response, next: NextFunction) => {
-    if (!req.path.startsWith('/public/')) {
-      res.setHeader('Cache-Control', 'no-store');
-    }
+  app.use(
+    '/api',
+    asyncHandler<RateLimitedRequest>(async (req, res: Response, next: NextFunction) => {
+      if (!req.path.startsWith('/public/')) {
+        res.setHeader('Cache-Control', 'no-store');
+      }
 
-    const origin = req.headers.origin;
-    const isWebhookRoute =
-      req.path === '/webhooks/ingest' || req.path === '/v1/webhooks/turbo-static';
-    const isPublicRead = req.method === 'GET' && req.path.startsWith('/public/');
+      const origin = req.headers.origin;
+      const isWebhookRoute =
+        req.path === '/webhooks/ingest' ||
+        req.path === '/v1/webhooks/turbo-static' ||
+        req.path === '/public/pay/webhook/confirm' ||
+        req.path.startsWith('/public/wf/');
+      const isPublicRead = req.method === 'GET' && req.path.startsWith('/public/');
 
-    if (typeof origin === 'string' && origin.length > 0 && !isWebhookRoute) {
-      if (!isPublicRead && !isOriginAllowed(origin, req)) {
-        res.status(403).json({ error: 'Origin not allowed by CORS policy' });
+      if (typeof origin === 'string' && origin.length > 0 && !isWebhookRoute) {
+        if (!isPublicRead && !isOriginAllowed(origin, req)) {
+          res.status(403).json({ error: 'Origin not allowed by CORS policy' });
+          return;
+        }
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+        if (!isPublicRead) {
+          res.setHeader('Access-Control-Allow-Credentials', 'true');
+        }
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+        res.setHeader(
+          'Access-Control-Allow-Headers',
+          'Authorization, Content-Type, X-API-Key, X-Requested-With, X-Request-Id, X-Location-Id, X-Agency-Id'
+        );
+      }
+
+      if (req.method === 'OPTIONS') {
+        res.status(204).end();
         return;
       }
-      res.setHeader('Access-Control-Allow-Origin', origin);
-      res.setHeader('Vary', 'Origin');
-      if (!isPublicRead) {
-        res.setHeader('Access-Control-Allow-Credentials', 'true');
+
+      const ip = getClientIp(req);
+      const { layer, limiter, bucketPrefix } = classifyApiRouteLayer(req.path);
+      const result = await limiter.consumeAsync(`${bucketPrefix}:${ip}`);
+      req.__sec05LayerLimited = true;
+      res.setHeader('X-RateLimit-Limit', String(limiter.limit));
+      res.setHeader('X-RateLimit-Remaining', String(result.remaining));
+
+      if (!result.allowed) {
+        res.setHeader('Retry-After', String(result.retryAfterSeconds));
+        dbRepo.appendAuditLog({
+          actorId: null,
+          actorEmail: 'anonymous',
+          actorRole: 'unauthenticated',
+          action: 'RATE_LIMIT_EXCEEDED',
+          category: 'security',
+          resource: req.originalUrl,
+          status: 'warning',
+          ipAddress: ip,
+          latencyMs: 1,
+          metadata: { layer, retryAfterSeconds: result.retryAfterSeconds },
+        });
+        res.status(429).json({
+          error: `Rate limit exceeded. Try again in ${result.retryAfterSeconds}s.`,
+        });
+        return;
       }
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-      res.setHeader(
-        'Access-Control-Allow-Headers',
-        'Authorization, Content-Type, X-API-Key, X-Requested-With, X-Request-Id, X-Location-Id, X-Agency-Id'
-      );
-    }
-
-    if (req.method === 'OPTIONS') {
-      res.status(204).end();
-      return;
-    }
-
-    const ip = getClientIp(req);
-    const isAuthRoute = req.path.startsWith('/auth/');
-    const limiter = isAuthRoute ? authRateLimiter : globalRateLimiter;
-    const maxLimit = isAuthRoute ? env.AUTH_RATE_LIMIT_MAX_REQUESTS : env.RATE_LIMIT_MAX_REQUESTS;
-
-    const result = limiter.consume(`${isAuthRoute ? 'auth' : 'api'}:${ip}`);
-    res.setHeader('X-RateLimit-Limit', String(maxLimit));
-    res.setHeader('X-RateLimit-Remaining', String(result.remaining));
-
-    if (!result.allowed) {
-      res.setHeader('Retry-After', String(result.retryAfterSeconds));
-      dbRepo.appendAuditLog({
-        actorId: null,
-        actorEmail: 'anonymous',
-        actorRole: 'unauthenticated',
-        action: 'RATE_LIMIT_EXCEEDED',
-        category: 'security',
-        resource: req.originalUrl,
-        status: 'warning',
-        ipAddress: ip,
-        latencyMs: 1,
-        metadata: { retryAfterSeconds: result.retryAfterSeconds },
-      });
-      res.status(429).json({
-        error: `Rate limit exceeded. Try again in ${result.retryAfterSeconds}s.`,
-      });
-      return;
-    }
-    next();
-  });
+      next();
+    })
+  );
 
   // ==========================================================================
   // 4. PUBLIC ENDPOINTS (SITE STATUS, AUTH CAPABILITIES, LOCAL UPLOADS)
@@ -634,7 +645,7 @@ async function startServer() {
       return;
     }
 
-    authIdentityLimiter.reset(`login:${stored.email}`);
+    authIdentityLimiter.reset(buildAuthIdentityKey('login', ip, stored.email));
     const verifiedUser = dbRepo.recordSuccessfulLogin(stored.id)!;
     const { sessionId, rawRefreshToken } = dbRepo.createDeviceSession({
       userId: verifiedUser.id,
@@ -701,7 +712,9 @@ async function startServer() {
         return;
       }
 
-      const identityCheck = authIdentityLimiter.consume(`login:${email}`);
+      const identityCheck = await authIdentityLimiter.consumeAsync(
+        buildAuthIdentityKey('login', ip, email)
+      );
       if (!identityCheck.allowed) {
         res.setHeader('Retry-After', String(identityCheck.retryAfterSeconds));
         dbRepo.appendAuditLog({
@@ -763,7 +776,9 @@ async function startServer() {
   );
 
   // TOTP 2FA + Single-Use Backup Code Verification during Sign-In
-  app.post('/api/auth/2fa/verify-login', (req: AuthenticatedRequest, res: Response) => {
+  app.post(
+    '/api/auth/2fa/verify-login',
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     const start = Date.now();
     const ip = getClientIp(req);
     const challengeToken = typeof req.body?.challengeToken === 'string' ? req.body.challengeToken : '';
@@ -785,7 +800,9 @@ async function startServer() {
       return;
     }
 
-    const identityCheck = authIdentityLimiter.consume(`mfa:${stored.email}`);
+    const identityCheck = await authIdentityLimiter.consumeAsync(
+      buildAuthIdentityKey('mfa', ip, stored.email)
+    );
     if (!identityCheck.allowed) {
       res.setHeader('Retry-After', String(identityCheck.retryAfterSeconds));
       res.status(429).json({
@@ -829,13 +846,13 @@ async function startServer() {
       return;
     }
 
-    if (!purposeTokenReplayGuard.checkAndRemember(`mfa_jti:${challenge.jti}`)) {
+    if (!(await purposeTokenReplayGuard.checkAndRememberAsync(`mfa_jti:${challenge.jti}`))) {
       res.status(401).json({ error: '2FA challenge already consumed' });
       return;
     }
 
-    authIdentityLimiter.reset(`mfa:${stored.email}`);
-    authIdentityLimiter.reset(`login:${stored.email}`);
+    await authIdentityLimiter.resetAsync(buildAuthIdentityKey('mfa', ip, stored.email));
+    await authIdentityLimiter.resetAsync(buildAuthIdentityKey('login', ip, stored.email));
     const verifiedUser = dbRepo.recordSuccessfulLogin(stored.id)!;
     const { sessionId, rawRefreshToken } = dbRepo.createDeviceSession({
       userId: verifiedUser.id,
@@ -871,7 +888,8 @@ async function startServer() {
     });
 
     res.json({ token, user: verifiedUser });
-  });
+    })
+  );
 
   app.post(
     '/api/auth/register',
@@ -1002,6 +1020,7 @@ async function startServer() {
     requireAuth,
     requireInteractiveSession,
     requireNonImpersonatedSession,
+    createCredentialRateLimitMiddleware('send_verification'),
     (req: AuthenticatedRequest, res: Response) => {
     const start = Date.now();
     const user = dbRepo.findUserById(req.auth!.sub);
@@ -1051,7 +1070,10 @@ async function startServer() {
     });
   });
 
-  app.post('/api/auth/verify-email', (req: AuthenticatedRequest, res: Response) => {
+  app.post(
+    '/api/auth/verify-email',
+    createCredentialRateLimitMiddleware('verify_email'),
+    (req: AuthenticatedRequest, res: Response) => {
     const start = Date.now();
     const rawToken = sanitizeInput(req.body?.token, 160);
     if (!rawToken) {
@@ -1079,7 +1101,9 @@ async function startServer() {
   });
 
   // Passwordless Magic Link Endpoints
-  app.post('/api/auth/magic-link/request', (req: AuthenticatedRequest, res: Response) => {
+  app.post(
+    '/api/auth/magic-link/request',
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     const start = Date.now();
     const ip = getClientIp(req);
     const settings = dbRepo.getSiteSettings();
@@ -1094,7 +1118,9 @@ async function startServer() {
       return;
     }
 
-    const identityCheck = authIdentityLimiter.consume(`magic:${email}`);
+    const identityCheck = await authIdentityLimiter.consumeAsync(
+      buildAuthIdentityKey('magic', ip, email)
+    );
     if (!identityCheck.allowed) {
       res.setHeader('Retry-After', String(identityCheck.retryAfterSeconds));
       res.status(429).json({
@@ -1160,9 +1186,13 @@ async function startServer() {
       dispatched: true,
       ...(env.AUTH_DEV_TOKEN_PREVIEW ? { devPreviewToken: rawToken } : {}),
     });
-  });
+    })
+  );
 
-  app.post('/api/auth/magic-link/verify', (req: AuthenticatedRequest, res: Response) => {
+  app.post(
+    '/api/auth/magic-link/verify',
+    createCredentialRateLimitMiddleware('magic_link_verify'),
+    (req: AuthenticatedRequest, res: Response) => {
     const start = Date.now();
     const ip = getClientIp(req);
     const settings = dbRepo.getSiteSettings();
@@ -1582,6 +1612,7 @@ async function startServer() {
 
   app.post(
     '/api/auth/reset-password',
+    createCredentialRateLimitMiddleware('reset_password'),
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const ip = getClientIp(req);
@@ -1617,7 +1648,7 @@ async function startServer() {
       }
 
       clearSessionCookie(res);
-      authIdentityLimiter.reset(`login:${updatedUser.email}`);
+      await authIdentityLimiter.resetAsync(buildAuthIdentityKey('login', ip, updatedUser.email));
       dbRepo.appendAuditLog({
         actorId: updatedUser.id,
         actorEmail: updatedUser.email,
@@ -1949,6 +1980,7 @@ async function startServer() {
     requireAuth,
     requireInteractiveSession,
     requireNonImpersonatedSession,
+    createCredentialRateLimitMiddleware('profile_password'),
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const userId = req.auth!.sub;
@@ -2022,6 +2054,7 @@ async function startServer() {
     requireAuth,
     requireInteractiveSession,
     requireNonImpersonatedSession,
+    createCredentialRateLimitMiddleware('profile_2fa_setup'),
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const userId = req.auth!.sub;
       const stored = dbRepo.findStoredUserById(userId);
@@ -2059,6 +2092,7 @@ async function startServer() {
     requireAuth,
     requireInteractiveSession,
     requireNonImpersonatedSession,
+    createCredentialRateLimitMiddleware('profile_2fa_enable'),
     (req: AuthenticatedRequest, res: Response) => {
     const start = Date.now();
     const userId = req.auth!.sub;
@@ -2132,6 +2166,7 @@ async function startServer() {
     requireAuth,
     requireInteractiveSession,
     requireNonImpersonatedSession,
+    createCredentialRateLimitMiddleware('profile_2fa_disable'),
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const userId = req.auth!.sub;
@@ -2628,6 +2663,7 @@ async function startServer() {
   app.post(
     '/api/storage/upload',
     ...requireScopedAuth('storage:write'),
+    createResourceRateLimitMiddleware('upload'),
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const filename = sanitizeInput(req.body?.filename, 180);
@@ -3043,6 +3079,10 @@ async function startServer() {
     '/api/infra/llm/execute',
     ...requireScopedAuth('llm:execute'),
     requireAdmin,
+    createAiGuardMiddleware({
+      endpointTag: 'infra_llm_execute',
+      estimatedCostCents: 1,
+    }),
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const provider = (
         ['hubagy', 'gemini', 'openrouter', 'llama'].includes(req.body?.provider)
@@ -3290,6 +3330,10 @@ async function startServer() {
   app.post(
     '/api/v1/ask-ai/chat',
     requireAuth,
+    createAiGuardMiddleware({
+      endpointTag: 'ask_ai_chat',
+      estimatedCostCents: 1,
+    }),
     asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const body = (req.body || {}) as Record<string, unknown>;
@@ -3483,7 +3527,9 @@ async function startServer() {
     })
   );
 
-  app.post('/api/webhooks/ingest', (req: AuthenticatedRequest, res: Response) => {
+  app.post(
+    '/api/webhooks/ingest',
+    asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
     const start = Date.now();
     const signature = String(req.headers['x-webhook-signature'] || '');
     const timestampHeader = Number(req.headers['x-webhook-timestamp'] || 0);
@@ -3513,7 +3559,7 @@ async function startServer() {
       return;
     }
 
-    if (!webhookReplayGuard.checkAndRemember(`${timestampHeader}:${signature}`)) {
+    if (!(await webhookReplayGuard.checkAndRememberAsync(`${timestampHeader}:${signature}`))) {
       dbRepo.appendAuditLog({
         actorId: null,
         actorEmail: 'webhook-caller',
@@ -3531,7 +3577,8 @@ async function startServer() {
     }
 
     res.json({ received: true });
-  });
+    })
+  );
 
   // Public Booking Widget (S05), Trigger Link click tracker (S06), Public Payments (S07) & Inbound Workflow Webhooks (S08)
   app.use('/api/public/booking', createPublicBookingRouter());

@@ -17,6 +17,7 @@ import {
   matchesAssignedUser,
   requireLocationAccess,
 } from '../security/crm-rbac';
+import { createResourceRateLimitMiddleware } from '../security/rate-limit-layers';
 
 const BULK_ACTION_SET = new Set<string>(CONTACT_BULK_ACTION_TYPES);
 
@@ -310,6 +311,7 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
   router.get(
     '/locations/:locationId/contacts-export',
     requireLocationAccess('contacts', 'read'),
+    createResourceRateLimitMiddleware('export'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const csv = crmS04Store.exportContactsCsv(req.crmLocation!.id, assignedFilterFor(req));
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');

@@ -1199,6 +1199,64 @@ export class CrmMultiTenantStore {
     return { ok: true, wallet: { ...wallet }, transaction: { ...tx } };
   }
 
+  /**
+   * Enforces monthly `aiSpendingLimitCents` before executing an LLM/AI call.
+   * - Unlimited plans (`aiPlan === 'unlimited'`) are always permitted.
+   * - Pay-per-use plans fail closed with `AI_SPENDING_LIMIT_EXCEEDED` when `aiSpentMonthCents + costCents > aiSpendingLimitCents`.
+   * - When allowed, records the AI spend (debiting wallet balance when available and always advancing `aiSpentMonthCents`).
+   */
+  public checkAndConsumeAiSpendingLimit(input: {
+    locationId: string;
+    costCents: number;
+    description?: string;
+    dryRun?: boolean;
+  }):
+    | { ok: true; spentMonthCents: number; spendingLimitCents: number; aiPlan: 'pay_per_use' | 'unlimited' }
+    | { ok: false; code: 'AI_SPENDING_LIMIT_EXCEEDED'; spentMonthCents: number; spendingLimitCents: number } {
+    const ensured = this.getOrCreateLocationWallet(input.locationId);
+    if (!ensured) {
+      return {
+        ok: true,
+        spentMonthCents: 0,
+        spendingLimitCents: DEFAULT_AI_SPENDING_LIMIT_CENTS,
+        aiPlan: 'pay_per_use',
+      };
+    }
+    const wallet = this.state.wallets.find((w) => w.id === ensured.id)!;
+    const cost = Math.max(1, Math.trunc(input.costCents));
+
+    if (wallet.aiPlan !== 'unlimited' && wallet.aiSpentMonthCents + cost > wallet.aiSpendingLimitCents) {
+      return {
+        ok: false,
+        code: 'AI_SPENDING_LIMIT_EXCEEDED',
+        spentMonthCents: wallet.aiSpentMonthCents,
+        spendingLimitCents: wallet.aiSpendingLimitCents,
+      };
+    }
+
+    if (!input.dryRun) {
+      if (wallet.balanceCents >= cost) {
+        this.recordWalletTransaction({
+          locationId: input.locationId,
+          type: 'ai_usage',
+          amountCents: -cost,
+          description: input.description || 'AI Usage',
+        });
+      } else if (wallet.aiPlan !== 'unlimited') {
+        wallet.aiSpentMonthCents += cost;
+        wallet.updatedAt = new Date().toISOString();
+        this.schedulePersist();
+      }
+    }
+
+    return {
+      ok: true,
+      spentMonthCents: wallet.aiSpentMonthCents,
+      spendingLimitCents: wallet.aiSpendingLimitCents,
+      aiPlan: wallet.aiPlan,
+    };
+  }
+
   public listWalletTransactions(locationId: string, limit = 50): CrmWalletTransaction[] {
     const capped = Math.min(200, Math.max(1, limit));
     return this.state.walletTransactions

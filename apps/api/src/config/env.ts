@@ -47,12 +47,24 @@ function parseList(val: string | undefined): string[] {
     .filter(Boolean);
 }
 
-function parseTrustProxy(val: string | undefined): boolean | number | string {
+export function parseTrustProxy(
+  val: string | undefined,
+  isProduction = (process.env.NODE_ENV || 'development') === 'production'
+): boolean | number | string {
   if (val === undefined || val === '' || val === 'false' || val === '0') return false;
-  if (val === 'true') return true;
-  const asNumber = Number(val);
+  const trimmed = val.trim();
+  if (trimmed.toLowerCase() === 'true') {
+    if (isProduction) {
+      throw new Error(
+        '[env] TRUST_PROXY="true" is rejected in production because it trusts arbitrary X-Forwarded-For headers. ' +
+          'Set TRUST_PROXY to an explicit proxy hop count (e.g. "1") or trusted CIDR/subnet (e.g. "loopback").'
+      );
+    }
+    return 1;
+  }
+  const asNumber = Number(trimmed);
   if (Number.isInteger(asNumber) && asNumber > 0) return asNumber;
-  return val;
+  return trimmed;
 }
 
 function parseRedisFromUrl(rawUrl: string | undefined): {
@@ -145,7 +157,7 @@ export const env = {
     process.env.REVALIDATE_WEBHOOK_URL || `${PUBLIC_WEB_URL}/webhooks/revalidate`
   ).trim(),
   DEFAULT_LOCALE: (process.env.DEFAULT_LOCALE || 'pt-BR') as 'pt-BR' | 'es' | 'en',
-  TRUST_PROXY: parseTrustProxy(process.env.TRUST_PROXY),
+  TRUST_PROXY: parseTrustProxy(process.env.TRUST_PROXY, IS_PRODUCTION),
   ALLOWED_ORIGINS: Array.from(
     new Set([APP_URL, ADMIN_URL, PUBLIC_WEB_URL, ...parseList(process.env.ALLOWED_ORIGINS)])
   ),
@@ -159,6 +171,11 @@ export const env = {
   RATE_LIMIT_WINDOW_MS: parseNumber(process.env.RATE_LIMIT_WINDOW_MS, 60000),
   RATE_LIMIT_MAX_REQUESTS: parseNumber(process.env.RATE_LIMIT_MAX_REQUESTS, 120),
   AUTH_RATE_LIMIT_MAX_REQUESTS: parseNumber(process.env.AUTH_RATE_LIMIT_MAX_REQUESTS, 20),
+  PUBLIC_RATE_LIMIT_MAX_REQUESTS: parseNumber(process.env.PUBLIC_RATE_LIMIT_MAX_REQUESTS, 30),
+  AI_RATE_LIMIT_MAX_REQUESTS: parseNumber(process.env.AI_RATE_LIMIT_MAX_REQUESTS, 20),
+  UPLOAD_RATE_LIMIT_MAX_REQUESTS: parseNumber(process.env.UPLOAD_RATE_LIMIT_MAX_REQUESTS, 20),
+  EXPORT_RATE_LIMIT_MAX_REQUESTS: parseNumber(process.env.EXPORT_RATE_LIMIT_MAX_REQUESTS, 15),
+  WEBHOOK_RATE_LIMIT_MAX_REQUESTS: parseNumber(process.env.WEBHOOK_RATE_LIMIT_MAX_REQUESTS, 120),
   AUTH_IDENTITY_WINDOW_MS: parseNumber(process.env.AUTH_IDENTITY_WINDOW_MS, 15 * 60000),
   AUTH_IDENTITY_MAX_ATTEMPTS: parseNumber(process.env.AUTH_IDENTITY_MAX_ATTEMPTS, 10),
   PASSWORD_MIN_LENGTH: Math.max(8, parseNumber(process.env.PASSWORD_MIN_LENGTH, 10)),

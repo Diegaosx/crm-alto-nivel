@@ -15,6 +15,10 @@ import {
   resolveAllowedParentOrigin,
 } from '../security/crm-rbac';
 import { isSafeLogoUrl } from '../security/ssrf-guard';
+import {
+  createPublicRouteRateLimitMiddleware,
+  createResourceRateLimitMiddleware,
+} from '../security/rate-limit-layers';
 import { turboStaticBridge } from '../services/turbo-static-bridge';
 import { asyncHandler } from '../utils/async-handler';
 
@@ -45,7 +49,7 @@ export function createPublicS10Router(): Router {
   const router = Router();
 
   // Public QR code dynamic redirect + scan tracker
-  router.get('/q/:shortCode', (req: Request, res: Response) => {
+  router.get('/q/:shortCode', createPublicRouteRateLimitMiddleware('q'), (req: Request, res: Response) => {
     const qr = crmS10Store.recordQrScan(req.params.shortCode);
     if (!qr || !isSafeTargetUrl(qr.targetUrl, false)) {
       res.status(404).json({ error: 'QR code not found' });
@@ -55,7 +59,7 @@ export function createPublicS10Router(): Router {
   });
 
   // Public shareable prospecting audit report
-  router.get('/audit/:shareSlug', (req: Request, res: Response) => {
+  router.get('/audit/:shareSlug', createPublicRouteRateLimitMiddleware('audit'), (req: Request, res: Response) => {
     const audit = crmS10Store.getPublicAuditBySlug(req.params.shareSlug);
     if (!audit) {
       res.status(404).json({ error: 'Audit report not found' });
@@ -1374,6 +1378,7 @@ export function createCrmS10Router(requireAuth: RequestHandler): Router {
   router.get(
     '/locations/:locationId/sites/qr-codes/export.csv',
     requireLocationAccess('sites', 'read'),
+    createResourceRateLimitMiddleware('export'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="qr-codes.csv"');

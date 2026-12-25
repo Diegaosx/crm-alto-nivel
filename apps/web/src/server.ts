@@ -75,6 +75,8 @@ interface IsrCacheEntry {
 }
 
 const ISR_TTL_MS = 60_000;
+const MAX_ISR_CACHE_PAGES = 500;
+const MAX_SEEN_REVALIDATION_SIGNATURES = 10_000;
 const pageCache = new Map<string, IsrCacheEntry>();
 const seenRevalidationSignatures = new Map<string, number>();
 
@@ -111,6 +113,16 @@ function verifyRevalidationWebhook(
   if (seenRevalidationSignatures.has(replayKey)) {
     return { valid: false, reason: 'Duplicate webhook replay rejected' };
   }
+  if (seenRevalidationSignatures.size >= MAX_SEEN_REVALIDATION_SIGNATURES) {
+    for (const [k, exp] of seenRevalidationSignatures) {
+      if (exp <= nowMs) seenRevalidationSignatures.delete(k);
+    }
+    while (seenRevalidationSignatures.size >= MAX_SEEN_REVALIDATION_SIGNATURES) {
+      const oldestKey = seenRevalidationSignatures.keys().next().value;
+      if (oldestKey === undefined) break;
+      seenRevalidationSignatures.delete(oldestKey);
+    }
+  }
   seenRevalidationSignatures.set(replayKey, nowMs + 300_000);
   return { valid: true };
 }
@@ -137,6 +149,10 @@ async function renderCachedPage(
     return { html: cached.html, hit: true };
   }
   const html = await builder();
+  if (!pageCache.has(cacheKey) && pageCache.size >= MAX_ISR_CACHE_PAGES) {
+    const oldestKey = pageCache.keys().next().value;
+    if (oldestKey !== undefined) pageCache.delete(oldestKey);
+  }
   pageCache.set(cacheKey, { html, expiresAt: now + ISR_TTL_MS });
   return { html, hit: false };
 }

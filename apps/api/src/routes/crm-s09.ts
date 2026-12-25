@@ -12,6 +12,7 @@ import { crmS09Store } from '../db/crm-s09-store';
 import { crmStore } from '../db/crm-store';
 import { dbRepo } from '../db/repository';
 import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
+import { createAiGuardMiddleware } from '../security/rate-limit-layers';
 import { asyncHandler } from '../utils/async-handler';
 
 function auditS09(
@@ -619,6 +620,10 @@ export function createCrmS09Router(requireAuth: RequestHandler): Router {
   router.post(
     '/locations/:locationId/ai-agents/content/generate',
     requireLocationAccess('ai_agents', 'write'),
+    createAiGuardMiddleware({
+      endpointTag: 'content_ai_generate',
+      estimatedCostCents: (req) => (req.body?.kind === 'image' ? 5 : 1),
+    }),
     asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const start = Date.now();
       const prompt = String(req.body?.prompt || '').trim();
@@ -637,6 +642,7 @@ export function createCrmS09Router(requireAuth: RequestHandler): Router {
         source,
         prompt,
         variations: typeof req.body?.variations === 'number' ? req.body.variations : 2,
+        skipSpendCharge: true,
       });
       auditS09(req, start, 'AI_CONTENT_GENERATED', req.originalUrl, {
         itemId: item.id,
@@ -742,6 +748,10 @@ export function createCrmS09Router(requireAuth: RequestHandler): Router {
   router.post(
     '/locations/:locationId/ai-studio/projects/generate',
     requireLocationAccess('ai_studio', 'write'),
+    createAiGuardMiddleware({
+      endpointTag: 'ai_studio_generate',
+      estimatedCostCents: 3,
+    }),
     asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const start = Date.now();
       const prompt = String(req.body?.prompt || '').trim();
@@ -760,6 +770,7 @@ export function createCrmS09Router(requireAuth: RequestHandler): Router {
         prompt,
         assetType,
         title: typeof req.body?.title === 'string' ? req.body.title : undefined,
+        skipSpendCharge: true,
       });
       auditS09(req, start, 'AI_STUDIO_PROJECT_GENERATED', req.originalUrl, {
         projectId: project.id,

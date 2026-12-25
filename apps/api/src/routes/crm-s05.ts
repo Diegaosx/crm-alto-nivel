@@ -5,12 +5,17 @@ import {
 } from '@kore-base/shared';
 import { crmS05Store } from '../db/crm-s05-store';
 import { dbRepo } from '../db/repository';
+import { isValidEmail } from '../security/crypto-shield';
 import {
   CrmAuthenticatedRequest,
   isRestrictedToAssignedData,
   matchesAssignedUser,
   requireLocationAccess,
 } from '../security/crm-rbac';
+import {
+  createPublicRouteRateLimitMiddleware,
+  createResourceRateLimitMiddleware,
+} from '../security/rate-limit-layers';
 
 const OPP_BULK_SET = new Set<string>(OPPORTUNITY_BULK_OPERATIONS);
 
@@ -206,6 +211,7 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
   router.get(
     '/locations/:locationId/opportunities-export',
     requireLocationAccess('opportunities', 'read'),
+    createResourceRateLimitMiddleware('export'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const csv = crmS05Store.exportOpportunitiesCsv(req.crmLocation!.id, assignedFilterFor(req));
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -429,6 +435,7 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
   router.get(
     '/locations/:locationId/appointments-export',
     requireLocationAccess('calendars', 'read'),
+    createResourceRateLimitMiddleware('export'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const csv = crmS05Store.exportAppointmentsCsv(req.crmLocation!.id, assignedFilterFor(req));
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -657,6 +664,22 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
 // Public Booking Widget endpoints (mounted at /api/public/booking)
 export function createPublicBookingRouter(): Router {
   const router = Router();
+  router.use(createPublicRouteRateLimitMiddleware('booking'));
+
+  function isValidIsoCalendarDate(dateStr: string): boolean {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+    const parsedMs = Date.parse(`${dateStr}T00:00:00.000Z`);
+    if (Number.isNaN(parsedMs)) return false;
+    return new Date(parsedMs).toISOString().slice(0, 10) === dateStr;
+  }
+
+  function isValidSlotTime(slot: string): boolean {
+    if (!/^\d{2}:\d{2}$/.test(slot)) return false;
+    const [hhStr, mmStr] = slot.split(':');
+    const hh = Number(hhStr);
+    const mm = Number(mmStr);
+    return Number.isInteger(hh) && Number.isInteger(mm) && hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59;
+  }
 
   router.get('/:slug', (req: Request, res: Response) => {
     const cal = crmS05Store.findCalendarBySlug(req.params.slug);
@@ -664,10 +687,14 @@ export function createPublicBookingRouter(): Router {
       res.status(404).json({ error: 'Booking calendar not found' });
       return;
     }
-    const dateStr =
-      typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
-        ? req.query.date
-        : new Date().toISOString().slice(0, 10);
+    let dateStr = new Date().toISOString().slice(0, 10);
+    if (typeof req.query.date === 'string' && req.query.date.trim()) {
+      if (!isValidIsoCalendarDate(req.query.date.trim())) {
+        res.status(400).json({ error: 'Invalid booking date format (expected YYYY-MM-DD)' });
+        return;
+      }
+      dateStr = req.query.date.trim();
+    }
     const slots = crmS05Store.getAvailableSlots(cal, dateStr);
     res.json({
       calendar: {
@@ -695,15 +722,28 @@ export function createPublicBookingRouter(): Router {
       res.status(404).json({ error: 'Booking calendar not found' });
       return;
     }
-    const dateStr = String(req.body?.date || '');
-    const slot = String(req.body?.slot || '');
+    const dateStr = String(req.body?.date || '').trim();
+    const slot = String(req.body?.slot || '').trim();
     const name = String(req.body?.name || '').trim();
-    const email = String(req.body?.email || '').trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !/^\d{2}:\d{2}$/.test(slot) || !name || !email) {
-      res.status(400).json({ error: 'Valid date, slot, name, and email are required' });
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    if (!isValidIsoCalendarDate(dateStr) || !isValidSlotTime(slot) || !name || !isValidEmail(email)) {
+      res.status(400).json({ error: 'Valid date, slot (HH:mm), name, and email are required' });
       return;
     }
     const startMs = Date.parse(`${dateStr}T${slot}:00.000Z`);
+    if (Number.isNaN(startMs)) {
+      res.status(400).json({ error: 'Invalid date or slot timestamp' });
+      return;
+    }
+    // Validate requested slot against actual calendar availability & prevent double-booking
+    const availableSlots = crmS05Store.getAvailableSlots(cal, dateStr);
+    if (!availableSlots.includes(slot)) {
+      res.status(409).json({
+        error: 'Requested booking slot is unavailable or already booked',
+        code: 'SLOT_UNAVAILABLE',
+      });
+      return;
+    }
     const endIso = new Date(startMs + cal.meetingDetails.durationMinutes * 60_000).toISOString();
     const appointment = crmS05Store.createAppointment(
       cal.locationId,

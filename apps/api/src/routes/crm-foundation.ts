@@ -20,6 +20,7 @@ import { crmS10Store } from '../db/crm-s10-store';
 import { dbRepo } from '../db/repository';
 import { queueCacheManager } from '../infra/queue-cache';
 import { ReplayGuard, sanitizeInput } from '../security/crypto-shield';
+import { registerReplayGuardForRedis } from '../security/rate-limit-layers';
 import { isSafeLogoUrl } from '../security/ssrf-guard';
 import { asyncHandler } from '../utils/async-handler';
 import {
@@ -109,8 +110,11 @@ function auditCrm(
 export function createTurboStaticWebhookRouter(options: { secret?: string } = {}): Router {
   const router = Router();
   const replayGuard = new ReplayGuard(WEBHOOK_REPLAY_TOLERANCE_SECONDS * 1000);
+  registerReplayGuardForRedis(replayGuard, 'kore:replay:turbo_wh');
 
-  router.post('/turbo-static', (req: CrmAuthenticatedRequest, res: Response) => {
+  router.post(
+    '/turbo-static',
+    asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
     const start = Date.now();
     const t = getCrmTranslations(getReqLocale(req));
     const secret = options.secret ?? env.TURBO_STATIC_WEBHOOK_SECRET;
@@ -169,7 +173,7 @@ export function createTurboStaticWebhookRouter(options: { secret?: string } = {}
     }
 
     // Anti-replay guard for raw timestamp:signature reuse with a different event_id
-    if (!replayGuard.checkAndRemember(`${timestamp}:${signature}`)) {
+    if (!(await replayGuard.checkAndRememberAsync(`${timestamp}:${signature}`))) {
       auditCrm(req, start, {
         action: 'TURBO_STATIC_WEBHOOK_REPLAY_BLOCKED',
         category: 'turbo_static',
@@ -317,7 +321,8 @@ export function createTurboStaticWebhookRouter(options: { secret?: string } = {}
       duplicate: recorded.duplicate,
       jobId: job.id,
     });
-  });
+    })
+  );
 
   return router;
 }

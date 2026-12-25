@@ -17,6 +17,7 @@ import {
   requireLocationAccess,
 } from '../security/crm-rbac';
 import { isSafeOutboundUrlSync } from '../security/ssrf-guard';
+import { createPublicRouteRateLimitMiddleware } from '../security/rate-limit-layers';
 
 const BULK_OP_SET = new Set<string>(CONVERSATION_BULK_OPERATIONS);
 
@@ -530,6 +531,7 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
 // Public Trigger Link click tracker (mounted at /api/public/t)
 export function createPublicTriggerLinkRouter(): Router {
   const router = Router();
+  router.use(createPublicRouteRateLimitMiddleware('t'));
   router.get('/:shortCode', (req: Request, res: Response) => {
     const link = crmS06Store.recordTriggerLinkClick(req.params.shortCode);
     if (!link || !isSafeOutboundUrlSync(link.targetUrl, { allowHttp: true, allowLocalhostInDev: false })) {

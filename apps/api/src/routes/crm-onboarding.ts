@@ -28,6 +28,7 @@ import {
 import { crmStore } from '../db/crm-store';
 import { dbRepo } from '../db/repository';
 import { sanitizeInput } from '../security/crypto-shield';
+import { createAiGuardMiddleware } from '../security/rate-limit-layers';
 import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
 import { executeLlmPrompt } from '../services/llm-gateway';
 import { turboStaticBridge } from '../services/turbo-static-bridge';
@@ -637,6 +638,10 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
   router.post(
     '/locations/:locationId/onboarding/chat',
     requireLocationAccess('launchpad', 'write'),
+    createAiGuardMiddleware({
+      endpointTag: 'onboarding_chat',
+      estimatedCostCents: 1,
+    }),
     asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const start = Date.now();
       const loc = req.crmLocation!;

@@ -16,10 +16,15 @@ import { env } from '../config/env';
 import { crmStore } from '../db/crm-store';
 import { dbRepo } from '../db/repository';
 import { ReplayGuard, sanitizeInput, signJwt } from '../security/crypto-shield';
+import {
+  createCredentialRateLimitMiddleware,
+  registerReplayGuardForRedis,
+} from '../security/rate-limit-layers';
 import { asyncHandler } from '../utils/async-handler';
 import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
 
 const impersonationReplayGuard = new ReplayGuard(60 * 60 * 1000);
+registerReplayGuardForRedis(impersonationReplayGuard, 'kore:replay:impersonate');
 
 function signScopedShellToken(
   scope: 'mobile_qr_login' | 'impersonation_restore',
@@ -180,8 +185,31 @@ const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   },
 ];
 
-// In-memory read-receipt tracking per userId (reset on API restart; durable persistence comes in Sprint 06/12)
+// In-memory read-receipt tracking per userId (strictly bounded to prevent unbounded heap growth)
+export const MAX_READ_NOTIFICATION_USERS = 10_000;
 const readNotificationIdsByUser = new Map<string, Set<string>>();
+
+export function setReadNotificationsForUser(
+  userId: string,
+  ids: Iterable<string>,
+  maxUsers = MAX_READ_NOTIFICATION_USERS
+): void {
+  if (readNotificationIdsByUser.has(userId)) {
+    readNotificationIdsByUser.delete(userId);
+  } else if (readNotificationIdsByUser.size >= maxUsers) {
+    const oldestUserId = readNotificationIdsByUser.keys().next().value;
+    if (oldestUserId !== undefined) readNotificationIdsByUser.delete(oldestUserId);
+  }
+  readNotificationIdsByUser.set(userId, new Set<string>(ids));
+}
+
+export function getReadNotificationUsersCount(): number {
+  return readNotificationIdsByUser.size;
+}
+
+export function clearReadNotificationsForTest(): void {
+  readNotificationIdsByUser.clear();
+}
 
 function getReqLocale(req: CrmAuthenticatedRequest): Locale {
   const q = req.query?.locale;
@@ -384,8 +412,10 @@ export function createCrmShellRouter(requireAuth: RequestHandler): Router {
   });
 
   router.post('/notifications/read-all', (req: CrmAuthenticatedRequest, res: Response) => {
-    const set = new Set<string>(BASE_NOTIFICATIONS.map((n) => n.id));
-    readNotificationIdsByUser.set(req.auth!.sub, set);
+    setReadNotificationsForUser(
+      req.auth!.sub,
+      BASE_NOTIFICATIONS.map((n) => n.id)
+    );
     res.json({ ok: true, unreadCount: 0 });
   });
 
@@ -478,7 +508,10 @@ export function createCrmShellRouter(requireAuth: RequestHandler): Router {
     }
   );
 
-  router.post('/auth/impersonate', (req: CrmAuthenticatedRequest, res: Response) => {
+  router.post(
+    '/auth/impersonate',
+    createCredentialRateLimitMiddleware('impersonate'),
+    (req: CrmAuthenticatedRequest, res: Response) => {
     const start = Date.now();
     const locationId = sanitizeInput(req.body?.locationId, 80) || undefined;
     const targetUserId = sanitizeInput(req.body?.targetUserId, 80);
@@ -665,7 +698,10 @@ export function createCrmShellRouter(requireAuth: RequestHandler): Router {
     });
   });
 
-  router.post('/auth/impersonate/exit', (req: CrmAuthenticatedRequest, res: Response) => {
+  router.post(
+    '/auth/impersonate/exit',
+    createCredentialRateLimitMiddleware('impersonate_exit'),
+    asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
     const start = Date.now();
     if (req.apiKey) {
       res.status(403).json({ error: 'Interactive user session required to exit impersonation' });
@@ -699,7 +735,7 @@ export function createCrmShellRouter(requireAuth: RequestHandler): Router {
       return;
     }
 
-    if (!impersonationReplayGuard.checkAndRemember(verified.jti)) {
+    if (!(await impersonationReplayGuard.checkAndRememberAsync(verified.jti))) {
       res.status(401).json({ error: 'Restore token has already been used' });
       return;
     }
@@ -743,7 +779,8 @@ export function createCrmShellRouter(requireAuth: RequestHandler): Router {
     });
 
     res.json({ token, user: actorPublic });
-  });
+    })
+  );
 
   return router;
 }

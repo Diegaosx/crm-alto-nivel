@@ -15,6 +15,11 @@ import { dbRepo } from '../db/repository';
 import { env } from '../config/env';
 import { ReplayGuard, verifyWebhookSignature } from '../security/crypto-shield';
 import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
+import {
+  createPublicRouteRateLimitMiddleware,
+  createResourceRateLimitMiddleware,
+  registerReplayGuardForRedis,
+} from '../security/rate-limit-layers';
 import { turboStaticBridge } from '../services/turbo-static-bridge';
 import { asyncHandler } from '../utils/async-handler';
 
@@ -67,6 +72,7 @@ export function createCrmS07Router(requireAuth: RequestHandler): Router {
   router.get(
     '/locations/:locationId/payments/invoices/export',
     requireLocationAccess('payments', 'read'),
+    createResourceRateLimitMiddleware('export'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const csv = crmS07Store.exportInvoicesCsv(req.crmLocation!.id);
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -521,6 +527,7 @@ export function createCrmS07Router(requireAuth: RequestHandler): Router {
   router.get(
     '/locations/:locationId/payments/transactions/export',
     requireLocationAccess('payments', 'read'),
+    createResourceRateLimitMiddleware('export'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const csv = crmS07Store.exportTransactionsCsv(req.crmLocation!.id);
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -931,6 +938,16 @@ export function createCrmS07Router(requireAuth: RequestHandler): Router {
 export function createPublicPaymentsRouter(options?: { webhookSecret?: string }): Router {
   const router = Router();
   const paymentWebhookReplayGuard = new ReplayGuard(300_000, 10_000);
+  registerReplayGuardForRedis(paymentWebhookReplayGuard, 'kore:replay:pay_wh');
+  const publicPayLimiter = createPublicRouteRateLimitMiddleware('pay');
+
+  router.use((req: Request, res: Response, next) => {
+    if (req.path === '/webhook/confirm') {
+      next();
+      return;
+    }
+    publicPayLimiter(req, res, next);
+  });
 
   router.get('/invoice/:token', (req: Request, res: Response) => {
     const inv = crmS07Store.getPublicInvoice(req.params.token);
@@ -964,7 +981,9 @@ export function createPublicPaymentsRouter(options?: { webhookSecret?: string })
   /**
    * Signed gateway settlement webhook (HMAC-SHA256 + anti-replay).
    */
-  router.post('/webhook/confirm', (req: Request & { rawBody?: Buffer }, res: Response) => {
+  router.post(
+    '/webhook/confirm',
+    asyncHandler<Request & { rawBody?: Buffer }>(async (req, res: Response) => {
     const secret = options?.webhookSecret || env.WEBHOOK_SECRET;
     const rawBody =
       req.rawBody ??
@@ -976,7 +995,7 @@ export function createPublicPaymentsRouter(options?: { webhookSecret?: string })
       res.status(401).json({ error: verified.reason || 'Invalid payment webhook signature' });
       return;
     }
-    if (!paymentWebhookReplayGuard.checkAndRemember(`pay:${timestamp}:${signature}`)) {
+    if (!(await paymentWebhookReplayGuard.checkAndRememberAsync(`pay:${timestamp}:${signature}`))) {
       res.status(409).json({ error: 'Payment webhook replay detected' });
       return;
     }
@@ -1003,7 +1022,8 @@ export function createPublicPaymentsRouter(options?: { webhookSecret?: string })
         transactionDate: settled.transaction.transactionDate,
       },
     });
-  });
+    })
+  );
 
   router.get('/document/:token', (req: Request, res: Response) => {
     const doc = crmS07Store.getPublicDocument(req.params.token);

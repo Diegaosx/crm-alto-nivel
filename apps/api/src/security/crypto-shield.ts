@@ -706,16 +706,38 @@ export function verifyWebhookSignature(
   return { valid: true };
 }
 
+export interface RedisBackingClient {
+  incr(key: string): Promise<number>;
+  pexpire(key: string, ttlMs: number): Promise<number>;
+  pttl(key: string): Promise<number>;
+  set(key: string, value: string, ...args: (string | number)[]): Promise<string | null>;
+  del(...keys: string[]): Promise<number>;
+}
+
+export interface RedisStoreAttachment {
+  getClient: () => RedisBackingClient | null;
+  prefix?: string;
+}
+
 /**
- * Remembers webhook signatures already processed inside the tolerance window (anti-replay).
+ * Remembers webhook signatures or one-time nonces already processed inside the tolerance window (anti-replay).
+ * Supports optional Redis-backed distributed deduplication (`SET ... PX ... NX`) with transparent in-memory fallback.
  */
 export class ReplayGuard {
   private seen = new Map<string, number>();
+  private redisAttachment: RedisStoreAttachment | null = null;
 
   constructor(
     private readonly ttlMs: number,
-    private readonly maxEntries = 10000
-  ) {}
+    private readonly maxEntries = 10000,
+    redisAttachment?: RedisStoreAttachment
+  ) {
+    if (redisAttachment) this.redisAttachment = redisAttachment;
+  }
+
+  public attachRedis(attachment: RedisStoreAttachment | null): void {
+    this.redisAttachment = attachment;
+  }
 
   /** Returns `true` the first time a key is seen, `false` for replays. */
   public checkAndRemember(key: string, nowMs = Date.now()): boolean {
@@ -725,11 +747,47 @@ export class ReplayGuard {
     }
     if (this.seen.has(key)) return false;
     if (this.seen.size >= this.maxEntries) {
-      const oldest = this.seen.keys().next().value;
-      if (oldest !== undefined) this.seen.delete(oldest);
+      // Sweep any remaining expired entries before evicting oldest
+      for (const [k, expiresAt] of this.seen) {
+        if (expiresAt <= nowMs) this.seen.delete(k);
+      }
+      if (this.seen.size >= this.maxEntries) {
+        const oldest = this.seen.keys().next().value;
+        if (oldest !== undefined) this.seen.delete(oldest);
+      }
     }
     this.seen.set(key, nowMs + this.ttlMs);
     return true;
+  }
+
+  /**
+   * Async variant using Redis `SET key 1 PX ttlMs NX` when Redis is enabled & connected,
+   * falling back transparently to the in-memory guard otherwise.
+   */
+  public async checkAndRememberAsync(key: string, nowMs = Date.now()): Promise<boolean> {
+    const client = this.redisAttachment?.getClient();
+    if (client) {
+      const prefix = this.redisAttachment?.prefix || 'kore:replay';
+      const redisKey = `${prefix}:${key}`;
+      try {
+        const res = await client.set(redisKey, '1', 'PX', this.ttlMs, 'NX');
+        if (res === null) return false;
+        // Also mirror locally to minimize duplicate work if Redis later disconnects
+        this.checkAndRemember(key, nowMs);
+        return true;
+      } catch {
+        // Fall back transparently to local in-memory guard
+      }
+    }
+    return this.checkAndRemember(key, nowMs);
+  }
+
+  public clear(): void {
+    this.seen.clear();
+  }
+
+  public get size(): number {
+    return this.seen.size;
   }
 }
 
@@ -841,20 +899,33 @@ export function canAccessResource(params: {
 
 /**
  * Sliding-window Rate Limiter for API and authentication endpoints.
- * Memory-bounded: expired buckets are swept periodically and the key space is capped.
+ * - Memory-bounded and hardened against FIFO key-flood eviction (never evicts actively throttled buckets).
+ * - Supports optional Redis-backed distributed counters (`INCR` + `PEXPIRE`) with transparent in-memory fallback.
  */
 export class RateLimiter {
   private buckets = new Map<string, number[]>();
   private lastSweep = 0;
+  private redisAttachment: RedisStoreAttachment | null = null;
 
   constructor(
     private readonly windowMs: number,
     private readonly maxRequests: number,
-    private readonly maxKeys = 50000
-  ) {}
+    private readonly maxKeys = 50000,
+    redisAttachment?: RedisStoreAttachment
+  ) {
+    if (redisAttachment) this.redisAttachment = redisAttachment;
+  }
 
-  private sweep(nowMs: number): void {
-    if (nowMs - this.lastSweep < this.windowMs) return;
+  public attachRedis(attachment: RedisStoreAttachment | null): void {
+    this.redisAttachment = attachment;
+  }
+
+  public get limit(): number {
+    return this.maxRequests;
+  }
+
+  private sweep(nowMs: number, force = false): void {
+    if (!force && nowMs - this.lastSweep < this.windowMs) return;
     this.lastSweep = nowMs;
     const cutoff = nowMs - this.windowMs;
     for (const [key, timestamps] of this.buckets) {
@@ -862,6 +933,36 @@ export class RateLimiter {
         this.buckets.delete(key);
       }
     }
+  }
+
+  private evictNonBlockedKey(nowMs: number): boolean {
+    const cutoff = nowMs - this.windowMs;
+    let candidateKey: string | undefined;
+    let candidateCount = Number.POSITIVE_INFINITY;
+
+    for (const [k, timestamps] of this.buckets) {
+      let activeCount = 0;
+      for (let i = timestamps.length - 1; i >= 0; i--) {
+        if (timestamps[i] > cutoff) activeCount += 1;
+        else break;
+      }
+      if (activeCount === 0) {
+        this.buckets.delete(k);
+        return true;
+      }
+      // Never evict an actively saturated / rate-limited bucket via key-flooding
+      if (activeCount < this.maxRequests && activeCount < candidateCount) {
+        candidateCount = activeCount;
+        candidateKey = k;
+        if (activeCount === 1) break;
+      }
+    }
+
+    if (candidateKey !== undefined) {
+      this.buckets.delete(candidateKey);
+      return true;
+    }
+    return false;
   }
 
   public consume(key: string, nowMs = Date.now()): {
@@ -886,9 +987,19 @@ export class RateLimiter {
     }
 
     if (!this.buckets.has(key) && this.buckets.size >= this.maxKeys) {
-      // Evict the oldest inserted key to keep memory bounded under key-flooding attacks.
-      const oldestKey = this.buckets.keys().next().value;
-      if (oldestKey !== undefined) this.buckets.delete(oldestKey);
+      // Force full expired sweep first, then evict only the lowest-pressure non-blocked key.
+      this.sweep(nowMs, true);
+      if (this.buckets.size >= this.maxKeys) {
+        const evicted = this.evictNonBlockedKey(nowMs);
+        if (!evicted) {
+          // 100% of tracked keys are actively throttled — fail closed rather than clearing attackers
+          return {
+            allowed: false,
+            remaining: 0,
+            retryAfterSeconds: Math.max(1, Math.ceil(this.windowMs / 1000)),
+          };
+        }
+      }
     }
 
     activeTimestamps.push(nowMs);
@@ -900,9 +1011,73 @@ export class RateLimiter {
     };
   }
 
+  /**
+   * Async distributed consume using Redis `INCR` + `PEXPIRE` when Redis is enabled & connected,
+   * with transparent fallback to in-memory sliding-window accounting.
+   */
+  public async consumeAsync(
+    key: string,
+    nowMs = Date.now()
+  ): Promise<{
+    allowed: boolean;
+    remaining: number;
+    retryAfterSeconds: number;
+  }> {
+    const client = this.redisAttachment?.getClient();
+    if (client) {
+      const prefix = this.redisAttachment?.prefix || 'kore:rl';
+      const redisKey = `${prefix}:${key}`;
+      try {
+        const count = await client.incr(redisKey);
+        if (count === 1) {
+          await client.pexpire(redisKey, this.windowMs);
+        }
+        if (count > this.maxRequests) {
+          const ttlMs = await client.pttl(redisKey);
+          const effectiveTtlMs = ttlMs > 0 ? ttlMs : this.windowMs;
+          return {
+            allowed: false,
+            remaining: 0,
+            retryAfterSeconds: Math.max(1, Math.ceil(effectiveTtlMs / 1000)),
+          };
+        }
+        return {
+          allowed: true,
+          remaining: Math.max(0, this.maxRequests - count),
+          retryAfterSeconds: 0,
+        };
+      } catch {
+        // Fall back transparently to local in-memory limiter
+      }
+    }
+    return this.consume(key, nowMs);
+  }
+
   /** Clears a key (e.g. after a successful login). */
   public reset(key: string): void {
     this.buckets.delete(key);
+    const client = this.redisAttachment?.getClient();
+    if (client) {
+      const prefix = this.redisAttachment?.prefix || 'kore:rl';
+      void client.del(`${prefix}:${key}`).catch(() => undefined);
+    }
+  }
+
+  public async resetAsync(key: string): Promise<void> {
+    this.buckets.delete(key);
+    const client = this.redisAttachment?.getClient();
+    if (client) {
+      const prefix = this.redisAttachment?.prefix || 'kore:rl';
+      try {
+        await client.del(`${prefix}:${key}`);
+      } catch {
+        // ignore fallback error
+      }
+    }
+  }
+
+  public clear(): void {
+    this.buckets.clear();
   }
 
   public get size(): number {

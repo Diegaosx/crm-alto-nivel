@@ -3,6 +3,7 @@ import { ACTION_CATALOG, TRIGGER_CATALOG, WORKFLOW_RECIPES } from '@kore-base/sh
 import { crmS08Store, detectGoToLoop, isSafeHttpUrl } from '../db/crm-s08-store';
 import { dbRepo } from '../db/repository';
 import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
+import { createPublicRouteRateLimitMiddleware } from '../security/rate-limit-layers';
 
 function auditS08(
   req: CrmAuthenticatedRequest,
@@ -407,6 +408,7 @@ export function createCrmS08Router(requireAuth: RequestHandler): Router {
 // Public Inbound Workflow Webhook Receiver (/api/public/wf/:token)
 export function createPublicWorkflowWebhookRouter(): Router {
   const router = Router();
+  router.use(createPublicRouteRateLimitMiddleware('wf'));
 
   router.post('/:token', (req: Request & { rawBody?: Buffer }, res: Response) => {
     const rawBody =

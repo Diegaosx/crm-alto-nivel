@@ -1346,7 +1346,13 @@ export class CrmS09Store {
 
   public async generateContentAiWithLlm(
     locationId: string,
-    input: { kind: 'text' | 'image'; source: Exclude<ContentAiSource, 'all'>; prompt: string; variations?: number }
+    input: {
+      kind: 'text' | 'image';
+      source: Exclude<ContentAiSource, 'all'>;
+      prompt: string;
+      variations?: number;
+      skipSpendCharge?: boolean;
+    }
   ): Promise<CrmContentAiItem> {
     const item = this.generateContentAi(locationId, input);
     if (input.kind === 'text') {
@@ -1370,7 +1376,13 @@ export class CrmS09Store {
 
   public generateContentAi(
     locationId: string,
-    input: { kind: 'text' | 'image'; source: Exclude<ContentAiSource, 'all'>; prompt: string; variations?: number }
+    input: {
+      kind: 'text' | 'image';
+      source: Exclude<ContentAiSource, 'all'>;
+      prompt: string;
+      variations?: number;
+      skipSpendCharge?: boolean;
+    }
   ): CrmContentAiItem {
     this.ensureSeeded(locationId);
     const variations = Math.max(1, Math.min(5, Math.round(input.variations ?? 2)));
@@ -1392,7 +1404,9 @@ export class CrmS09Store {
       createdAt: new Date().toISOString(),
     };
     this.state.contentItems.unshift(item);
-    this.chargeAiUsage(locationId, input.kind === 'image' ? 5 : 1, `Content AI (${input.kind})`);
+    if (!input.skipSpendCharge) {
+      this.chargeAiUsage(locationId, input.kind === 'image' ? 5 : 1, `Content AI (${input.kind})`);
+    }
     this.flushSync();
     return item;
   }
@@ -1492,7 +1506,7 @@ export class CrmS09Store {
 
   public async generateStudioProject(
     locationId: string,
-    input: { prompt: string; assetType: AiStudioAssetType; title?: string }
+    input: { prompt: string; assetType: AiStudioAssetType; title?: string; skipSpendCharge?: boolean }
   ): Promise<CrmAiStudioProject> {
     this.ensureSeeded(locationId);
     const now = new Date().toISOString();
@@ -1577,7 +1591,9 @@ export class CrmS09Store {
     };
 
     this.state.studioProjects.unshift(project);
-    this.chargeAiUsage(locationId, 3, `AI Studio (${input.assetType}): ${title}`);
+    if (!input.skipSpendCharge) {
+      this.chargeAiUsage(locationId, 3, `AI Studio (${input.assetType}): ${title}`);
+    }
     this.flushSync();
     return project;
   }

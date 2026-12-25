@@ -3,6 +3,7 @@ import Redis from 'ioredis';
 import { Queue, Worker } from 'bullmq';
 import { env } from '../config/env';
 import { QueueJobRecord } from '@kore-base/shared';
+import type { RedisBackingClient } from '../security/crypto-shield';
 
 interface CacheEntry<T = unknown> {
   value: T;
@@ -218,6 +219,12 @@ class QueueAndCacheManager {
 
   public isKnownQueue(name: unknown): name is QueueJobRecord['queueName'] {
     return typeof name === 'string' && (this.queues as string[]).includes(name);
+  }
+
+  public getRedisClient(): RedisBackingClient | null {
+    return this.redisConnected && this.redisClient
+      ? (this.redisClient as unknown as RedisBackingClient)
+      : null;
   }
 
   public getCachedKeysCount(): number {

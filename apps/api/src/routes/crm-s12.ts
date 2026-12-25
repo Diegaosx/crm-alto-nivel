@@ -12,6 +12,10 @@ import {
   requireAgencyAccess,
   requireLocationAccess,
 } from '../security/crm-rbac';
+import {
+  createAiGuardMiddleware,
+  createResourceRateLimitMiddleware,
+} from '../security/rate-limit-layers';
 import { executeLlmPrompt } from '../services/llm-gateway';
 import { turboStaticBridge } from '../services/turbo-static-bridge';
 import { asyncHandler } from '../utils/async-handler';
@@ -752,6 +756,7 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
   router.get(
     '/agencies/:agencyId/settings/audit-logs/export.csv',
     requireAgencyAccess({ requireAdmin: true }),
+    createResourceRateLimitMiddleware('export'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       // C-03: Strictly filter exported audit logs to this agency and its locations
       const agencyId = req.crmAgency!.id;
@@ -1265,6 +1270,10 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
   router.post(
     '/agencies/:agencyId/ask-ai/threads/:threadId/messages',
     requireAgencyAccess({ requireAdmin: false }),
+    createAiGuardMiddleware({
+      endpointTag: 'agency_ask_ai',
+      estimatedCostCents: 1,
+    }),
     asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const start = Date.now();
       const agencyId = req.crmAgency!.id;

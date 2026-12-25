@@ -24,6 +24,7 @@ import {
   ReplayGuard,
   verifyWebhookSignature,
 } from '../security/crypto-shield';
+import { registerReplayGuardForRedis } from '../security/rate-limit-layers';
 import { isSafeOutboundUrlSync } from '../security/ssrf-guard';
 
 const STORE_FILE = path.join(env.DATA_DIR, 'crm-s08-store.json');
@@ -131,6 +132,7 @@ class CrmS08Store {
   private webhookReplayGuard = new ReplayGuard(300_000, 10_000);
 
   constructor() {
+    registerReplayGuardForRedis(this.webhookReplayGuard, 'kore:replay:wf_wh');
     this.loadFromDisk();
   }
 
@@ -176,7 +178,7 @@ class CrmS08Store {
 
   public resetForTest(clearDisk = false): void {
     this.state = emptyState();
-    this.webhookReplayGuard = new ReplayGuard(300_000, 10_000);
+    this.webhookReplayGuard.clear();
     if (clearDisk && fs.existsSync(STORE_FILE)) {
       try {
         fs.unlinkSync(STORE_FILE);
