@@ -10,7 +10,7 @@
 | Etapa | Escopo | Status | Tentativas | Commit SHA | Concluído em (UTC) |
 | :--- | :--- | :--- | :---: | :--- | :--- |
 | `SEC-01` | Guarda Monorepo, `asyncHandler` Express 4 (API+Web), Error Middleware e Shutdown Web | `completed` | 1 | `4e0ea8e` | `2026-12-25T05:35:45Z` |
-| `SEC-02` | Impersonation Seguro, Deny-by-Default API Keys, Revogação 2FA/`sid`, Pin Preferences e Dev Sandbox Opt-in | `pending` | 0 | — | — |
+| `SEC-02` | Impersonation Seguro, Deny-by-Default API Keys, Revogação 2FA/`sid`, Pin Preferences e Dev Sandbox Opt-in | `completed` | 1 | `6337b54` | `2026-12-25T05:49:10Z` |
 | `SEC-03` | Isolamento Audit Logs/Métricas, IDOR SSO Turbo-Static, Storage Privado, RBAC `onlyAssignedData`/Roles e Uploads | `pending` | 0 | — | — |
 | `SEC-04` | Faturas/Wallet/Contratos, Workflow Webhook Fail-Closed, SSRF Centralizado, XSS/Mass Assignment, Cripto e CSV | `pending` | 0 | — | — |
 | `SEC-05` | Rate Limiters em Camadas (Auth/Public/AI+Spending/Uploads/Exports/Webhooks), Redis Store e `TRUST_PROXY` | `pending` | 0 | — | — |
@@ -35,11 +35,11 @@
 - [x] Adicionar suíte `sec01-monorepo-async-safety.test.ts` e validar `npm run lint && npm test && npm run build`
 
 ### `SEC-02` — Autenticação, Impersonation, API Keys e Sessões
-- [ ] Blindar `POST /api/v1/auth/impersonate` e `/exit` (`requireInteractiveSession`, escopo de agência/location, bloqueio de `ADMIN`, `jti` + `ReplayGuard`, claim `act`)
-- [ ] Aplicar deny-by-default para `req.apiKey` fora de rotas com `requireScope` explícito + `requireInteractiveSession` em rotas sensíveis
-- [ ] Revogar sessões no `activateTotpMfa`/`disableTotpMfa` e emitir novo `sid` + rotação de cookies em troca de senha/2FA
-- [ ] Separar `pinnedLocationIds`/`defaultLocationId` em preferências de usuário (sem auto-criar `ACCOUNT_ADMIN`) e definir `OAUTH_DEV_SANDBOX`/`AUTH_DEV_TOKEN_PREVIEW` como `false` por padrão
-- [ ] Adicionar suíte `sec02-auth-impersonation-apikeys.test.ts` e validar `npm run lint && npm test && npm run build`
+- [x] Blindar `POST /api/v1/auth/impersonate` e `/exit` (`requireInteractiveSession`, escopo de agência/location, bloqueio de `ADMIN`, `jti` + `ReplayGuard`, claim `act`)
+- [x] Aplicar deny-by-default para `req.apiKey` fora de rotas com `requireScope` explícito + `requireInteractiveSession` em rotas sensíveis
+- [x] Revogar sessões no `activateTotpMfa`/`disableTotpMfa` e emitir novo `sid` + rotação de cookies em troca de senha/2FA
+- [x] Separar `pinnedLocationIds`/`defaultLocationId` em preferências de usuário (sem auto-criar `ACCOUNT_ADMIN`) e definir `OAUTH_DEV_SANDBOX`/`AUTH_DEV_TOKEN_PREVIEW` como `false` por padrão
+- [x] Adicionar suíte `sec02-auth-impersonation-apikeys.test.ts` e validar `npm run lint && npm test && npm run build`
 
 ### `SEC-03` — Isolamento Multi-Tenant, Audit Logs, RBAC e Storage
 - [ ] Persistir e filtrar `audit_logs` por `locationId`/`agencyId` e escopar `/api/dashboard/metrics` para não-`ADMIN`

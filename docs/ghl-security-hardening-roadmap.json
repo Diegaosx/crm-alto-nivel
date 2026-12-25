@@ -34,11 +34,11 @@
       "title": "Blindagem de Impersonation (Anti-Escalada/Cross-Tenant), Deny-by-Default em API Keys, Revogacao 2FA/sid, Pin Preferences e Dev Sandbox Opt-in",
       "severityScope": ["CRITICAL", "HIGH", "MEDIUM"],
       "findingIds": ["C-01", "C-02", "H-05", "M-05", "M-07-SANDBOX"],
-      "status": "pending",
-      "attempts": 0,
+      "status": "completed",
+      "attempts": 1,
       "lastError": null,
-      "commit": null,
-      "completedAt": null
+      "commit": "6337b54",
+      "completedAt": "2026-12-25T05:49:10Z"
     },
     {
       "id": "SEC-03-TENANT-ISOLATION-AUDIT-RBAC-STORAGE",
