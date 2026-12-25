@@ -87,13 +87,19 @@ class ObjectStorageService {
     }
 
     const ext = path.extname(check.sanitizedFilename).toLowerCase();
-    const storageKey = `${params.scope}_${Date.now()}_${crypto.randomBytes(6).toString('hex')}${ext}`;
+    // 128-bit cryptographic entropy for unguessable storage keys
+    const storageKey = `${params.scope}_${Date.now()}_${crypto.randomBytes(16).toString('hex')}${ext}`;
 
     if (this.isS3Configured()) {
       await this.putToS3(storageKey, params.buffer, params.mimeType);
-      const publicUrl = env.S3_PUBLIC_BASE_URL
-        ? `${env.S3_PUBLIC_BASE_URL}/${encodeS3Key(storageKey)}`
-        : this.buildPresignedGetUrl(storageKey, 7 * 86400);
+      // Only public avatars receive a direct public URL; private attachments are served exclusively
+      // via authenticated download endpoints (short-lived presigned URL or authorized stream).
+      const publicUrl =
+        params.scope === 'avatar'
+          ? env.S3_PUBLIC_BASE_URL
+            ? `${env.S3_PUBLIC_BASE_URL}/${encodeS3Key(storageKey)}`
+            : this.buildPresignedGetUrl(storageKey, 7 * 86400)
+          : '';
       return {
         storageKey,
         driver: 's3',
@@ -112,26 +118,37 @@ class ObjectStorageService {
     return {
       storageKey,
       driver: 'local',
-      publicUrl: `/api/public/uploads/${encodeURIComponent(storageKey)}`,
+      publicUrl:
+        params.scope === 'avatar' ? `/api/public/uploads/${encodeURIComponent(storageKey)}` : '',
       sizeBytes: params.buffer.length,
       sanitizedFilename: check.sanitizedFilename,
     };
   }
 
+  private isSafeStorageKey(storageKey: string): boolean {
+    if (!storageKey || storageKey === '.' || storageKey === '..' || storageKey.includes('..')) {
+      return false;
+    }
+    return /^[A-Za-z0-9._-]+$/.test(storageKey);
+  }
+
   public async deleteObject(storageKey: string, driver: StorageDriverId): Promise<void> {
-    if (!/^[A-Za-z0-9._-]+$/.test(storageKey)) return;
+    if (!this.isSafeStorageKey(storageKey)) return;
     if (driver === 's3' && this.isS3Configured()) {
       await this.deleteFromS3(storageKey).catch(() => undefined);
       return;
     }
-    const localPath = path.join(env.UPLOADS_DIR, storageKey);
-    await fs.promises.unlink(localPath).catch(() => undefined);
+    const resolvedDir = path.resolve(env.UPLOADS_DIR);
+    const candidate = path.resolve(resolvedDir, storageKey);
+    if (!candidate.startsWith(resolvedDir + path.sep)) return;
+    await fs.promises.unlink(candidate).catch(() => undefined);
   }
 
   public resolveLocalFilePath(storageKey: string): string | null {
-    if (!/^[A-Za-z0-9._-]+$/.test(storageKey)) return null;
-    const candidate = path.resolve(env.UPLOADS_DIR, storageKey);
-    if (!candidate.startsWith(path.resolve(env.UPLOADS_DIR))) return null;
+    if (!this.isSafeStorageKey(storageKey)) return null;
+    const resolvedDir = path.resolve(env.UPLOADS_DIR);
+    const candidate = path.resolve(resolvedDir, storageKey);
+    if (!candidate.startsWith(resolvedDir + path.sep)) return null;
     return fs.existsSync(candidate) ? candidate : null;
   }
 

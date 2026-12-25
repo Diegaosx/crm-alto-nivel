@@ -11,9 +11,29 @@ import {
 } from '@kore-base/shared';
 import { crmS04Store } from '../db/crm-s04-store';
 import { dbRepo } from '../db/repository';
-import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
+import {
+  CrmAuthenticatedRequest,
+  isRestrictedToAssignedData,
+  matchesAssignedUser,
+  requireLocationAccess,
+} from '../security/crm-rbac';
 
 const BULK_ACTION_SET = new Set<string>(CONTACT_BULK_ACTION_TYPES);
+
+function assignedFilterFor(req: CrmAuthenticatedRequest): string[] | undefined {
+  if (!isRestrictedToAssignedData(req) || !req.auth) return undefined;
+  return [req.auth.email, req.auth.sub];
+}
+
+function assertContactAccessible(req: CrmAuthenticatedRequest, res: Response, contactId: string): boolean {
+  if (!isRestrictedToAssignedData(req)) return true;
+  const contact = crmS04Store.getContactById(req.crmLocation!.id, contactId);
+  if (contact && !matchesAssignedUser(contact.assignedTo, req)) {
+    res.status(403).json({ error: 'Access restricted to assigned records only' });
+    return false;
+  }
+  return true;
+}
 
 function getReqLocale(req: CrmAuthenticatedRequest): Locale {
   const q = req.query?.locale;
@@ -89,7 +109,10 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
       const locId = req.crmLocation!.id;
       const dashboards = crmS04Store.listDashboards(locId);
       const metrics = crmS04Store.getDashboardMetrics(locId);
-      const tasks = crmS04Store.listTasks(locId);
+      const allTasks = crmS04Store.listTasks(locId);
+      const tasks = isRestrictedToAssignedData(req)
+        ? allTasks.filter((t) => matchesAssignedUser(t.assignedTo, req))
+        : allTasks;
       res.json({ dashboards, metrics, tasks });
     }
   );
@@ -222,6 +245,7 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
         tag: typeof req.query.tag === 'string' ? req.query.tag : undefined,
         source: typeof req.query.source === 'string' ? req.query.source : undefined,
         assignedTo: typeof req.query.assignedTo === 'string' ? req.query.assignedTo : undefined,
+        assignedToMatches: assignedFilterFor(req),
         sort: typeof req.query.sort === 'string' ? req.query.sort : undefined,
         order: req.query.order === 'asc' ? 'asc' : 'desc',
         page: Number(req.query.page) || 1,
@@ -236,9 +260,12 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     requireLocationAccess('contacts', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const start = Date.now();
+      const input = isRestrictedToAssignedData(req)
+        ? { ...(req.body ?? {}), assignedTo: req.auth!.email }
+        : req.body ?? {};
       const created = crmS04Store.createContact(
         req.crmLocation!.id,
-        req.body ?? {},
+        input,
         req.auth?.email ?? 'unknown'
       );
       auditS04(req, start, 'CONTACT_CREATED', req.originalUrl, { contactId: created.id });
@@ -258,6 +285,11 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
       if (!BULK_ACTION_SET.has(operation)) {
         res.status(400).json({ error: 'Invalid bulk action operation' });
         return;
+      }
+      if (isRestrictedToAssignedData(req)) {
+        for (const cid of contactIds) {
+          if (!assertContactAccessible(req, res, cid)) return;
+        }
       }
       const record = crmS04Store.runBulkAction(
         req.crmLocation!.id,
@@ -279,7 +311,7 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/contacts-export',
     requireLocationAccess('contacts', 'read'),
     (req: CrmAuthenticatedRequest, res: Response) => {
-      const csv = crmS04Store.exportContactsCsv(req.crmLocation!.id);
+      const csv = crmS04Store.exportContactsCsv(req.crmLocation!.id, assignedFilterFor(req));
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="contacts.csv"');
       res.send(csv);
@@ -292,6 +324,7 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     (req: CrmAuthenticatedRequest, res: Response) => {
       const result = crmS04Store.listContacts(req.crmLocation!.id, {
         onlyDeleted: true,
+        assignedToMatches: assignedFilterFor(req),
         pageSize: 100,
       });
       res.json({ items: result.items, total: result.total });
@@ -306,6 +339,11 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
       const ids = Array.isArray(req.body?.contactIds)
         ? (req.body.contactIds as string[]).filter((id) => typeof id === 'string')
         : [];
+      if (isRestrictedToAssignedData(req)) {
+        for (const cid of ids) {
+          if (!assertContactAccessible(req, res, cid)) return;
+        }
+      }
       const restoredCount = crmS04Store.restoreContacts(req.crmLocation!.id, ids);
       auditS04(req, start, 'CONTACTS_RESTORED', req.originalUrl, { restoredCount });
       res.json({ restoredCount });
@@ -316,6 +354,7 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/contacts/:contactId',
     requireLocationAccess('contacts', 'read'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      if (!assertContactAccessible(req, res, req.params.contactId)) return;
       const detail = crmS04Store.getContactDetail(req.crmLocation!.id, req.params.contactId);
       if (!detail) {
         res.status(404).json({ error: 'Contact not found' });
@@ -330,6 +369,16 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     requireLocationAccess('contacts', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const start = Date.now();
+      if (!assertContactAccessible(req, res, req.params.contactId)) return;
+      if (
+        isRestrictedToAssignedData(req) &&
+        typeof req.body?.assignedTo === 'string' &&
+        req.body.assignedTo.trim() &&
+        !matchesAssignedUser(req.body.assignedTo, req)
+      ) {
+        res.status(403).json({ error: 'Restricted users cannot reassign contacts to other users' });
+        return;
+      }
       const updated = crmS04Store.updateContact(
         req.crmLocation!.id,
         req.params.contactId,
@@ -350,6 +399,7 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     requireLocationAccess('contacts', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const start = Date.now();
+      if (!assertContactAccessible(req, res, req.params.contactId)) return;
       const count = crmS04Store.softDeleteContacts(req.crmLocation!.id, [req.params.contactId]);
       if (count === 0) {
         res.status(404).json({ error: 'Contact not found' });
@@ -364,6 +414,7 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/contacts/:contactId/notes',
     requireLocationAccess('contacts', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      if (!assertContactAccessible(req, res, req.params.contactId)) return;
       const note = crmS04Store.addContactNote(
         req.crmLocation!.id,
         req.params.contactId,
@@ -383,6 +434,7 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     requireLocationAccess('contacts', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const start = Date.now();
+      if (!assertContactAccessible(req, res, req.params.contactId)) return;
       const body = String(req.body?.body ?? '').trim();
       if (!body) {
         res.status(400).json({ error: 'Note body is required' });
@@ -411,6 +463,7 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     requireLocationAccess('contacts', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const start = Date.now();
+      if (!assertContactAccessible(req, res, req.params.contactId)) return;
       const ok = crmS04Store.deleteContactNote(
         req.crmLocation!.id,
         req.params.contactId,
@@ -432,6 +485,7 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/contacts/:contactId/messages',
     requireLocationAccess('contacts', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      if (!assertContactAccessible(req, res, req.params.contactId)) return;
       const channel = req.body?.channel || 'sms';
       const activity = crmS04Store.addContactMessage(
         req.crmLocation!.id,
@@ -538,7 +592,11 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     requireLocationAccess('contacts', 'read'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const status = typeof req.query.status === 'string' ? req.query.status : undefined;
-      res.json({ tasks: crmS04Store.listTasks(req.crmLocation!.id, status) });
+      const allTasks = crmS04Store.listTasks(req.crmLocation!.id, status);
+      const tasks = isRestrictedToAssignedData(req)
+        ? allTasks.filter((t) => matchesAssignedUser(t.assignedTo, req))
+        : allTasks;
+      res.json({ tasks });
     }
   );
 
@@ -546,9 +604,15 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/tasks',
     requireLocationAccess('contacts', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      if (isRestrictedToAssignedData(req) && typeof req.body?.contactId === 'string' && req.body.contactId) {
+        if (!assertContactAccessible(req, res, req.body.contactId)) return;
+      }
+      const input = isRestrictedToAssignedData(req)
+        ? { ...(req.body ?? {}), assignedTo: req.auth!.email }
+        : req.body ?? {};
       const task = crmS04Store.createTask(
         req.crmLocation!.id,
-        req.body ?? {},
+        input,
         req.auth?.email ?? 'unknown'
       );
       res.status(201).json({ task });
@@ -559,6 +623,13 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/tasks/:taskId',
     requireLocationAccess('contacts', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      if (isRestrictedToAssignedData(req)) {
+        const existing = crmS04Store.getTaskById(req.crmLocation!.id, req.params.taskId);
+        if (existing && !matchesAssignedUser(existing.assignedTo, req)) {
+          res.status(403).json({ error: 'Access restricted to assigned records only' });
+          return;
+        }
+      }
       const updated = crmS04Store.updateTask(
         req.crmLocation!.id,
         req.params.taskId,
@@ -576,6 +647,13 @@ export function createCrmS04Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/tasks/:taskId',
     requireLocationAccess('contacts', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      if (isRestrictedToAssignedData(req)) {
+        const existing = crmS04Store.getTaskById(req.crmLocation!.id, req.params.taskId);
+        if (existing && !matchesAssignedUser(existing.assignedTo, req)) {
+          res.status(403).json({ error: 'Access restricted to assigned records only' });
+          return;
+        }
+      }
       const ok = crmS04Store.deleteTask(req.crmLocation!.id, req.params.taskId);
       if (!ok) {
         res.status(404).json({ error: 'Task not found' });

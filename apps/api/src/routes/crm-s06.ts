@@ -10,9 +10,39 @@ import {
 } from '@kore-base/shared';
 import { crmS06Store } from '../db/crm-s06-store';
 import { dbRepo } from '../db/repository';
-import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
+import {
+  CrmAuthenticatedRequest,
+  isRestrictedToAssignedData,
+  matchesAssignedUser,
+  requireLocationAccess,
+} from '../security/crm-rbac';
 
 const BULK_OP_SET = new Set<string>(CONVERSATION_BULK_OPERATIONS);
+
+function assignedFilterFor(req: CrmAuthenticatedRequest): string[] | undefined {
+  if (!isRestrictedToAssignedData(req) || !req.auth) return undefined;
+  return [req.auth.email, req.auth.sub];
+}
+
+function assertThreadAccessible(req: CrmAuthenticatedRequest, res: Response, threadId: string): boolean {
+  if (!isRestrictedToAssignedData(req)) return true;
+  const found = crmS06Store.getThreadWithMessages(req.crmLocation!.id, threadId);
+  if (found && !matchesAssignedUser(found.thread.assignedTo, req)) {
+    res.status(403).json({ error: 'Access restricted to assigned records only' });
+    return false;
+  }
+  return true;
+}
+
+function assertManualActionAccessible(req: CrmAuthenticatedRequest, res: Response, id: string): boolean {
+  if (!isRestrictedToAssignedData(req)) return true;
+  const item = crmS06Store.getManualActionById(req.crmLocation!.id, id);
+  if (item && !matchesAssignedUser(item.assignedTo, req)) {
+    res.status(403).json({ error: 'Access restricted to assigned records only' });
+    return false;
+  }
+  return true;
+}
 const VALID_OUTCOMES = new Set<ManualActionOutcome>([
   'pending',
   'answered',
@@ -60,7 +90,7 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/conversations/analytics',
     requireLocationAccess('conversations', 'read'),
     (req: CrmAuthenticatedRequest, res: Response) => {
-      res.json({ analytics: crmS06Store.getAnalytics(req.crmLocation!.id) });
+      res.json({ analytics: crmS06Store.getAnalytics(req.crmLocation!.id, assignedFilterFor(req)) });
     }
   );
 
@@ -106,8 +136,9 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
         body,
         authorName: req.auth?.email ?? 'Team Member',
         authorEmail: req.auth?.email ?? undefined,
-        assignedTo:
-          typeof req.body?.assignedTo === 'string'
+        assignedTo: isRestrictedToAssignedData(req)
+          ? req.auth!.email
+          : typeof req.body?.assignedTo === 'string'
             ? req.body.assignedTo
             : req.auth?.email ?? null,
       });
@@ -132,6 +163,11 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
       const threadIds = Array.isArray(req.body?.threadIds)
         ? (req.body.threadIds as string[]).filter((id) => typeof id === 'string')
         : [];
+      if (isRestrictedToAssignedData(req)) {
+        for (const tid of threadIds) {
+          if (!assertThreadAccessible(req, res, tid)) return;
+        }
+      }
       const result = crmS06Store.runBulkThreadOperation(
         req.crmLocation!.id,
         op,
@@ -153,6 +189,7 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/conversations',
     requireLocationAccess('conversations', 'read'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      const restricted = assignedFilterFor(req);
       const threads = crmS06Store.listThreads(req.crmLocation!.id, {
         scope: (typeof req.query.scope === 'string' ? req.query.scope : 'team_inbox') as InboxScope,
         quickTab: (typeof req.query.quickTab === 'string'
@@ -162,11 +199,16 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
         channel: typeof req.query.channel === 'string' ? req.query.channel : undefined,
         direction: typeof req.query.direction === 'string' ? req.query.direction : undefined,
         assignedTo: typeof req.query.assignedTo === 'string' ? req.query.assignedTo : undefined,
+        assignedToMatches: restricted,
         slaStatus: typeof req.query.slaStatus === 'string' ? req.query.slaStatus : undefined,
         tag: typeof req.query.tag === 'string' ? req.query.tag : undefined,
         currentUserEmail: req.auth?.email,
       });
-      const allForCounts = crmS06Store.listThreads(req.crmLocation!.id, { scope: 'all', quickTab: 'all' });
+      const allForCounts = crmS06Store.listThreads(req.crmLocation!.id, {
+        scope: 'all',
+        quickTab: 'all',
+        assignedToMatches: restricted,
+      });
       res.json({
         threads,
         counts: {
@@ -183,6 +225,7 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/conversations/:threadId',
     requireLocationAccess('conversations', 'read'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      if (!assertThreadAccessible(req, res, req.params.threadId)) return;
       const found = crmS06Store.getThreadWithMessages(req.crmLocation!.id, req.params.threadId);
       if (!found) {
         res.status(404).json({ error: 'Conversation thread not found' });
@@ -196,6 +239,7 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/conversations/:threadId',
     requireLocationAccess('conversations', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      if (!assertThreadAccessible(req, res, req.params.threadId)) return;
       const updated = crmS06Store.updateThread(
         req.crmLocation!.id,
         req.params.threadId,
@@ -213,6 +257,7 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/conversations/:threadId',
     requireLocationAccess('conversations', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      if (!assertThreadAccessible(req, res, req.params.threadId)) return;
       const ok = crmS06Store.deleteThread(req.crmLocation!.id, req.params.threadId);
       if (!ok) {
         res.status(404).json({ error: 'Conversation thread not found' });
@@ -227,6 +272,7 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
     requireLocationAccess('conversations', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const start = Date.now();
+      if (!assertThreadAccessible(req, res, req.params.threadId)) return;
       const body = String(req.body?.body || '').trim();
       if (!body) {
         res.status(400).json({ error: 'Message body is required' });
@@ -266,6 +312,7 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/conversations/:threadId/ai-suggest',
     requireLocationAccess('conversations', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      if (!assertThreadAccessible(req, res, req.params.threadId)) return;
       const found = crmS06Store.getThreadWithMessages(req.crmLocation!.id, req.params.threadId);
       if (!found) {
         res.status(404).json({ error: 'Conversation thread not found' });
@@ -289,11 +336,14 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/manual-actions',
     requireLocationAccess('conversations', 'read'),
     (req: CrmAuthenticatedRequest, res: Response) => {
-      const items = crmS06Store.listManualActions(req.crmLocation!.id, {
+      const allItems = crmS06Store.listManualActions(req.crmLocation!.id, {
         workflow: typeof req.query.workflow === 'string' ? req.query.workflow : undefined,
         assignee: typeof req.query.assignee === 'string' ? req.query.assignee : undefined,
         type: typeof req.query.type === 'string' ? req.query.type : undefined,
       });
+      const items = isRestrictedToAssignedData(req)
+        ? allItems.filter((item) => matchesAssignedUser(item.assignedTo, req))
+        : allItems;
       res.json({ manualActions: items });
     }
   );
@@ -306,7 +356,9 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
         workflowName: String(req.body?.workflowName || 'Manual Outreach'),
         contactName: String(req.body?.contactName || 'Contact'),
         contactPhone: String(req.body?.contactPhone || ''),
-        assignedTo: String(req.body?.assignedTo || req.auth?.email || 'sales@crm.local'),
+        assignedTo: isRestrictedToAssignedData(req)
+          ? req.auth!.email
+          : String(req.body?.assignedTo || req.auth?.email || 'sales@crm.local'),
         type: (req.body?.type === 'sms' ? 'sms' : 'call') as ManualActionType,
         notes: typeof req.body?.notes === 'string' ? req.body.notes : '',
       });
@@ -318,6 +370,7 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/manual-actions/:id',
     requireLocationAccess('conversations', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      if (!assertManualActionAccessible(req, res, req.params.id)) return;
       const statusRaw = req.body?.status as ManualActionOutcome | undefined;
       if (statusRaw && !VALID_OUTCOMES.has(statusRaw)) {
         res.status(400).json({ error: 'Invalid manual action status' });
@@ -340,6 +393,7 @@ export function createCrmS06Router(requireAuth: RequestHandler): Router {
     requireLocationAccess('conversations', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const start = Date.now();
+      if (!assertManualActionAccessible(req, res, req.params.id)) return;
       if (!crmS06Store.deleteManualAction(req.crmLocation!.id, req.params.id)) {
         res.status(404).json({ error: 'Manual action not found' });
         return;

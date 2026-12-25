@@ -396,8 +396,8 @@ async function startServer() {
   app.get('/healthz', healthHandler);
   app.get('/api/health', healthHandler);
 
-  // Larger JSON body limit exclusively for Base64-encoded file uploads (/api/storage/upload)
-  const uploadJsonParser = express.json({ limit: '8mb' });
+  // Larger JSON body limit exclusively for Base64-encoded file uploads (/api/storage/upload and media-storage/upload)
+  const uploadJsonParser = express.json({ limit: '15mb' });
   const defaultJsonParser = express.json({
     limit: '256kb',
     verify: (req, _res, buf) => {
@@ -406,7 +406,10 @@ async function startServer() {
   });
 
   app.use((req, res, next) => {
-    if (req.path === '/api/storage/upload') {
+    if (
+      req.path === '/api/storage/upload' ||
+      /^\/api\/v1\/locations\/[^/]+\/media-storage\/upload$/.test(req.path)
+    ) {
       uploadJsonParser(req, res, next);
       return;
     }
@@ -535,12 +538,22 @@ async function startServer() {
   app.get('/api/public/uploads/:key', (req: Request, res: Response) => {
     const storageKey = String(req.params.key || '');
     const record = dbRepo.findStoredFileByKey(storageKey);
+    if (!record) {
+      res.status(404).json({ error: 'Object not found' });
+      return;
+    }
+    // Strictly restrict public unauthenticated delivery to public avatars only.
+    // Private attachments MUST be fetched via GET /api/storage/files/:id/download with authentication + RBAC.
+    if (record.scope !== 'avatar') {
+      res.status(403).json({ error: 'Private attachments require authenticated download' });
+      return;
+    }
     const localPath = storageService.resolveLocalFilePath(storageKey);
     if (!localPath) {
       res.status(404).json({ error: 'Object not found' });
       return;
     }
-    const mimeType = record?.mimeType || 'application/octet-stream';
+    const mimeType = record.mimeType || 'application/octet-stream';
     const isInlineImage = mimeType.startsWith('image/');
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
@@ -550,7 +563,7 @@ async function startServer() {
       'Content-Disposition',
       isInlineImage
         ? 'inline'
-        : `attachment; filename="${(record?.originalName || storageKey).replace(/"/g, '')}"`
+        : `attachment; filename="${(record.originalName || storageKey).replace(/"/g, '')}"`
     );
     res.setHeader('Cache-Control', 'public, max-age=86400');
     res.sendFile(localPath);
@@ -1642,13 +1655,18 @@ async function startServer() {
     (req: AuthenticatedRequest, res: Response) => {
       const requested = Number(req.query.days);
       const days = requested === 7 || requested === 14 ? requested : 30;
-      const cacheKey = `dashboard:summary:${days}`;
+      const isAdmin = req.auth!.role === UserRole.ADMIN;
+      const cacheKey = isAdmin
+        ? `dashboard:summary:admin:${days}`
+        : `dashboard:summary:user:${req.auth!.sub}:${days}`;
       const cached = queueCacheManager.getCache(cacheKey);
       if (cached) {
         res.json(cached);
         return;
       }
-      const summary = dbRepo.getDashboardSummary(days);
+      const summary = isAdmin
+        ? dbRepo.getDashboardSummary(days)
+        : dbRepo.getScopedDashboardSummary(req.auth!.sub, days);
       queueCacheManager.setCache(cacheKey, summary, 30);
       res.json(summary);
     }
@@ -2423,6 +2441,7 @@ async function startServer() {
       const orgId = String(req.params.orgId);
       const targetUserId = String(req.params.userId);
       const myRole = dbRepo.getOrganizationRole(orgId, req.auth!.sub);
+      const targetRole = dbRepo.getOrganizationRole(orgId, targetUserId);
       const allowed =
         req.auth!.role === UserRole.ADMIN ||
         myRole === 'owner' ||
@@ -2430,6 +2449,15 @@ async function startServer() {
         targetUserId === req.auth!.sub;
       if (!allowed) {
         res.status(403).json({ error: 'Forbidden' });
+        return;
+      }
+      // L-02: An organization admin (non-owner) must never be able to remove an organization owner.
+      if (
+        targetRole === 'owner' &&
+        req.auth!.role !== UserRole.ADMIN &&
+        myRole !== 'owner'
+      ) {
+        res.status(403).json({ error: 'Only an organization owner or system admin can remove an owner' });
         return;
       }
       try {
@@ -2677,6 +2705,50 @@ async function startServer() {
         res.status(400).json({ error: msg });
       }
     })
+  );
+
+  app.get(
+    '/api/storage/files/:id/download',
+    ...requireScopedAuth('storage:write'),
+    (req: AuthenticatedRequest, res: Response) => {
+      const fileId = String(req.params.id || '');
+      const record = dbRepo.findStoredFileById(fileId);
+      if (!record) {
+        res.status(404).json({ error: 'File not found' });
+        return;
+      }
+      if (
+        !canAccessResource({
+          actorRole: req.auth!.role,
+          actorId: req.auth!.sub,
+          requiredRole: UserRole.CLIENT,
+          resourceOwnerId: record.ownerId,
+        })
+      ) {
+        res.status(403).json({ error: 'Forbidden' });
+        return;
+      }
+
+      if (record.driver === 's3' && storageService.isS3Configured()) {
+        const shortSignedUrl = storageService.buildPresignedGetUrl(record.storageKey, 60);
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.redirect(302, shortSignedUrl);
+        return;
+      }
+
+      const localPath = storageService.resolveLocalFilePath(record.storageKey);
+      if (!localPath) {
+        res.status(404).json({ error: 'Object not found on storage backend' });
+        return;
+      }
+      const safeName = (record.originalName || record.storageKey).replace(/["\r\n]/g, '');
+      res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('Content-Type', record.mimeType || 'application/octet-stream');
+      res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+      res.sendFile(localPath);
+    }
   );
 
   app.delete(

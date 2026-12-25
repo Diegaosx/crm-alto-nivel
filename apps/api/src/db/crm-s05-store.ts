@@ -560,14 +560,26 @@ class CrmS05Store {
   // ==========================================================================
   // OPPORTUNITIES
   // ==========================================================================
+  public getOpportunityById(locationId: string, oppId: string): CrmOpportunity | null {
+    this.ensureSeededForLocation(locationId);
+    const found = this.state.opportunities.find(
+      (o) => o.locationId === locationId && o.id === oppId && o.deletedAt === null
+    );
+    return found ? structuredClone(found) : null;
+  }
+
   public listOpportunities(
     locationId: string,
-    query: { pipelineId?: string; status?: string; search?: string; sort?: string } = {}
+    query: { pipelineId?: string; status?: string; search?: string; sort?: string; assignedToMatches?: string[] } = {}
   ): CrmOpportunity[] {
     this.ensureSeededForLocation(locationId);
     let items = this.state.opportunities.filter(
       (o) => o.locationId === locationId && o.deletedAt === null
     );
+    if (query.assignedToMatches && query.assignedToMatches.length > 0) {
+      const allowedOwners = new Set(query.assignedToMatches.map((v) => v.trim().toLowerCase()).filter(Boolean));
+      items = items.filter((o) => allowedOwners.has((o.assignedTo || '').trim().toLowerCase()));
+    }
     if (query.pipelineId) items = items.filter((o) => o.pipelineId === query.pipelineId);
     if (query.status && query.status !== 'all') {
       items = items.filter((o) => o.status === query.status);
@@ -740,7 +752,8 @@ class CrmS05Store {
     locationId: string,
     pipelineId?: string,
     period = 'current_month',
-    quotaCents = 3500000
+    quotaCents = 3500000,
+    assignedToMatches?: string[]
   ): CrmOpportunityForecast {
     this.ensureSeededForLocation(locationId);
     const pipelines = this.listPipelines(locationId);
@@ -748,8 +761,16 @@ class CrmS05Store {
       pipelines.find((p) => p.id === pipelineId) ??
       pipelines.find((p) => p.isDefault) ??
       pipelines[0];
+    const allowedOwners =
+      assignedToMatches && assignedToMatches.length > 0
+        ? new Set(assignedToMatches.map((v) => v.trim().toLowerCase()).filter(Boolean))
+        : null;
     const opps = this.state.opportunities.filter(
-      (o) => o.locationId === locationId && o.deletedAt === null && (!pip || o.pipelineId === pip.id)
+      (o) =>
+        o.locationId === locationId &&
+        o.deletedAt === null &&
+        (!pip || o.pipelineId === pip.id) &&
+        (!allowedOwners || allowedOwners.has((o.assignedTo || '').trim().toLowerCase()))
     );
 
     const stageProbMap = new Map<string, number>();
@@ -816,8 +837,8 @@ class CrmS05Store {
     };
   }
 
-  public exportOpportunitiesCsv(locationId: string): string {
-    const items = this.listOpportunities(locationId);
+  public exportOpportunitiesCsv(locationId: string, assignedToMatches?: string[]): string {
+    const items = this.listOpportunities(locationId, { assignedToMatches });
     const header = ['Title', 'Status', 'Value', 'Currency', 'Business Name', 'Contact', 'Source', 'Assigned To', 'Expected Close'];
     const rows = items.map((o) =>
       [
@@ -1007,9 +1028,21 @@ class CrmS05Store {
     return true;
   }
 
-  public listAppointments(locationId: string, filter?: string): CrmAppointment[] {
+  public getAppointmentById(locationId: string, apptId: string): CrmAppointment | null {
+    this.ensureSeededForLocation(locationId);
+    const found = this.state.appointments.find(
+      (a) => a.locationId === locationId && a.id === apptId
+    );
+    return found ? structuredClone(found) : null;
+  }
+
+  public listAppointments(locationId: string, filter?: string, assignedToMatches?: string[]): CrmAppointment[] {
     this.ensureSeededForLocation(locationId);
     let items = this.state.appointments.filter((a) => a.locationId === locationId);
+    if (assignedToMatches && assignedToMatches.length > 0) {
+      const allowedOwners = new Set(assignedToMatches.map((v) => v.trim().toLowerCase()).filter(Boolean));
+      items = items.filter((a) => allowedOwners.has((a.assignedTo || '').trim().toLowerCase()));
+    }
     const nowIso = new Date().toISOString();
     if (filter === 'upcoming') {
       items = items.filter((a) => a.status !== 'cancelled' && a.endTime >= nowIso.slice(0, 10));
@@ -1112,8 +1145,8 @@ class CrmS05Store {
     return slots;
   }
 
-  public exportAppointmentsCsv(locationId: string): string {
-    const items = this.listAppointments(locationId);
+  public exportAppointmentsCsv(locationId: string, assignedToMatches?: string[]): string {
+    const items = this.listAppointments(locationId, undefined, assignedToMatches);
     const header = ['Title', 'Contact', 'Email', 'Status', 'Start Time', 'End Time', 'Calendar', 'Owner'];
     const rows = items.map((a) =>
       [a.title, a.contactName, a.contactEmail, a.status, a.startTime, a.endTime, a.calendarName, a.assignedTo]

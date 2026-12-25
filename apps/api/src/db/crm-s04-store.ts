@@ -505,6 +505,7 @@ class CrmS04Store {
       tag?: string;
       source?: string;
       assignedTo?: string;
+      assignedToMatches?: string[];
       includeDeleted?: boolean;
       onlyDeleted?: boolean;
       sort?: string;
@@ -558,6 +559,10 @@ class CrmS04Store {
     if (query.assignedTo && query.assignedTo !== 'all') {
       const owner = query.assignedTo.toLowerCase();
       list = list.filter((c) => c.assignedTo.toLowerCase() === owner);
+    }
+    if (query.assignedToMatches && query.assignedToMatches.length > 0) {
+      const allowedOwners = new Set(query.assignedToMatches.map((v) => v.trim().toLowerCase()).filter(Boolean));
+      list = list.filter((c) => allowedOwners.has(c.assignedTo.trim().toLowerCase()));
     }
 
     const sortDir = query.order === 'asc' ? 1 : -1;
@@ -987,8 +992,8 @@ class CrmS04Store {
       .map((b) => structuredClone(b));
   }
 
-  public exportContactsCsv(locationId: string): string {
-    const { items } = this.listContacts(locationId, { page: 1, pageSize: 100 });
+  public exportContactsCsv(locationId: string, assignedToMatches?: string[]): string {
+    const { items } = this.listContacts(locationId, { page: 1, pageSize: 100, assignedToMatches });
     const header = ['First Name', 'Last Name', 'Email', 'Phone', 'Business Name', 'Source', 'Tags', 'Assigned To', 'City', 'State', 'Country', 'Lead Score'];
     const rows = items.map((c) =>
       [
@@ -1067,6 +1072,22 @@ class CrmS04Store {
   // ==========================================================================
   // TASKS
   // ==========================================================================
+  public getContactById(locationId: string, contactId: string): CrmContact | null {
+    this.ensureSeededForLocation(locationId);
+    const contact = this.state.contacts.find(
+      (c) => c.locationId === locationId && c.id === contactId
+    );
+    return contact ? structuredClone(contact) : null;
+  }
+
+  public getTaskById(locationId: string, taskId: string): CrmContactTask | null {
+    this.ensureSeededForLocation(locationId);
+    const task = this.state.tasks.find(
+      (t) => t.locationId === locationId && t.id === taskId
+    );
+    return task ? structuredClone(task) : null;
+  }
+
   public listTasks(locationId: string, status?: string): CrmContactTask[] {
     this.ensureSeededForLocation(locationId);
     let items = this.state.tasks.filter((t) => t.locationId === locationId);

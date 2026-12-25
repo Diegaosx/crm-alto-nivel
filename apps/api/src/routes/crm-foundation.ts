@@ -23,8 +23,10 @@ import { ReplayGuard, sanitizeInput } from '../security/crypto-shield';
 import { asyncHandler } from '../utils/async-handler';
 import {
   CrmAuthenticatedRequest,
+  isSiteOwnedByLocation,
   requireAgencyAccess,
   requireLocationAccess,
+  resolveAllowedParentOrigin,
 } from '../security/crm-rbac';
 import {
   TurboStaticBridgeError,
@@ -94,6 +96,8 @@ function auditCrm(
     status: entry.status,
     ipAddress: getClientIp(req),
     latencyMs: Math.max(1, Date.now() - start),
+    agencyId: req.crmAgency?.id ?? req.crmLocation?.agencyId ?? null,
+    locationId: req.crmLocation?.id ?? null,
     metadata: entry.metadata ?? {},
   });
 }
@@ -444,6 +448,42 @@ export function createCrmFoundationRouter(requireAuth: RequestHandler): Router {
         res.status(400).json({ error: 'Valid userId and agency role are required' });
         return;
       }
+      if (!dbRepo.findUserById(userId)) {
+        res.status(404).json({ error: 'Target user not found' });
+        return;
+      }
+
+      const roleRank = (r: CrmAgencyRole | null | undefined): number =>
+        r === 'agency_owner' ? 3 : r === 'agency_admin' ? 2 : r === 'agency_user' ? 1 : 0;
+      const isSystemAdmin = req.auth!.role === UserRole.ADMIN;
+      const actorRank = isSystemAdmin
+        ? 4
+        : req.crmAgency!.ownerUserId === req.auth!.sub
+          ? 3
+          : roleRank(req.crmAgencyMember?.role);
+      const targetCurrentMember = crmStore.getAgencyMember(req.crmAgency!.id, userId);
+      const targetCurrentRank =
+        req.crmAgency!.ownerUserId === userId ? 3 : roleRank(targetCurrentMember?.role);
+      const requestedRank = roleRank(roleRaw);
+
+      if (!isSystemAdmin) {
+        // Prevent agency_admin from granting agency_owner or escalating above own rank
+        if (requestedRank > actorRank || (roleRaw === 'agency_owner' && actorRank < 3)) {
+          res.status(403).json({ error: 'Cannot assign an agency role higher than your own privileges' });
+          return;
+        }
+        // Prevent self-escalation
+        if (userId === req.auth!.sub && requestedRank > targetCurrentRank) {
+          res.status(403).json({ error: 'Self role escalation is forbidden' });
+          return;
+        }
+        // Prevent modifying/demoting a member with higher rank (e.g., agency_admin modifying agency_owner)
+        if (targetCurrentRank > actorRank) {
+          res.status(403).json({ error: 'Cannot modify an agency member with higher privileges' });
+          return;
+        }
+      }
+
       const member = crmStore.upsertAgencyMember(req.crmAgency!.id, userId, roleRaw);
       res.status(201).json({ member });
     }
@@ -606,15 +646,26 @@ export function createCrmFoundationRouter(requireAuth: RequestHandler): Router {
     requireLocationAccess('settings', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const start = Date.now();
-      crmStore.softDeleteLocation(req.crmLocation!.id);
+      const loc = req.crmLocation!;
+      const agency = crmStore.getAgencyById(loc.agencyId);
+      const isAgencyPrivileged =
+        req.auth!.role === UserRole.ADMIN ||
+        agency?.ownerUserId === req.auth!.sub ||
+        req.crmAgencyMember?.role === 'agency_owner' ||
+        req.crmAgencyMember?.role === 'agency_admin';
+      if (!isAgencyPrivileged) {
+        res.status(403).json({ error: 'Only agency administrators or system admins can delete a location' });
+        return;
+      }
+      crmStore.softDeleteLocation(loc.id);
       auditCrm(req, start, {
         action: 'LOCATION_DELETED',
         category: 'crm',
-        resource: `/api/v1/locations/${req.crmLocation!.id}`,
+        resource: `/api/v1/locations/${loc.id}`,
         status: 'warning',
-        metadata: { locationId: req.crmLocation!.id },
+        metadata: { locationId: loc.id, agencyId: loc.agencyId },
       });
-      res.json({ deleted: true, locationId: req.crmLocation!.id });
+      res.json({ deleted: true, locationId: loc.id });
     }
   );
 
@@ -639,8 +690,42 @@ export function createCrmFoundationRouter(requireAuth: RequestHandler): Router {
         res.status(400).json({ error: 'Valid userId and role are required' });
         return;
       }
+      if (!dbRepo.findUserById(userId)) {
+        res.status(404).json({ error: 'Target user not found' });
+        return;
+      }
+
+      const loc = req.crmLocation!;
+      const agency = crmStore.getAgencyById(loc.agencyId);
+      const isAgencyPrivileged =
+        req.auth!.role === UserRole.ADMIN ||
+        agency?.ownerUserId === req.auth!.sub ||
+        req.crmAgencyMember?.role === 'agency_owner' ||
+        req.crmAgencyMember?.role === 'agency_admin';
+      const actorLocRole = req.crmLocationMember?.role;
+
+      if (!isAgencyPrivileged) {
+        if (actorLocRole !== 'ACCOUNT_ADMIN' && roleRaw === 'ACCOUNT_ADMIN') {
+          res.status(403).json({ error: 'Cannot assign ACCOUNT_ADMIN without admin privileges' });
+          return;
+        }
+        if (userId === req.auth!.sub && roleRaw === 'ACCOUNT_ADMIN' && actorLocRole !== 'ACCOUNT_ADMIN') {
+          res.status(403).json({ error: 'Self role escalation is forbidden' });
+          return;
+        }
+        const targetAgencyMember = crmStore.getAgencyMember(loc.agencyId, userId);
+        if (
+          agency?.ownerUserId === userId ||
+          targetAgencyMember?.role === 'agency_owner' ||
+          targetAgencyMember?.role === 'agency_admin'
+        ) {
+          res.status(403).json({ error: 'Cannot modify an agency administrator membership from sub-account scope' });
+          return;
+        }
+      }
+
       const member = crmStore.upsertLocationMember({
-        locationId: req.crmLocation!.id,
+        locationId: loc.id,
         userId,
         role: roleRaw,
         permissions:
@@ -661,7 +746,8 @@ export function createCrmFoundationRouter(requireAuth: RequestHandler): Router {
     '/locations/:locationId/members/:memberId',
     requireLocationAccess('settings', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
-      const target = crmStore.getLocationMemberById(req.crmLocation!.id, req.params.memberId);
+      const loc = req.crmLocation!;
+      const target = crmStore.getLocationMemberById(loc.id, req.params.memberId);
       if (!target) {
         res.status(404).json({ error: 'Location member not found' });
         return;
@@ -670,8 +756,49 @@ export function createCrmFoundationRouter(requireAuth: RequestHandler): Router {
         typeof req.body?.role === 'string' && VALID_LOCATION_ROLES.has(req.body.role as CrmLocationRole)
           ? (req.body.role as CrmLocationRole)
           : target.role;
+
+      const agency = crmStore.getAgencyById(loc.agencyId);
+      const isAgencyPrivileged =
+        req.auth!.role === UserRole.ADMIN ||
+        agency?.ownerUserId === req.auth!.sub ||
+        req.crmAgencyMember?.role === 'agency_owner' ||
+        req.crmAgencyMember?.role === 'agency_admin';
+      const actorLocRole = req.crmLocationMember?.role;
+
+      if (!isAgencyPrivileged) {
+        if (actorLocRole !== 'ACCOUNT_ADMIN' && nextRole === 'ACCOUNT_ADMIN') {
+          res.status(403).json({ error: 'Cannot escalate role to ACCOUNT_ADMIN' });
+          return;
+        }
+        if (
+          target.userId === req.auth!.sub &&
+          (nextRole === 'ACCOUNT_ADMIN' && actorLocRole !== 'ACCOUNT_ADMIN')
+        ) {
+          res.status(403).json({ error: 'Self role escalation is forbidden' });
+          return;
+        }
+        if (
+          target.userId === req.auth!.sub &&
+          actorLocRole === 'ACCOUNT_USER' &&
+          req.body?.onlyAssignedData === false &&
+          req.crmLocationMember?.onlyAssignedData === true
+        ) {
+          res.status(403).json({ error: 'Cannot disable own onlyAssignedData restriction' });
+          return;
+        }
+        const targetAgencyMember = crmStore.getAgencyMember(loc.agencyId, target.userId);
+        if (
+          agency?.ownerUserId === target.userId ||
+          targetAgencyMember?.role === 'agency_owner' ||
+          targetAgencyMember?.role === 'agency_admin'
+        ) {
+          res.status(403).json({ error: 'Cannot modify an agency administrator membership from sub-account scope' });
+          return;
+        }
+      }
+
       const updated = crmStore.upsertLocationMember({
-        locationId: req.crmLocation!.id,
+        locationId: loc.id,
         userId: target.userId,
         role: nextRole,
         permissions:
@@ -694,7 +821,30 @@ export function createCrmFoundationRouter(requireAuth: RequestHandler): Router {
     '/locations/:locationId/members/:memberId',
     requireLocationAccess('settings', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
-      const removed = crmStore.removeLocationMember(req.crmLocation!.id, req.params.memberId);
+      const loc = req.crmLocation!;
+      const target = crmStore.getLocationMemberById(loc.id, req.params.memberId);
+      if (!target) {
+        res.status(404).json({ error: 'Location member not found' });
+        return;
+      }
+      const agency = crmStore.getAgencyById(loc.agencyId);
+      const isAgencyPrivileged =
+        req.auth!.role === UserRole.ADMIN ||
+        agency?.ownerUserId === req.auth!.sub ||
+        req.crmAgencyMember?.role === 'agency_owner' ||
+        req.crmAgencyMember?.role === 'agency_admin';
+      if (!isAgencyPrivileged) {
+        const targetAgencyMember = crmStore.getAgencyMember(loc.agencyId, target.userId);
+        if (
+          agency?.ownerUserId === target.userId ||
+          targetAgencyMember?.role === 'agency_owner' ||
+          targetAgencyMember?.role === 'agency_admin'
+        ) {
+          res.status(403).json({ error: 'Cannot remove an agency administrator from sub-account scope' });
+          return;
+        }
+      }
+      const removed = crmStore.removeLocationMember(loc.id, req.params.memberId);
       if (!removed) {
         res.status(404).json({ error: 'Location member not found' });
         return;
@@ -816,7 +966,7 @@ export function createCrmFoundationRouter(requireAuth: RequestHandler): Router {
 
   router.patch(
     '/locations/:locationId/onboarding',
-    requireLocationAccess(),
+    requireLocationAccess('settings', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const updated = crmStore.updateOnboardingState(req.crmLocation!.id, {
         answers:
@@ -837,54 +987,9 @@ export function createCrmFoundationRouter(requireAuth: RequestHandler): Router {
   );
 
   // --------------------------------------------------------------------------
-  // Snapshots & Deployments
+  // Snapshot Inspection & Deployment (Unified /agencies/:agencyId/snapshots
+  // listing/creation lives in crm-s12.ts with SHA-256 verification — no shadowing)
   // --------------------------------------------------------------------------
-  router.get(
-    '/agencies/:agencyId/snapshots',
-    requireAgencyAccess(),
-    (req: CrmAuthenticatedRequest, res: Response) => {
-      res.json({ snapshots: crmStore.listSnapshots(req.crmAgency!.id) });
-    }
-  );
-
-  router.post(
-    '/agencies/:agencyId/snapshots',
-    requireAgencyAccess({ requireAdmin: true }),
-    (req: CrmAuthenticatedRequest, res: Response) => {
-      const start = Date.now();
-      const name = sanitizeInput(req.body?.name, 180);
-      if (!name) {
-        res.status(400).json({ error: 'Snapshot name is required' });
-        return;
-      }
-      const { snapshot, rawShareToken } = crmStore.createSnapshot({
-        agencyId: req.crmAgency!.id,
-        name,
-        description: typeof req.body?.description === 'string' ? req.body.description : '',
-        category: typeof req.body?.category === 'string' ? req.body.category : 'general',
-        assetsManifest:
-          req.body?.assetsManifest && typeof req.body.assetsManifest === 'object'
-            ? req.body.assetsManifest
-            : {},
-        turboStaticManifest:
-          req.body?.turboStaticManifest && typeof req.body.turboStaticManifest === 'object'
-            ? req.body.turboStaticManifest
-            : null,
-        createdByUserId: req.auth!.sub,
-        generateShareToken: Boolean(req.body?.generateShareToken),
-      });
-
-      auditCrm(req, start, {
-        action: 'SNAPSHOT_CREATED',
-        category: 'agency',
-        resource: `/api/v1/snapshots/${snapshot.id}`,
-        status: 'success',
-        metadata: { agencyId: req.crmAgency!.id, snapshotId: snapshot.id },
-      });
-      res.status(201).json({ snapshot, ...(rawShareToken ? { shareToken: rawShareToken } : {}) });
-    }
-  );
-
   router.get('/snapshots/:snapshotId', (req: CrmAuthenticatedRequest, res: Response) => {
     const t = getCrmTranslations(getReqLocale(req));
     const snapshot = crmStore.getSnapshotById(req.params.snapshotId);
@@ -995,26 +1100,37 @@ export function createCrmFoundationRouter(requireAuth: RequestHandler): Router {
     requireLocationAccess('sites', 'read'),
     asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const t = getCrmTranslations(getReqLocale(req));
+      const loc = req.crmLocation!;
       const siteId = sanitizeInput(
-        req.body?.siteId || req.crmLocation!.turboStaticSiteId,
+        req.body?.siteId || loc.turboStaticSiteId,
         80
       );
       if (!siteId) {
         res.status(400).json({ error: 'siteId is required for Turbo-Static SSO embed' });
         return;
       }
+      // H-01: Prevent cross-tenant IDOR by verifying siteId belongs to this location
+      const ownedSites = crmS10Store.listSites(loc.id);
+      if (!isSiteOwnedByLocation(loc, siteId, ownedSites)) {
+        res.status(403).json({ error: t.errors.crossTenantBlocked });
+        return;
+      }
+      const originCheck = resolveAllowedParentOrigin(req.body?.parentOrigin);
+      if (originCheck.ok === false) {
+        res.status(400).json({ error: originCheck.error });
+        return;
+      }
 
       try {
         const session = await turboStaticBridge.createEmbedSsoSession(siteId, {
-          locationId: req.crmLocation!.id,
+          locationId: loc.id,
           userEmail: req.auth!.email,
-          locale: normalizeCrmLocale(req.body?.locale || req.crmLocation!.platformLocale),
+          locale: normalizeCrmLocale(req.body?.locale || loc.platformLocale),
           targetView:
             typeof req.body?.targetView === 'string'
               ? sanitizeInput(req.body.targetView, 64)
               : undefined,
-          parentOrigin:
-            typeof req.body?.parentOrigin === 'string' ? req.body.parentOrigin : env.ADMIN_URL,
+          parentOrigin: originCheck.origin,
           ttlSeconds: 60,
           hideChrome: true,
         });

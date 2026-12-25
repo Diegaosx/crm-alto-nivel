@@ -74,6 +74,8 @@ function auditOnboarding(
     status: entry.status,
     ipAddress: getClientIp(req),
     latencyMs: Math.max(1, Date.now() - start),
+    agencyId: req.crmAgency?.id ?? req.crmLocation?.agencyId ?? null,
+    locationId: req.crmLocation?.id ?? null,
     metadata: entry.metadata ?? {},
   });
 }
@@ -135,7 +137,7 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
   // --------------------------------------------------------------------------
   router.get(
     '/locations/:locationId/onboarding/blueprint',
-    requireLocationAccess(),
+    requireLocationAccess('launchpad', 'read'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const loc = req.crmLocation!;
       const onboarding = crmStore.getOrCreateOnboardingState(loc.id)!;
@@ -192,7 +194,7 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
   // --------------------------------------------------------------------------
   router.post(
     '/locations/:locationId/onboarding/answers',
-    requireLocationAccess(),
+    requireLocationAccess('launchpad', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const loc = req.crmLocation!;
@@ -269,7 +271,7 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
   // --------------------------------------------------------------------------
   router.post(
     '/locations/:locationId/onboarding/provision',
-    requireLocationAccess(),
+    requireLocationAccess('launchpad', 'write'),
     asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const start = Date.now();
       const loc = req.crmLocation!;
@@ -388,7 +390,7 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
   // --------------------------------------------------------------------------
   router.post(
     '/locations/:locationId/onboarding/quick-win',
-    requireLocationAccess(),
+    requireLocationAccess('launchpad', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const loc = req.crmLocation!;
@@ -555,7 +557,7 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
   // --------------------------------------------------------------------------
   router.post(
     '/locations/:locationId/onboarding/wallet-action',
-    requireLocationAccess(),
+    requireLocationAccess('launchpad', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const loc = req.crmLocation!;
@@ -634,7 +636,7 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
   // --------------------------------------------------------------------------
   router.post(
     '/locations/:locationId/onboarding/chat',
-    requireLocationAccess(),
+    requireLocationAccess('launchpad', 'write'),
     asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const start = Date.now();
       const loc = req.crmLocation!;
@@ -831,7 +833,7 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
   // --------------------------------------------------------------------------
   router.delete(
     '/locations/:locationId/onboarding/chat',
-    requireLocationAccess(),
+    requireLocationAccess('launchpad', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const start = Date.now();
       const loc = req.crmLocation!;

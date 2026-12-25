@@ -677,6 +677,17 @@ export function validateFileUpload(
     if (!matchesMagic) {
       return { valid: false, sanitizedFilename: '', reason: 'Binary magic bytes mismatch' };
     }
+    // WebP files must start with RIFF (bytes 0-3) AND contain WEBP (bytes 8-11 = 57454250)
+    // to prevent spoofed WAV/AVI RIFF containers being uploaded as image/webp.
+    if (file.mimeType === 'image/webp') {
+      if (cleanHex.length < 24 || cleanHex.slice(16, 24) !== '57454250') {
+        return {
+          valid: false,
+          sanitizedFilename: '',
+          reason: 'Invalid WEBP header (missing WEBP signature at bytes 8-11)',
+        };
+      }
+    }
   }
 
   const sanitizedFilename = file.filename.replace(/[^a-zA-Z0-9._-]/g, '_');

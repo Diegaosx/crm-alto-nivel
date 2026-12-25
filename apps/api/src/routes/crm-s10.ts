@@ -8,7 +8,12 @@ import {
 } from '@kore-base/shared';
 import { crmS10Store, isSafeTargetUrl } from '../db/crm-s10-store';
 import { dbRepo } from '../db/repository';
-import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
+import {
+  CrmAuthenticatedRequest,
+  isSiteOwnedByLocation,
+  requireLocationAccess,
+  resolveAllowedParentOrigin,
+} from '../security/crm-rbac';
 import { turboStaticBridge } from '../services/turbo-static-bridge';
 import { asyncHandler } from '../utils/async-handler';
 
@@ -29,6 +34,8 @@ function auditS10(
     status: 'success',
     ipAddress: req.ip || req.socket.remoteAddress || '127.0.0.1',
     latencyMs: Math.max(1, Date.now() - start),
+    agencyId: req.crmAgency?.id ?? req.crmLocation?.agencyId ?? null,
+    locationId: req.crmLocation?.id ?? null,
     metadata,
   });
 }
@@ -976,18 +983,30 @@ export function createCrmS10Router(requireAuth: RequestHandler): Router {
     requireLocationAccess('sites', 'write'),
     asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const start = Date.now();
+      const loc = req.crmLocation!;
       const siteId = String(req.body?.siteId || '').trim();
       if (!siteId) {
         res.status(400).json({ error: 'siteId is required' });
         return;
       }
+      // H-01: Prevent cross-tenant IDOR by verifying siteId belongs to this location
+      const ownedSites = crmS10Store.listSites(loc.id);
+      if (!isSiteOwnedByLocation(loc, siteId, ownedSites)) {
+        res.status(403).json({ error: 'Cross-tenant site access is forbidden' });
+        return;
+      }
+      const originCheck = resolveAllowedParentOrigin(req.body?.parentOrigin);
+      if (originCheck.ok === false) {
+        res.status(400).json({ error: originCheck.error });
+        return;
+      }
       const locale: Locale = normalizeCrmLocale(String(req.body?.locale || 'pt-BR'));
-      const session = await crmS10Store.createEmbedSsoLaunch(req.crmLocation!.id, {
+      const session = await crmS10Store.createEmbedSsoLaunch(loc.id, {
         siteId,
         userEmail: req.auth?.email,
         locale,
         targetView: typeof req.body?.targetView === 'string' ? req.body.targetView : 'funnel-step-editor',
-        parentOrigin: typeof req.body?.parentOrigin === 'string' ? req.body.parentOrigin : undefined,
+        parentOrigin: originCheck.origin,
       });
       auditS10(req, start, 'TURBO_STATIC_SSO_LAUNCHED', req.originalUrl, {
         siteId,

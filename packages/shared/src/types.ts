@@ -57,6 +57,8 @@ export interface AuditLog {
   status: 'success' | 'warning' | 'error';
   ipAddress: string;
   latencyMs: number;
+  agencyId?: string | null;
+  locationId?: string | null;
   metadata: Record<string, string | number | boolean | null>;
 }
 

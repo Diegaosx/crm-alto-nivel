@@ -483,6 +483,7 @@ class CrmS06Store {
       channel?: string;
       direction?: string;
       assignedTo?: string;
+      assignedToMatches?: string[];
       slaStatus?: string;
       tag?: string;
       currentUserEmail?: string;
@@ -492,9 +493,19 @@ class CrmS06Store {
     const scope = filters.scope || 'team_inbox';
     const quickTab = filters.quickTab || 'all';
     const search = (filters.search || '').trim().toLowerCase();
+    const allowedOwners =
+      filters.assignedToMatches && filters.assignedToMatches.length > 0
+        ? new Set(filters.assignedToMatches.map((v) => v.trim().toLowerCase()).filter(Boolean))
+        : null;
 
     return this.state.threads
       .filter((t) => t.locationId === locationId && !t.archived)
+      .filter((t) => {
+        if (allowedOwners) {
+          return Boolean(t.assignedTo && allowedOwners.has(t.assignedTo.trim().toLowerCase()));
+        }
+        return true;
+      })
       .filter((t) => {
         if (scope === 'my_inbox' && filters.currentUserEmail) {
           return t.assignedTo === filters.currentUserEmail;
@@ -1076,10 +1087,27 @@ class CrmS06Store {
     return current;
   }
 
-  public getAnalytics(locationId: string): CrmConversationsAnalytics {
+  public getManualActionById(locationId: string, id: string): CrmManualAction | null {
     this.ensureSeeded(locationId);
-    const msgs = this.state.messages.filter((m) => m.locationId === locationId);
-    const threads = this.state.threads.filter((t) => t.locationId === locationId);
+    const item = this.state.manualActions.find((m) => m.locationId === locationId && m.id === id);
+    return item ? structuredClone(item) : null;
+  }
+
+  public getAnalytics(locationId: string, assignedToMatches?: string[]): CrmConversationsAnalytics {
+    this.ensureSeeded(locationId);
+    const allowedOwners =
+      assignedToMatches && assignedToMatches.length > 0
+        ? new Set(assignedToMatches.map((v) => v.trim().toLowerCase()).filter(Boolean))
+        : null;
+    const threads = this.state.threads.filter(
+      (t) =>
+        t.locationId === locationId &&
+        (!allowedOwners || Boolean(t.assignedTo && allowedOwners.has(t.assignedTo.trim().toLowerCase())))
+    );
+    const allowedThreadIds = allowedOwners ? new Set(threads.map((t) => t.id)) : null;
+    const msgs = this.state.messages.filter(
+      (m) => m.locationId === locationId && (!allowedThreadIds || allowedThreadIds.has(m.threadId))
+    );
 
     const byChannelMap = new Map<ConversationChannel, { inbound: number; outbound: number }>();
     for (const ch of CONVERSATION_CHANNELS) {

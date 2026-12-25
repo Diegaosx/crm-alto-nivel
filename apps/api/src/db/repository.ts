@@ -1588,10 +1588,16 @@ class PostgresRepository {
   // OBJECT STORAGE METADATA
   // ==========================================================================
   public recordStoredFile(params: Omit<StoredFileRecord, 'id' | 'createdAt'>): StoredFileRecord {
+    const id = `fil_${crypto.randomBytes(8).toString('hex')}`;
+    const publicUrl =
+      params.scope === 'attachment' && !params.publicUrl
+        ? `/api/storage/files/${id}/download`
+        : params.publicUrl;
     const rec: StoredFileRecord = {
-      id: `fil_${crypto.randomBytes(8).toString('hex')}`,
+      id,
       createdAt: new Date().toISOString(),
       ...params,
+      publicUrl,
     };
     this.state.storedFiles.unshift(rec);
     if (this.state.storedFiles.length > 1000) {
@@ -1996,10 +2002,31 @@ class PostgresRepository {
   // AUDIT LOGS & METRICS
   // ==========================================================================
   public appendAuditLog(entry: Omit<AuditLog, 'id' | 'timestamp'>): AuditLog {
+    const metaLocationId =
+      typeof entry.metadata?.locationId === 'string' && entry.metadata.locationId.trim()
+        ? entry.metadata.locationId.trim()
+        : null;
+    const metaAgencyId =
+      typeof entry.metadata?.agencyId === 'string' && entry.metadata.agencyId.trim()
+        ? entry.metadata.agencyId.trim()
+        : null;
+    const urlLocationMatch = entry.resource.match(/\/locations\/([^/?#]+)/);
+    const urlAgencyMatch = entry.resource.match(/\/agencies\/([^/?#]+)/);
+    const locationId =
+      entry.locationId !== undefined
+        ? entry.locationId
+        : metaLocationId ?? (urlLocationMatch ? urlLocationMatch[1] : null);
+    const agencyId =
+      entry.agencyId !== undefined
+        ? entry.agencyId
+        : metaAgencyId ?? (urlAgencyMatch ? urlAgencyMatch[1] : null);
+
     const fullLog: AuditLog = {
       id: `log_${crypto.randomBytes(8).toString('hex')}`,
       timestamp: new Date().toISOString(),
       ...entry,
+      agencyId: agencyId ?? null,
+      locationId: locationId ?? null,
     };
     this.state.auditLogs.unshift(fullLog);
     if (this.state.auditLogs.length > env.AUDIT_LOG_MAX_ENTRIES) {
@@ -2013,13 +2040,34 @@ class PostgresRepository {
     category?: string;
     search?: string;
     actorId?: string;
+    locationId?: string;
+    agencyId?: string;
+    locationIds?: string[];
     limit?: number;
   }): AuditLog[] {
     const limit = Math.min(500, Math.max(1, params?.limit ?? 100));
     const q = params?.search?.toLowerCase().slice(0, 120);
+    const allowedLocSet = params?.locationIds ? new Set(params.locationIds) : null;
     const results: AuditLog[] = [];
     for (const l of this.state.auditLogs) {
       if (params?.actorId && l.actorId !== params.actorId) continue;
+      if (params?.locationId) {
+        const entryLoc =
+          l.locationId ??
+          (typeof l.metadata?.locationId === 'string' ? l.metadata.locationId : null);
+        if (entryLoc !== params.locationId) continue;
+      }
+      if (params?.agencyId) {
+        const entryAgency =
+          l.agencyId ??
+          (typeof l.metadata?.agencyId === 'string' ? l.metadata.agencyId : null);
+        const entryLoc =
+          l.locationId ??
+          (typeof l.metadata?.locationId === 'string' ? l.metadata.locationId : null);
+        const matchesAgency = entryAgency === params.agencyId;
+        const matchesAgencyLocation = Boolean(allowedLocSet && entryLoc && allowedLocSet.has(entryLoc));
+        if (!matchesAgency && !matchesAgencyLocation) continue;
+      }
       if (params?.category && params.category !== 'all' && l.category !== params.category) continue;
       if (
         q &&
@@ -2056,6 +2104,62 @@ class PostgresRepository {
         usersDeltaPct: 14.2,
         loginsDeltaPct: 18.6,
         actionsDeltaPct: 24.1,
+      },
+      series,
+    };
+  }
+
+  /**
+   * Tenant/user-scoped dashboard metrics for non-ADMIN callers.
+   * Never leaks platform-wide user counts, global logins, or other tenants' activity.
+   */
+  public getScopedDashboardSummary(userId: string, days = 30): DashboardSummary {
+    const clampedDays = Math.min(30, Math.max(7, days));
+    const user = this.state.users.find((u) => u.id === userId);
+    const isActive = user?.status === UserStatus.ACTIVE ? 1 : 0;
+
+    const now = new Date();
+    const bucketMap = new Map<string, DailyMetricPoint>();
+    const dates: string[] = [];
+    for (let i = clampedDays - 1; i >= 0; i--) {
+      const d = new Date(now);
+      d.setUTCDate(now.getUTCDate() - i);
+      const dateStr = d.toISOString().slice(0, 10);
+      const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+      dates.push(dateStr);
+      bucketMap.set(dateStr, {
+        date: dateStr,
+        label,
+        usersCount: user ? 1 : 0,
+        loginsCount: 0,
+        actionsCount: 0,
+      });
+    }
+
+    for (const log of this.state.auditLogs) {
+      if (log.actorId !== userId) continue;
+      const day = log.timestamp.slice(0, 10);
+      const point = bucketMap.get(day);
+      if (!point) continue;
+      point.actionsCount += 1;
+      if (log.category === 'auth' && log.action.includes('LOGIN') && log.status === 'success') {
+        point.loginsCount += 1;
+      }
+    }
+
+    const series = dates.map((d) => bucketMap.get(d)!);
+    const loginsLast30d = series.reduce((acc, item) => acc + item.loginsCount, 0);
+    const actionsLast30d = series.reduce((acc, item) => acc + item.actionsCount, 0);
+
+    return {
+      totals: {
+        totalUsers: user ? 1 : 0,
+        activeUsers: isActive,
+        loginsLast30d,
+        actionsLast30d,
+        usersDeltaPct: 0,
+        loginsDeltaPct: 0,
+        actionsDeltaPct: 0,
       },
       series,
     };

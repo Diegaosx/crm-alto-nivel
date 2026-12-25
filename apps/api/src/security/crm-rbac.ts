@@ -12,6 +12,7 @@ import {
 } from '@kore-base/shared';
 import { crmStore } from '../db/crm-store';
 import { dbRepo } from '../db/repository';
+import { env } from '../config/env';
 import { JwtClaims } from './crypto-shield';
 
 export interface CrmAuthenticatedRequest extends Request {
@@ -71,6 +72,98 @@ export function canAccessLocationModule(params: {
   return Boolean(modulePerm[action]);
 }
 
+/**
+ * Returns true when an authenticated location member is an ACCOUNT_USER constrained
+ * by `onlyAssignedData === true` (and is neither a system ADMIN nor an agency admin/owner).
+ */
+export function isRestrictedToAssignedData(req: CrmAuthenticatedRequest): boolean {
+  if (!req.auth) return false;
+  if (req.auth.role === UserRole.ADMIN) return false;
+  if (
+    req.crmAgencyMember &&
+    (req.crmAgencyMember.role === 'agency_owner' || req.crmAgencyMember.role === 'agency_admin')
+  ) {
+    return false;
+  }
+  if (!req.crmLocationMember) return false;
+  if (req.crmLocationMember.role === 'ACCOUNT_ADMIN') return false;
+  return Boolean(req.crmLocationMember.onlyAssignedData);
+}
+
+/**
+ * Checks whether a record's `assignedTo` value matches the current authenticated user
+ * (by email or user ID, case-insensitively).
+ */
+export function matchesAssignedUser(
+  assignedTo: string | null | undefined,
+  req: CrmAuthenticatedRequest
+): boolean {
+  if (!assignedTo || !req.auth) return false;
+  const normalized = assignedTo.trim().toLowerCase();
+  if (!normalized) return false;
+  return (
+    normalized === req.auth.email.trim().toLowerCase() ||
+    normalized === req.auth.sub.trim().toLowerCase()
+  );
+}
+
+/**
+ * Validates that an optional `parentOrigin` for embedded SSO iframes belongs to `ALLOWED_ORIGINS`
+ * (or defaults safely to `env.ADMIN_URL`'s origin).
+ */
+export function resolveAllowedParentOrigin(
+  rawOrigin: unknown
+): { ok: true; origin: string } | { ok: false; error: string } {
+  let defaultOrigin: string;
+  try {
+    defaultOrigin = new URL(env.ADMIN_URL).origin;
+  } catch {
+    defaultOrigin = 'http://localhost:5173';
+  }
+
+  if (rawOrigin === undefined || rawOrigin === null || String(rawOrigin).trim() === '') {
+    return { ok: true, origin: defaultOrigin };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(String(rawOrigin).trim());
+  } catch {
+    return { ok: false, error: 'Invalid parentOrigin URL' };
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { ok: false, error: 'parentOrigin must use http or https protocol' };
+  }
+
+  const allowedSet = new Set<string>([defaultOrigin]);
+  for (const allowed of env.ALLOWED_ORIGINS) {
+    try {
+      allowedSet.add(new URL(allowed).origin);
+    } catch {
+      // ignore malformed env entries
+    }
+  }
+
+  if (!allowedSet.has(parsed.origin)) {
+    return { ok: false, error: 'parentOrigin is not allowed by ALLOWED_ORIGINS policy' };
+  }
+  return { ok: true, origin: parsed.origin };
+}
+
+/**
+ * Checks whether a Turbo-Static `siteId` belongs to the given CRM location.
+ */
+export function isSiteOwnedByLocation(
+  location: CrmLocation,
+  siteId: string,
+  locationSites: Array<{ id: string; turboSiteId?: string | null }>
+): boolean {
+  const clean = siteId.trim();
+  if (!clean) return false;
+  if (location.turboStaticSiteId && location.turboStaticSiteId === clean) return true;
+  return locationSites.some((s) => s.id === clean || s.turboSiteId === clean);
+}
+
 function requestLocale(req: Request): string {
   const header = req.headers['accept-language'];
   const q = req.query?.locale;
@@ -96,6 +189,8 @@ function extractAgencyId(req: Request): string {
 }
 
 function logAccessDenied(req: CrmAuthenticatedRequest, action: string, resource: string, reason: string): void {
+  const locationId = req.crmLocation?.id || extractLocationId(req) || null;
+  const agencyId = req.crmAgency?.id || req.crmLocation?.agencyId || extractAgencyId(req) || null;
   dbRepo.appendAuditLog({
     actorId: req.auth?.sub ?? null,
     actorEmail: req.auth?.email ?? 'anonymous',
@@ -106,7 +201,9 @@ function logAccessDenied(req: CrmAuthenticatedRequest, action: string, resource:
     status: 'warning',
     ipAddress: req.ip || req.socket.remoteAddress || '127.0.0.1',
     latencyMs: 1,
-    metadata: { reason },
+    agencyId,
+    locationId,
+    metadata: { reason, ...(locationId ? { locationId } : {}), ...(agencyId ? { agencyId } : {}) },
   });
 }
 

@@ -241,6 +241,8 @@ export interface CrmAgencySnapshotItem {
   assetGroups: SnapshotAssetGroupKey[];
   includesTurboStatic: boolean;
   shareToken: string | null;
+  checksumSha256?: string;
+  checksumValid?: boolean;
   version: number;
   updatedAt: string;
 }

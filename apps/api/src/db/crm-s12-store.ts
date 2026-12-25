@@ -1066,24 +1066,56 @@ class CrmS12Store {
     return val;
   }
 
+  private computeSnapshotChecksum(snap: Pick<CrmAgencySnapshotItem, 'agencyId' | 'name' | 'kind' | 'assetGroups' | 'version'>): string {
+    const canonical = JSON.stringify({
+      agencyId: snap.agencyId,
+      name: snap.name,
+      kind: snap.kind,
+      assetGroups: [...snap.assetGroups].sort(),
+      version: snap.version,
+    });
+    return crypto.createHash('sha256').update(canonical).digest('hex');
+  }
+
+  public verifySnapshotChecksum(snap: CrmAgencySnapshotItem): boolean {
+    if (!snap.checksumSha256) return false;
+    const expected = this.computeSnapshotChecksum(snap);
+    const a = Buffer.from(expected, 'utf8');
+    const b = Buffer.from(snap.checksumSha256, 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+
   public listSnapshots(agencyId: string): CrmAgencySnapshotItem[] {
     this.ensureAgencySeeded(agencyId);
-    return this.state.agencySnapshots.filter((s) => s.agencyId === agencyId);
+    return this.state.agencySnapshots
+      .filter((s) => s.agencyId === agencyId)
+      .map((s) => {
+        if (!s.checksumSha256) {
+          s.checksumSha256 = this.computeSnapshotChecksum(s);
+        }
+        return {
+          ...s,
+          checksumValid: this.verifySnapshotChecksum(s),
+        };
+      });
   }
 
   public createSnapshot(agencyId: string, input: { name: string; assetGroups: SnapshotAssetGroupKey[]; kind?: SnapshotTabKey }): CrmAgencySnapshotItem {
     this.ensureAgencySeeded(agencyId);
+    const groups = input.assetGroups.length > 0 ? input.assetGroups : [...SNAPSHOT_ASSET_GROUPS];
     const snap: CrmAgencySnapshotItem = {
       id: makeId('snp'),
       agencyId,
       name: input.name.trim(),
       kind: input.kind || 'my_snapshots',
-      assetGroups: input.assetGroups.length > 0 ? input.assetGroups : [...SNAPSHOT_ASSET_GROUPS],
-      includesTurboStatic: input.assetGroups.includes('funnels_websites'),
+      assetGroups: groups,
+      includesTurboStatic: groups.includes('funnels_websites'),
       shareToken: null,
       version: 1,
       updatedAt: new Date().toISOString(),
     };
+    snap.checksumSha256 = this.computeSnapshotChecksum(snap);
+    snap.checksumValid = true;
     this.state.agencySnapshots.unshift(snap);
     this.flushSync();
     return snap;
@@ -1092,10 +1124,11 @@ class CrmS12Store {
   public shareSnapshot(agencyId: string, snapshotId: string): CrmAgencySnapshotItem | null {
     const snap = this.state.agencySnapshots.find((s) => s.agencyId === agencyId && s.id === snapshotId);
     if (!snap) return null;
-    snap.shareToken = `snp_${crypto.randomBytes(12).toString('hex')}`;
+    if (!snap.checksumSha256) snap.checksumSha256 = this.computeSnapshotChecksum(snap);
+    snap.shareToken = `snp_${crypto.randomBytes(16).toString('hex')}`;
     snap.updatedAt = new Date().toISOString();
     this.flushSync();
-    return snap;
+    return { ...snap, checksumValid: this.verifySnapshotChecksum(snap) };
   }
 
   public updateSnapshot(
@@ -1113,8 +1146,9 @@ class CrmS12Store {
     if (patch.kind) snap.kind = patch.kind;
     snap.version += 1;
     snap.updatedAt = new Date().toISOString();
+    snap.checksumSha256 = this.computeSnapshotChecksum(snap);
     this.flushSync();
-    return snap;
+    return { ...snap, checksumValid: true };
   }
 
   public deleteSnapshot(agencyId: string, snapshotId: string): boolean {

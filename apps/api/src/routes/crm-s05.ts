@@ -5,9 +5,39 @@ import {
 } from '@kore-base/shared';
 import { crmS05Store } from '../db/crm-s05-store';
 import { dbRepo } from '../db/repository';
-import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
+import {
+  CrmAuthenticatedRequest,
+  isRestrictedToAssignedData,
+  matchesAssignedUser,
+  requireLocationAccess,
+} from '../security/crm-rbac';
 
 const OPP_BULK_SET = new Set<string>(OPPORTUNITY_BULK_OPERATIONS);
+
+function assignedFilterFor(req: CrmAuthenticatedRequest): string[] | undefined {
+  if (!isRestrictedToAssignedData(req) || !req.auth) return undefined;
+  return [req.auth.email, req.auth.sub];
+}
+
+function assertOpportunityAccessible(req: CrmAuthenticatedRequest, res: Response, oppId: string): boolean {
+  if (!isRestrictedToAssignedData(req)) return true;
+  const opp = crmS05Store.getOpportunityById(req.crmLocation!.id, oppId);
+  if (opp && !matchesAssignedUser(opp.assignedTo, req)) {
+    res.status(403).json({ error: 'Access restricted to assigned records only' });
+    return false;
+  }
+  return true;
+}
+
+function assertAppointmentAccessible(req: CrmAuthenticatedRequest, res: Response, apptId: string): boolean {
+  if (!isRestrictedToAssignedData(req)) return true;
+  const appt = crmS05Store.getAppointmentById(req.crmLocation!.id, apptId);
+  if (appt && !matchesAssignedUser(appt.assignedTo, req)) {
+    res.status(403).json({ error: 'Access restricted to assigned records only' });
+    return false;
+  }
+  return true;
+}
 
 function auditS05(
   req: CrmAuthenticatedRequest,
@@ -121,7 +151,13 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
       const pipelineId = typeof req.query.pipelineId === 'string' ? req.query.pipelineId : undefined;
       const period = typeof req.query.period === 'string' ? req.query.period : 'current_month';
       const quotaCents = Number(req.query.quotaCents) || 3500000;
-      const forecast = crmS05Store.getForecast(req.crmLocation!.id, pipelineId, period, quotaCents);
+      const forecast = crmS05Store.getForecast(
+        req.crmLocation!.id,
+        pipelineId,
+        period,
+        quotaCents,
+        assignedFilterFor(req)
+      );
       res.json({ forecast });
     }
   );
@@ -147,6 +183,11 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
       const ids = Array.isArray(req.body?.opportunityIds)
         ? (req.body.opportunityIds as string[]).filter((id) => typeof id === 'string')
         : [];
+      if (isRestrictedToAssignedData(req)) {
+        for (const oppId of ids) {
+          if (!assertOpportunityAccessible(req, res, oppId)) return;
+        }
+      }
       const bulkAction = crmS05Store.runOpportunityBulkAction(
         req.crmLocation!.id,
         op,
@@ -166,7 +207,7 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/opportunities-export',
     requireLocationAccess('opportunities', 'read'),
     (req: CrmAuthenticatedRequest, res: Response) => {
-      const csv = crmS05Store.exportOpportunitiesCsv(req.crmLocation!.id);
+      const csv = crmS05Store.exportOpportunitiesCsv(req.crmLocation!.id, assignedFilterFor(req));
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="opportunities.csv"');
       res.send(csv);
@@ -182,6 +223,7 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
         status: typeof req.query.status === 'string' ? req.query.status : undefined,
         search: typeof req.query.search === 'string' ? req.query.search : undefined,
         sort: typeof req.query.sort === 'string' ? req.query.sort : undefined,
+        assignedToMatches: assignedFilterFor(req),
       });
       res.json({ opportunities: items });
     }
@@ -192,9 +234,12 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
     requireLocationAccess('opportunities', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const start = Date.now();
+      const input = isRestrictedToAssignedData(req)
+        ? { ...(req.body ?? {}), assignedTo: req.auth!.email }
+        : req.body ?? {};
       const opp = crmS05Store.createOpportunity(
         req.crmLocation!.id,
-        req.body ?? {},
+        input,
         req.auth?.email ?? 'unknown'
       );
       auditS05(req, start, 'OPPORTUNITY_CREATED', req.originalUrl, { opportunityId: opp.id });
@@ -206,6 +251,16 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/opportunities/:oppId',
     requireLocationAccess('opportunities', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      if (!assertOpportunityAccessible(req, res, req.params.oppId)) return;
+      if (
+        isRestrictedToAssignedData(req) &&
+        typeof req.body?.assignedTo === 'string' &&
+        req.body.assignedTo.trim() &&
+        !matchesAssignedUser(req.body.assignedTo, req)
+      ) {
+        res.status(403).json({ error: 'Restricted users cannot reassign opportunities to other users' });
+        return;
+      }
       const updated = crmS05Store.updateOpportunity(
         req.crmLocation!.id,
         req.params.oppId,
@@ -224,6 +279,7 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
     requireLocationAccess('opportunities', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const start = Date.now();
+      if (!assertOpportunityAccessible(req, res, req.params.oppId)) return;
       const moved = crmS05Store.moveOpportunity(req.crmLocation!.id, req.params.oppId, {
         stageId: typeof req.body?.stageId === 'string' ? req.body.stageId : undefined,
         status: req.body?.status,
@@ -245,6 +301,7 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/opportunities/:oppId',
     requireLocationAccess('opportunities', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      if (!assertOpportunityAccessible(req, res, req.params.oppId)) return;
       const ok = crmS05Store.deleteOpportunity(req.crmLocation!.id, req.params.oppId);
       if (!ok) {
         res.status(404).json({ error: 'Opportunity not found' });
@@ -373,7 +430,7 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/appointments-export',
     requireLocationAccess('calendars', 'read'),
     (req: CrmAuthenticatedRequest, res: Response) => {
-      const csv = crmS05Store.exportAppointmentsCsv(req.crmLocation!.id);
+      const csv = crmS05Store.exportAppointmentsCsv(req.crmLocation!.id, assignedFilterFor(req));
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="appointments.csv"');
       res.send(csv);
@@ -385,7 +442,7 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
     requireLocationAccess('calendars', 'read'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const filter = typeof req.query.filter === 'string' ? req.query.filter : undefined;
-      res.json({ appointments: crmS05Store.listAppointments(req.crmLocation!.id, filter) });
+      res.json({ appointments: crmS05Store.listAppointments(req.crmLocation!.id, filter, assignedFilterFor(req)) });
     }
   );
 
@@ -394,9 +451,12 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
     requireLocationAccess('calendars', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
       const start = Date.now();
+      const input = isRestrictedToAssignedData(req)
+        ? { ...(req.body ?? {}), assignedTo: req.auth!.email }
+        : req.body ?? {};
       const appointment = crmS05Store.createAppointment(
         req.crmLocation!.id,
-        req.body ?? {},
+        input,
         req.auth?.email ?? 'unknown'
       );
       auditS05(req, start, 'APPOINTMENT_CREATED', req.originalUrl, {
@@ -411,6 +471,7 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/appointments/:apptId',
     requireLocationAccess('calendars', 'write'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      if (!assertAppointmentAccessible(req, res, req.params.apptId)) return;
       const updated = crmS05Store.updateAppointment(
         req.crmLocation!.id,
         req.params.apptId,
@@ -428,6 +489,7 @@ export function createCrmS05Router(requireAuth: RequestHandler): Router {
     '/locations/:locationId/appointments/:apptId',
     requireLocationAccess('calendars', 'delete'),
     (req: CrmAuthenticatedRequest, res: Response) => {
+      if (!assertAppointmentAccessible(req, res, req.params.apptId)) return;
       const ok = crmS05Store.deleteAppointment(req.crmLocation!.id, req.params.apptId);
       if (!ok) {
         res.status(404).json({ error: 'Appointment not found' });

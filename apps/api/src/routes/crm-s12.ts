@@ -33,6 +33,8 @@ function auditS12(
     status: 'success',
     ipAddress: req.ip || req.socket.remoteAddress || '127.0.0.1',
     latencyMs: Math.max(1, Date.now() - start),
+    agencyId: req.crmAgency?.id ?? req.crmLocation?.agencyId ?? null,
+    locationId: req.crmLocation?.id ?? null,
     metadata,
   });
 }
@@ -515,11 +517,14 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
   router.get(
     '/locations/:locationId/settings-v2/audit-logs',
     requireLocationAccess('settings', 'read'),
-    (_req: CrmAuthenticatedRequest, res: Response) => {
-      const logs = dbRepo.listAuditLogs({ limit: 100 }).map((l) => ({
-        ...l,
-        createdAt: l.timestamp,
-      }));
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      // C-03: Strictly filter audit logs to this locationId only
+      const logs = dbRepo
+        .listAuditLogs({ locationId: req.crmLocation!.id, limit: 100 })
+        .map((l) => ({
+          ...l,
+          createdAt: l.timestamp,
+        }));
       res.json({ logs });
     }
   );
@@ -747,8 +752,11 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
   router.get(
     '/agencies/:agencyId/settings/audit-logs/export.csv',
     requireAgencyAccess({ requireAdmin: true }),
-    (_req: CrmAuthenticatedRequest, res: Response) => {
-      const logs = dbRepo.listAuditLogs({ limit: 200 });
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      // C-03: Strictly filter exported audit logs to this agency and its locations
+      const agencyId = req.crmAgency!.id;
+      const locationIds = crmStore.listLocationsByAgency(agencyId).map((l) => l.id);
+      const logs = dbRepo.listAuditLogs({ agencyId, locationIds, limit: 200 });
       const header = ['ID', 'Actor', 'Role', 'Action', 'Category', 'Resource', 'Status', 'Created At'];
       const lines = [header.map(sanitizeCsvCell).join(',')];
       for (const l of logs) {
@@ -883,6 +891,43 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
         return;
       }
       res.json({ snapshot });
+    }
+  );
+
+  router.post(
+    '/agencies/:agencyId/snapshots/:snapshotId/apply',
+    requireAgencyAccess({ requireAdmin: true }),
+    (req: CrmAuthenticatedRequest, res: Response) => {
+      const start = Date.now();
+      const snap = crmS12Store
+        .listSnapshots(req.crmAgency!.id)
+        .find((s) => s.id === req.params.snapshotId);
+      if (!snap) {
+        res.status(404).json({ error: 'Snapshot not found' });
+        return;
+      }
+      if (!snap.checksumValid) {
+        res.status(409).json({ error: 'Snapshot SHA-256 checksum verification failed' });
+        return;
+      }
+      const locationId = String(req.body?.locationId || '').trim();
+      const targetLoc = locationId ? crmStore.getLocationById(locationId) : null;
+      if (!targetLoc || targetLoc.agencyId !== req.crmAgency!.id || targetLoc.status === 'deleted') {
+        res.status(404).json({ error: 'Target sub-account not found in this agency' });
+        return;
+      }
+      auditS12(req, start, 'SNAPSHOT_APPLIED', req.originalUrl, {
+        snapshotId: snap.id,
+        locationId: targetLoc.id,
+        checksumSha256: snap.checksumSha256 ?? null,
+      });
+      res.json({
+        applied: true,
+        snapshotId: snap.id,
+        locationId: targetLoc.id,
+        checksumSha256: snap.checksumSha256,
+        checksumValid: true,
+      });
     }
   );
 
