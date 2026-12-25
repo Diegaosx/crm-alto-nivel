@@ -9,7 +9,7 @@
 
 | Etapa | Escopo | Status | Tentativas | Commit SHA | Concluído em (UTC) |
 | :--- | :--- | :--- | :---: | :--- | :--- |
-| `SEC-01` | Guarda Monorepo, `asyncHandler` Express 4 (API+Web), Error Middleware e Shutdown Web | `pending` | 0 | — | — |
+| `SEC-01` | Guarda Monorepo, `asyncHandler` Express 4 (API+Web), Error Middleware e Shutdown Web | `completed` | 1 | `4e0ea8e` | `2026-12-25T05:35:45Z` |
 | `SEC-02` | Impersonation Seguro, Deny-by-Default API Keys, Revogação 2FA/`sid`, Pin Preferences e Dev Sandbox Opt-in | `pending` | 0 | — | — |
 | `SEC-03` | Isolamento Audit Logs/Métricas, IDOR SSO Turbo-Static, Storage Privado, RBAC `onlyAssignedData`/Roles e Uploads | `pending` | 0 | — | — |
 | `SEC-04` | Faturas/Wallet/Contratos, Workflow Webhook Fail-Closed, SSRF Centralizado, XSS/Mass Assignment, Cripto e CSV | `pending` | 0 | — | — |
@@ -29,10 +29,10 @@
 ## Checklist Detalhado por Etapa
 
 ### `SEC-01` — Guarda de Integridade do Monorepo & Estabilidade Express 4
-- [ ] Garantir `package.json` raiz íntegro (`kore-base`, `workspaces`, `build:admin/api/web`) e zero arquivos duplicados soltos na raiz
-- [ ] Criar `asyncHandler` e envolver todos os 8 handlers `async` em `crm-onboarding.ts`, `crm-s09.ts`, `crm-s10.ts` e `crm-s12.ts`
-- [ ] Envolver handlers SSR `async` + middleware de erro 4-args + shutdown gracioso em `apps/web/src/server.ts` e guarda `unhandledRejection` em `apps/api/src/server.ts`
-- [ ] Adicionar suíte `sec01-monorepo-async-safety.test.ts` e validar `npm run lint && npm test && npm run build`
+- [x] Garantir `package.json` raiz íntegro (`kore-base`, `workspaces`, `build:admin/api/web`) e zero arquivos duplicados soltos na raiz
+- [x] Criar `asyncHandler` e envolver todos os handlers `async` em `crm-foundation.ts`, `crm-shell.ts`, `crm-onboarding.ts`, `crm-s07.ts`, `crm-s09.ts`, `crm-s10.ts` e `crm-s12.ts`
+- [x] Envolver handlers SSR `async` + middleware de erro 4-args + shutdown gracioso em `apps/web/src/server.ts` e guarda `unhandledRejection` em `apps/api/src/server.ts`
+- [x] Adicionar suíte `sec01-monorepo-async-safety.test.ts` e validar `npm run lint && npm test && npm run build`
 
 ### `SEC-02` — Autenticação, Impersonation, API Keys e Sessões
 - [ ] Blindar `POST /api/v1/auth/impersonate` e `/exit` (`requireInteractiveSession`, escopo de agência/location, bloqueio de `ADMIN`, `jti` + `ReplayGuard`, claim `act`)

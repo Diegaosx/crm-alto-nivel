@@ -21,11 +21,11 @@
       "title": "Guarda de Integridade do Monorepo, asyncHandler em Rotas Express 4 (API+Web), Error Middleware e Shutdown Web",
       "severityScope": ["CRITICAL", "LOW"],
       "findingIds": ["REL-01", "REL-05", "REL-18"],
-      "status": "pending",
-      "attempts": 0,
+      "status": "completed",
+      "attempts": 1,
       "lastError": null,
-      "commit": null,
-      "completedAt": null
+      "commit": "4e0ea8e",
+      "completedAt": "2026-12-25T05:35:45Z"
     },
     {
       "id": "SEC-02-AUTH-IMPERSONATION-APIKEY-SESSIONS",
