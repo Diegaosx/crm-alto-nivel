@@ -12,6 +12,7 @@ import { crmS09Store } from '../db/crm-s09-store';
 import { crmStore } from '../db/crm-store';
 import { dbRepo } from '../db/repository';
 import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
+import { asyncHandler } from '../utils/async-handler';
 
 function auditS09(
   req: CrmAuthenticatedRequest,
@@ -618,7 +619,7 @@ export function createCrmS09Router(requireAuth: RequestHandler): Router {
   router.post(
     '/locations/:locationId/ai-agents/content/generate',
     requireLocationAccess('ai_agents', 'write'),
-    async (req: CrmAuthenticatedRequest, res: Response) => {
+    asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const start = Date.now();
       const prompt = String(req.body?.prompt || '').trim();
       if (!prompt) {
@@ -643,7 +644,7 @@ export function createCrmS09Router(requireAuth: RequestHandler): Router {
         source,
       });
       res.status(201).json({ item });
-    }
+    })
   );
 
   router.patch(
@@ -741,7 +742,7 @@ export function createCrmS09Router(requireAuth: RequestHandler): Router {
   router.post(
     '/locations/:locationId/ai-studio/projects/generate',
     requireLocationAccess('ai_studio', 'write'),
-    async (req: CrmAuthenticatedRequest, res: Response) => {
+    asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const start = Date.now();
       const prompt = String(req.body?.prompt || '').trim();
       if (!prompt) {
@@ -766,7 +767,7 @@ export function createCrmS09Router(requireAuth: RequestHandler): Router {
         turboStaticSynced: project.turboStaticSynced,
       });
       res.status(201).json({ project });
-    }
+    })
   );
 
   router.post(

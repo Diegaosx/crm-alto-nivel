@@ -9,6 +9,7 @@ import { crmS07Store } from '../db/crm-s07-store';
 import { dbRepo } from '../db/repository';
 import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
 import { turboStaticBridge } from '../services/turbo-static-bridge';
+import { asyncHandler } from '../utils/async-handler';
 
 const DOC_STATUS_SET = new Set<string>(DOCUMENT_STATUSES);
 const SUB_STATUS_SET = new Set<string>([
@@ -694,7 +695,7 @@ export function createCrmS07Router(requireAuth: RequestHandler): Router {
   router.post(
     '/locations/:locationId/payments/products/sync-turbo-static',
     requireLocationAccess('payments', 'write'),
-    async (req: CrmAuthenticatedRequest, res: Response) => {
+    asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const start = Date.now();
       const locId = req.crmLocation!.id;
       const storeProducts = crmS07Store
@@ -721,7 +722,7 @@ export function createCrmS07Router(requireAuth: RequestHandler): Router {
         remoteStatus,
       });
       res.json({ syncedCount, remoteStatus });
-    }
+    })
   );
 
   // ==========================================================================

@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { RequestHandler, Response, Router } from 'express';
+import { asyncHandler } from '../utils/async-handler';
 import {
   DEFAULT_PIPELINE_STAGES_BY_LOCALE,
   LLMProviderId,
@@ -269,7 +270,7 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
   router.post(
     '/locations/:locationId/onboarding/provision',
     requireLocationAccess(),
-    async (req: CrmAuthenticatedRequest, res: Response) => {
+    asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const start = Date.now();
       const loc = req.crmLocation!;
       const locale = getReqLocale(req);
@@ -379,7 +380,7 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
         walletChecklist: buildWalletChecklist(updated.quickWins.walletStepsCompleted),
         turboStaticSynced,
       });
-    }
+    })
   );
 
   // --------------------------------------------------------------------------
@@ -634,7 +635,7 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
   router.post(
     '/locations/:locationId/onboarding/chat',
     requireLocationAccess(),
-    async (req: CrmAuthenticatedRequest, res: Response) => {
+    asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const start = Date.now();
       const loc = req.crmLocation!;
       const locale = getReqLocale(req);
@@ -822,7 +823,7 @@ export function createCrmOnboardingRouter(requireAuth: RequestHandler): Router {
           mode: requestedMode,
         },
       });
-    }
+    })
   );
 
   // --------------------------------------------------------------------------

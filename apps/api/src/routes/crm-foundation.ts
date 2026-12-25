@@ -20,6 +20,7 @@ import { crmS10Store } from '../db/crm-s10-store';
 import { dbRepo } from '../db/repository';
 import { queueCacheManager } from '../infra/queue-cache';
 import { ReplayGuard, sanitizeInput } from '../security/crypto-shield';
+import { asyncHandler } from '../utils/async-handler';
 import {
   CrmAuthenticatedRequest,
   requireAgencyAccess,
@@ -959,18 +960,21 @@ export function createCrmFoundationRouter(requireAuth: RequestHandler): Router {
   // --------------------------------------------------------------------------
   // Turbo-Static Bridge Endpoints (Authenticated + Location Isolated)
   // --------------------------------------------------------------------------
-  router.get('/turbo-static/health', async (_req: CrmAuthenticatedRequest, res: Response) => {
-    try {
-      const health = await turboStaticBridge.healthCheck();
-      res.json({ connected: true, health });
-    } catch (err) {
-      const status = err instanceof TurboStaticBridgeError ? err.statusCode : 502;
-      res.status(status).json({
-        connected: false,
-        error: err instanceof Error ? err.message : 'Turbo-Static unavailable',
-      });
-    }
-  });
+  router.get(
+    '/turbo-static/health',
+    asyncHandler<CrmAuthenticatedRequest>(async (_req, res: Response) => {
+      try {
+        const health = await turboStaticBridge.healthCheck();
+        res.json({ connected: true, health });
+      } catch (err) {
+        const status = err instanceof TurboStaticBridgeError ? err.statusCode : 502;
+        res.status(status).json({
+          connected: false,
+          error: err instanceof Error ? err.message : 'Turbo-Static unavailable',
+        });
+      }
+    })
+  );
 
   router.get(
     '/locations/:locationId/turbo-static/events',
@@ -984,7 +988,7 @@ export function createCrmFoundationRouter(requireAuth: RequestHandler): Router {
   router.post(
     '/locations/:locationId/turbo-static/sso',
     requireLocationAccess('sites', 'read'),
-    async (req: CrmAuthenticatedRequest, res: Response) => {
+    asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const t = getCrmTranslations(getReqLocale(req));
       const siteId = sanitizeInput(
         req.body?.siteId || req.crmLocation!.turboStaticSiteId,
@@ -1016,7 +1020,7 @@ export function createCrmFoundationRouter(requireAuth: RequestHandler): Router {
           error: err instanceof Error ? err.message : t.errors.bridgeUnavailable,
         });
       }
-    }
+    })
   );
 
   return router;

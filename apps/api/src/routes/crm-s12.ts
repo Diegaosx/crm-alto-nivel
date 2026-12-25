@@ -14,6 +14,7 @@ import {
 } from '../security/crm-rbac';
 import { executeLlmPrompt } from '../services/llm-gateway';
 import { turboStaticBridge } from '../services/turbo-static-bridge';
+import { asyncHandler } from '../utils/async-handler';
 
 function auditS12(
   req: CrmAuthenticatedRequest,
@@ -252,7 +253,7 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
   router.post(
     '/locations/:locationId/settings-v2/custom-values/sync-turbo-static',
     requireLocationAccess('settings', 'write'),
-    async (req: CrmAuthenticatedRequest, res: Response) => {
+    asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const start = Date.now();
       const values = crmS12Store.listCustomValues(req.crmLocation!.id);
       const map: Record<string, string> = {};
@@ -270,7 +271,7 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
         bridged,
       });
       res.json({ synced: true, bridged, values: crmS12Store.listCustomValues(req.crmLocation!.id) });
-    }
+    })
   );
 
   router.get(
@@ -947,7 +948,7 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
   router.post(
     '/agencies/:agencyId/templates',
     requireAgencyAccess({ requireAdmin: true }),
-    async (req: CrmAuthenticatedRequest, res: Response) => {
+    asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const title = String(req.body?.title || '').trim();
       if (!title) {
         res.status(400).json({ error: 'title is required' });
@@ -975,7 +976,7 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
         synced
       );
       res.status(201).json({ template });
-    }
+    })
   );
 
   router.patch(
@@ -1219,7 +1220,7 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
   router.post(
     '/agencies/:agencyId/ask-ai/threads/:threadId/messages',
     requireAgencyAccess({ requireAdmin: false }),
-    async (req: CrmAuthenticatedRequest, res: Response) => {
+    asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const start = Date.now();
       const agencyId = req.crmAgency!.id;
       const threadId = req.params.threadId;
@@ -1357,7 +1358,7 @@ export function createCrmS12Router(requireAuth: RequestHandler): Router {
           mode: requestedMode,
         },
       });
-    }
+    })
   );
 
   return router;

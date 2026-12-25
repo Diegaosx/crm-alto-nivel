@@ -1,5 +1,5 @@
 import * as dotenv from 'dotenv';
-import express, { Request, Response } from 'express';
+import express, { NextFunction, Request, RequestHandler, Response } from 'express';
 import compression from 'compression';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -55,6 +55,18 @@ const AI_CRAWLERS_POLICY: 'allow' | 'block' =
 
 interface RawBodyRequest extends Request {
   rawBody?: Buffer;
+}
+
+function asyncHandler(
+  fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown> | unknown
+): RequestHandler {
+  return (req, res, next) => {
+    try {
+      Promise.resolve(fn(req, res, next)).catch(next);
+    } catch (err) {
+      next(err);
+    }
+  };
 }
 
 interface IsrCacheEntry {
@@ -255,38 +267,91 @@ const LOCALE_ROUTES: Record<string, Locale> = {
   '/en': 'en',
 };
 
-app.get(['/', '/es', '/en'], async (req: Request, res: Response) => {
-  const normalized = req.path.length > 1 ? req.path.replace(/\/+$/, '') : req.path;
-  const locale = LOCALE_ROUTES[normalized] || 'pt-BR';
-  const { html, hit } = await renderCachedPage(normalized, async () => {
-    const apiStatus = await fetchPublicPlatformStatus();
-    return renderPublicLandingHtml({
-      locale,
-      publicWebUrl: PUBLIC_WEB_URL,
-      adminConsoleUrl: ADMIN_URL,
-      apiStatus,
+app.get(
+  ['/', '/es', '/en'],
+  asyncHandler(async (req: Request, res: Response) => {
+    const normalized = req.path.length > 1 ? req.path.replace(/\/+$/, '') : req.path;
+    const locale = LOCALE_ROUTES[normalized] || 'pt-BR';
+    const { html, hit } = await renderCachedPage(normalized, async () => {
+      const apiStatus = await fetchPublicPlatformStatus();
+      return renderPublicLandingHtml({
+        locale,
+        publicWebUrl: PUBLIC_WEB_URL,
+        adminConsoleUrl: ADMIN_URL,
+        apiStatus,
+      });
     });
-  });
-  res.setHeader('X-Cache', hit ? 'HIT' : 'MISS');
-  res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
-  res.status(200).type('html').send(html);
-});
+    res.setHeader('X-Cache', hit ? 'HIT' : 'MISS');
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    res.status(200).type('html').send(html);
+  })
+);
 
-app.get('/docs', async (_req: Request, res: Response) => {
-  const { html, hit } = await renderCachedPage('/docs', async () =>
-    renderPublicDocsHtml(PUBLIC_WEB_URL, ADMIN_URL)
-  );
-  res.setHeader('X-Cache', hit ? 'HIT' : 'MISS');
-  res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
-  res.status(200).type('html').send(html);
-});
+app.get(
+  '/docs',
+  asyncHandler(async (_req: Request, res: Response) => {
+    const { html, hit } = await renderCachedPage('/docs', async () =>
+      renderPublicDocsHtml(PUBLIC_WEB_URL, ADMIN_URL)
+    );
+    res.setHeader('X-Cache', hit ? 'HIT' : 'MISS');
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+    res.status(200).type('html').send(html);
+  })
+);
 
 app.use((req: Request, res: Response) => {
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   res.status(404).type('html').send(renderPublicNotFoundHtml(req.path));
 });
 
-app.listen(WEB_PORT, '0.0.0.0', () => {
+// Express 4 global error middleware — captures rejected asyncHandler promises and body-parser errors
+app.use((err: unknown, req: Request, res: Response, _next: NextFunction): void => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.setHeader('Cache-Control', 'no-store');
+
+  if (
+    typeof err === 'object' &&
+    err !== null &&
+    'type' in err &&
+    (err as { type?: string }).type === 'entity.too.large'
+  ) {
+    res.status(413).json({ error: 'Request payload too large' });
+    return;
+  }
+  if (err instanceof SyntaxError && 'body' in err) {
+    res.status(400).json({ error: 'Malformed JSON body' });
+    return;
+  }
+
+  console.error(
+    JSON.stringify({
+      level: 'error',
+      service: '@kore-base/web',
+      method: req.method,
+      path: req.originalUrl,
+      message: err instanceof Error ? err.message : String(err),
+      timestamp: new Date().toISOString(),
+    })
+  );
+
+  if (res.headersSent) return;
+  const wantsJson =
+    req.originalUrl.startsWith('/webhooks/') ||
+    req.originalUrl.startsWith('/healthz') ||
+    req.accepts(['html', 'json']) === 'json';
+  if (wantsJson) {
+    res.status(500).json({ error: 'Internal server error' });
+    return;
+  }
+  res
+    .status(500)
+    .type('html')
+    .send(
+      '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>500 - Internal Server Error</title></head><body><h1>500</h1><p>Internal server error. Please try again shortly.</p></body></html>'
+    );
+});
+
+const server = app.listen(WEB_PORT, '0.0.0.0', () => {
   console.log(
     JSON.stringify({
       level: 'info',
@@ -294,6 +359,50 @@ app.listen(WEB_PORT, '0.0.0.0', () => {
       msg: 'Public Web SSR/ISR server listening',
       url: `http://0.0.0.0:${WEB_PORT}`,
       env: NODE_ENV,
+      timestamp: new Date().toISOString(),
+    })
+  );
+});
+
+const shutdown = (signal: string) => {
+  console.log(
+    JSON.stringify({
+      level: 'info',
+      service: '@kore-base/web',
+      msg: `Received ${signal}, shutting down Public Web server...`,
+      timestamp: new Date().toISOString(),
+    })
+  );
+  server.close(() => {
+    process.exit(0);
+  });
+  setTimeout(() => {
+    process.exit(1);
+  }, 5000).unref();
+};
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('unhandledRejection', (reason) => {
+  console.error(
+    JSON.stringify({
+      level: 'error',
+      service: '@kore-base/web',
+      event: 'unhandledRejection',
+      message: reason instanceof Error ? reason.message : String(reason),
+      stack: reason instanceof Error ? reason.stack : undefined,
+      timestamp: new Date().toISOString(),
+    })
+  );
+});
+process.on('uncaughtExceptionMonitor', (err) => {
+  console.error(
+    JSON.stringify({
+      level: 'fatal',
+      service: '@kore-base/web',
+      event: 'uncaughtExceptionMonitor',
+      message: err instanceof Error ? err.message : String(err),
+      stack: err instanceof Error ? err.stack : undefined,
       timestamp: new Date().toISOString(),
     })
   );

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import QRCode from 'qrcode';
 import { env } from './config/env';
+import { asyncHandler as wrapAsyncHandler } from './utils/async-handler';
 import {
   signJwt,
   verifyJwt,
@@ -143,9 +144,7 @@ function getClientIp(req: Request): string {
 function asyncHandler(
   fn: (req: AuthenticatedRequest, res: Response, next: NextFunction) => Promise<void>
 ): RequestHandler {
-  return (req, res, next) => {
-    Promise.resolve(fn(req as AuthenticatedRequest, res, next)).catch(next);
-  };
+  return wrapAsyncHandler<AuthenticatedRequest>(fn);
 }
 
 function parseCookies(cookieHeader: string | undefined): Record<string, string> {
@@ -3727,6 +3726,30 @@ async function startServer() {
 
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('unhandledRejection', (reason) => {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        service: '@kore-base/api',
+        event: 'unhandledRejection',
+        message: reason instanceof Error ? reason.message : String(reason),
+        stack: reason instanceof Error ? reason.stack : undefined,
+        timestamp: new Date().toISOString(),
+      })
+    );
+  });
+  process.on('uncaughtExceptionMonitor', (err) => {
+    console.error(
+      JSON.stringify({
+        level: 'fatal',
+        service: '@kore-base/api',
+        event: 'uncaughtExceptionMonitor',
+        message: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? err.stack : undefined,
+        timestamp: new Date().toISOString(),
+      })
+    );
+  });
 }
 
 startServer().catch((err) => {

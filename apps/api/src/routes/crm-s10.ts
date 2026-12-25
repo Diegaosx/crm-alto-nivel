@@ -10,6 +10,7 @@ import { crmS10Store, isSafeTargetUrl } from '../db/crm-s10-store';
 import { dbRepo } from '../db/repository';
 import { CrmAuthenticatedRequest, requireLocationAccess } from '../security/crm-rbac';
 import { turboStaticBridge } from '../services/turbo-static-bridge';
+import { asyncHandler } from '../utils/async-handler';
 
 function auditS10(
   req: CrmAuthenticatedRequest,
@@ -664,7 +665,7 @@ export function createCrmS10Router(requireAuth: RequestHandler): Router {
   router.put(
     '/locations/:locationId/marketing/brand-board',
     requireLocationAccess('marketing', 'write'),
-    async (req: CrmAuthenticatedRequest, res: Response) => {
+    asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const start = Date.now();
       const syncRemote = req.body?.syncTurboStatic !== false;
       const brandBoard = await crmS10Store.updateAndSyncBrandBoard(
@@ -676,7 +677,7 @@ export function createCrmS10Router(requireAuth: RequestHandler): Router {
         turboStaticSynced: brandBoard.turboStaticSynced,
       });
       res.json({ brandBoard });
-    }
+    })
   );
 
   router.get(
@@ -936,7 +937,7 @@ export function createCrmS10Router(requireAuth: RequestHandler): Router {
   router.get(
     '/locations/:locationId/sites/bridge-status',
     requireLocationAccess('sites', 'read'),
-    async (_req: CrmAuthenticatedRequest, res: Response) => {
+    asyncHandler<CrmAuthenticatedRequest>(async (_req, res: Response) => {
       const configured = turboStaticBridge.isConfigured();
       try {
         const health = await turboStaticBridge.healthCheck();
@@ -948,7 +949,7 @@ export function createCrmS10Router(requireAuth: RequestHandler): Router {
           error: err instanceof Error ? err.message : 'Turbo-Static unavailable',
         });
       }
-    }
+    })
   );
 
   router.post(
@@ -973,7 +974,7 @@ export function createCrmS10Router(requireAuth: RequestHandler): Router {
   router.post(
     '/locations/:locationId/sites/sso',
     requireLocationAccess('sites', 'write'),
-    async (req: CrmAuthenticatedRequest, res: Response) => {
+    asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const start = Date.now();
       const siteId = String(req.body?.siteId || '').trim();
       if (!siteId) {
@@ -993,13 +994,13 @@ export function createCrmS10Router(requireAuth: RequestHandler): Router {
         remoteSynced: session.remoteSynced,
       });
       res.json({ session });
-    }
+    })
   );
 
   router.get(
     '/locations/:locationId/sites/templates',
     requireLocationAccess('sites', 'read'),
-    async (req: CrmAuthenticatedRequest, res: Response) => {
+    asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const type = typeof req.query.type === 'string' ? req.query.type : undefined;
       try {
         const remote = await turboStaticBridge.listTemplates({ type });
@@ -1021,13 +1022,13 @@ export function createCrmS10Router(requireAuth: RequestHandler): Router {
           templates: type ? catalog.filter((item) => item.type === type) : catalog,
         });
       }
-    }
+    })
   );
 
   router.post(
     '/locations/:locationId/sites/templates/clone',
     requireLocationAccess('sites', 'write'),
-    async (req: CrmAuthenticatedRequest, res: Response) => {
+    asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
       const start = Date.now();
       const templateId = String(req.body?.templateId || '').trim();
       const name = String(req.body?.name || '').trim();
@@ -1048,7 +1049,7 @@ export function createCrmS10Router(requireAuth: RequestHandler): Router {
         remoteSynced: result.remoteSynced,
       });
       res.status(201).json(result);
-    }
+    })
   );
 
   router.get(

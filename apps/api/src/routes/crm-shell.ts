@@ -16,6 +16,7 @@ import { env } from '../config/env';
 import { crmStore } from '../db/crm-store';
 import { dbRepo } from '../db/repository';
 import { sanitizeInput, signJwt } from '../security/crypto-shield';
+import { asyncHandler } from '../utils/async-handler';
 
 function signScopedShellToken(
   scope: 'mobile_qr_login' | 'impersonation_restore',
@@ -388,31 +389,34 @@ export function createCrmShellRouter(requireAuth: RequestHandler): Router {
   // --------------------------------------------------------------------------
   // Signed Mobile Login QR Code (Short-lived purpose token — never raw secrets)
   // --------------------------------------------------------------------------
-  router.get('/profile/mobile-qr', async (req: CrmAuthenticatedRequest, res: Response) => {
-    try {
-      const expiresInSeconds = 300;
-      const qrToken = signScopedShellToken(
-        'mobile_qr_login',
-        { sub: req.auth!.sub, email: req.auth!.email },
-        env.JWT_SECRET,
-        expiresInSeconds
-      );
-      const origin = `${req.protocol}://${req.get('host') || 'localhost'}`;
-      const qrPayload = `${origin}/login?mobileQr=${encodeURIComponent(qrToken)}`;
-      const dataUrl = await QRCode.toDataURL(qrPayload, {
-        width: 240,
-        margin: 1,
-        color: { dark: '#1e2430', light: '#ffffff' },
-      });
-      res.json({
-        qrDataUrl: dataUrl,
-        expiresInSeconds,
-        expiresAt: new Date(Date.now() + expiresInSeconds * 1000).toISOString(),
-      });
-    } catch {
-      res.status(500).json({ error: 'Unable to generate mobile login QR code' });
-    }
-  });
+  router.get(
+    '/profile/mobile-qr',
+    asyncHandler<CrmAuthenticatedRequest>(async (req, res: Response) => {
+      try {
+        const expiresInSeconds = 300;
+        const qrToken = signScopedShellToken(
+          'mobile_qr_login',
+          { sub: req.auth!.sub, email: req.auth!.email },
+          env.JWT_SECRET,
+          expiresInSeconds
+        );
+        const origin = `${req.protocol}://${req.get('host') || 'localhost'}`;
+        const qrPayload = `${origin}/login?mobileQr=${encodeURIComponent(qrToken)}`;
+        const dataUrl = await QRCode.toDataURL(qrPayload, {
+          width: 240,
+          margin: 1,
+          color: { dark: '#1e2430', light: '#ffffff' },
+        });
+        res.json({
+          qrDataUrl: dataUrl,
+          expiresInSeconds,
+          expiresAt: new Date(Date.now() + expiresInSeconds * 1000).toISOString(),
+        });
+      } catch {
+        res.status(500).json({ error: 'Unable to generate mobile login QR code' });
+      }
+    })
+  );
 
   // --------------------------------------------------------------------------
   // Impersonation ("Login As") with RBAC & Immutable Audit Log
