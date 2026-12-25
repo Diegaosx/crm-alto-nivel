@@ -124,7 +124,15 @@ function requireSecret(name: string, minLength = 32): string {
   return crypto.randomBytes(48).toString('base64url');
 }
 
-const PORT = parseNumber(process.env.API_PORT || process.env.PORT, IS_PRODUCTION ? 3000 : 3001);
+export function resolveApiPort(
+  envMap: { API_PORT?: string; PORT?: string } = process.env,
+  isProduction = IS_PRODUCTION
+): number {
+  const raw = envMap.API_PORT?.trim() || envMap.PORT?.trim();
+  return parseNumber(raw, isProduction ? 8080 : 3001);
+}
+
+const PORT = resolveApiPort(process.env, IS_PRODUCTION);
 const APP_URL = (process.env.APP_URL || `http://localhost:${PORT}`).replace(/\/+$/, '');
 const ADMIN_URL = (process.env.ADMIN_URL || 'http://localhost:3000').replace(/\/+$/, '');
 const PUBLIC_WEB_URL = (process.env.PUBLIC_WEB_URL || 'http://localhost:4000').replace(/\/+$/, '');

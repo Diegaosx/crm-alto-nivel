@@ -7,8 +7,16 @@ const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const buildDir = path.join(webRoot, 'build');
 const distDir = path.join(webRoot, 'dist');
 const publicDir = path.join(webRoot, 'public');
+const enableSourcemap = process.env.BUILD_SOURCEMAPS === 'true';
 
 fs.mkdirSync(buildDir, { recursive: true });
+if (!enableSourcemap) {
+  for (const file of fs.readdirSync(buildDir)) {
+    if (file.endsWith('.map')) {
+      fs.rmSync(path.join(buildDir, file), { force: true });
+    }
+  }
+}
 fs.rmSync(distDir, { recursive: true, force: true });
 fs.mkdirSync(distDir, { recursive: true });
 
@@ -22,7 +30,7 @@ await build({
   target: 'node20',
   format: 'esm',
   external: ['express', 'compression', 'dotenv'],
-  sourcemap: true,
+  sourcemap: enableSourcemap,
   logLevel: 'info',
   banner: {
     js: "process.env.NODE_ENV ||= 'production';",

@@ -5,7 +5,16 @@ import { fileURLToPath } from 'node:url';
 
 const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(apiRoot, 'build');
+const enableSourcemap = process.env.BUILD_SOURCEMAPS === 'true';
 fs.mkdirSync(outDir, { recursive: true });
+
+if (!enableSourcemap) {
+  for (const file of fs.readdirSync(outDir)) {
+    if (file.endsWith('.map')) {
+      fs.rmSync(path.join(outDir, file), { force: true });
+    }
+  }
+}
 
 await build({
   absWorkingDir: apiRoot,
@@ -17,7 +26,7 @@ await build({
   format: 'esm',
   // Inline @kore-base/shared TypeScript workspace while keeping Node runtime packages external
   external: ['express', 'compression', 'dotenv', '@google/genai', 'qrcode', 'pg', 'ioredis', 'bullmq'],
-  sourcemap: true,
+  sourcemap: enableSourcemap,
   logLevel: 'info',
   banner: {
     js: "process.env.NODE_ENV ||= 'production';",

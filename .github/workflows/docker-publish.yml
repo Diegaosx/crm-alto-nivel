@@ -11,8 +11,37 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  verify:
+    name: Gate CI (Lint, Test & Build)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout do Codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Instalar Dependencias
+        run: npm ci
+
+      - name: Validar TypeScript (Lint)
+        run: npm run lint
+
+      - name: Executar Suite de Testes de Seguranca e Regressao
+        run: npm test
+
+      - name: Validar Build Completo do Monorepo
+        run: npm run build
+
   build-and-push:
     name: Build & Push Imagem Docker CRM Alto Nivel
+    needs: [verify]
     runs-on: ubuntu-latest
     permissions:
       contents: read
